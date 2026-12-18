@@ -42,6 +42,7 @@ import type {
   WorkBuddyWebProbeOutcome,
   WorkBuddyWebRegion,
 } from '../status-paths.ts'
+import type { TravelRow as WorkBuddyWebPoolTravelRow } from '../growth-travel.ts'
 import { exclusionText } from './exclusion-text.ts'
 import { availabilityLine, formatShortClock, outcomeOk, outcomeText, stateColor } from './account-state.ts'
 import { formatCredits } from './credit-format.ts'
@@ -129,6 +130,8 @@ export interface PoolPreferences {
   growthRedeem: boolean
   /** Auto-light "active today" via ACP (issue #286). Draft, opt-in. */
   growthActivity: boolean
+  /** Auto-advance domestic Buddy cat travel (issue #463). Draft, opt-in. */
+  growthTravel: boolean
   /**
    * Refresh this region's logins EARLY while they are close to expiring. Draft, opt-OUT.
    *
@@ -435,7 +438,7 @@ export function AccountPool(props: AccountPoolProps): ReturnType<typeof h> | nul
   // A stale re-read after a VERIFIED write — a different fact from a failed
   // save, and it must not borrow the 「保存失败：」 framing (issue #131).
   const [staleNotice, setStaleNotice] = useState<string | undefined>(undefined)
-  const [busy, setBusy] = useState<'checkin' | 'test' | 'growth-redeem' | 'growth-activity' | undefined>(undefined)
+  const [busy, setBusy] = useState<'checkin' | 'test' | 'growth-redeem' | 'growth-activity' | 'travel' | undefined>(undefined)
   const [actionError, setActionError] = useState<string | undefined>(undefined)
   // Which region the drafts belong to. Switching tabs must not carry one
   // region's unsaved edits onto the other, and the two pools are independent.
@@ -505,6 +508,7 @@ export function AccountPool(props: AccountPoolProps): ReturnType<typeof h> | nul
     autoCheckin: pool?.autoCheckin === true,
     growthRedeem: pool?.growthRedeem === true,
     growthActivity: pool?.growthActivity === true,
+    growthTravel: pool?.growthTravel === true,
     // `!== false`, not `=== true`: this one is opt-OUT, so an absent key (an
     // older Host, or a profile written before the field existed) must read as
     // ON — the same value the config schema defaults to.
@@ -554,6 +558,7 @@ export function AccountPool(props: AccountPoolProps): ReturnType<typeof h> | nul
     || draft.autoCheckin !== saved.autoCheckin
     || draft.growthRedeem !== saved.growthRedeem
     || draft.growthActivity !== saved.growthActivity
+    || draft.growthTravel !== saved.growthTravel
     || draft.refreshCredentials !== saved.refreshCredentials
   )
 
@@ -889,7 +894,7 @@ export function AccountPool(props: AccountPoolProps): ReturnType<typeof h> | nul
   }, [editDraft, pool])
 
   /** Run one batch action against the Host. */
-  const runAction = useCallback(async (action: 'checkin' | 'test' | 'growth-redeem' | 'growth-activity', scopeAll = false): Promise<void> => {
+  const runAction = useCallback(async (action: 'checkin' | 'test' | 'growth-redeem' | 'growth-activity' | 'travel', scopeAll = false): Promise<void> => {
     setBusy(action)
     setActionError(undefined)
     // Count what the batch will ACTUALLY run on — the same set the Host itself
@@ -919,7 +924,9 @@ export function AccountPool(props: AccountPoolProps): ReturnType<typeof h> | nul
           ? t('row.poolLogGrowthRedeemStart', { count: memberCount })
           : action === 'growth-activity'
             ? t('row.poolLogGrowthActivityStart', { count: memberCount })
-            : t('row.poolLogTestStart', { count: memberCount, model: pool?.targetModelId ?? '' }),
+            : action === 'travel'
+              ? t('row.poolLogTravelStart', { count: memberCount })
+              : t('row.poolLogTestStart', { count: memberCount, model: pool?.targetModelId ?? '' }),
       'info',
     )
     /**
@@ -1053,6 +1060,53 @@ export function AccountPool(props: AccountPoolProps): ReturnType<typeof h> | nul
             }
           }
           appendLog(t(action === 'growth-redeem' ? 'row.poolLogGrowthRedeemBatchDone' : 'row.poolLogGrowthActivityBatchDone'), 'ok')
+        } else if (action === 'travel') {
+          // CN cat-travel rows (issue #463). Rows carry structured facts
+          // (status / location / server ETA / credit) and the card renders
+          // them in the active locale, exactly like the two growth batches.
+          const etaText = (row: WorkBuddyWebPoolTravelRow): string =>
+            row.remainingMs !== undefined
+              ? t('row.poolTravelEtaMinutes', { minutes: String(Math.max(1, Math.round(row.remainingMs / 60_000))) })
+              : row.arriveAtMs !== undefined
+                ? formatShortClock(row.arriveAtMs)
+                : t('row.poolTravelEtaUnknown')
+          for (const row of (body?.rows ?? []) as WorkBuddyWebPoolTravelRow[]) {
+            const name = row.accountName === '' || row.accountName === undefined
+              ? t('row.accountUnnamed')
+              : row.accountName
+            const location = row.location === undefined || row.location === ''
+              ? t('row.poolTravelUnknownPlace')
+              : row.location
+            const eta = etaText(row)
+            const credit = String(row.credit ?? 0)
+            if (row.status === 'departed') {
+              appendLog(t('row.poolLogTravelDeparted', { accountName: name, location, eta }), 'ok')
+            } else if (row.status === 'claimed') {
+              if (row.location !== undefined && row.location !== '') {
+                appendLog(t('row.poolLogTravelClaimedAndDeparted', { accountName: name, credit, location, eta }), 'ok')
+              } else if (row.message !== undefined && row.message !== '') {
+                appendLog(t('row.poolLogTravelClaimedNote', { accountName: name, credit, message: row.message }), 'ok')
+              } else {
+                appendLog(t('row.poolLogTravelClaimed', { accountName: name, credit }), 'ok')
+              }
+            } else if (row.status === 'traveling') {
+              appendLog(t('row.poolLogTravelTraveling', { accountName: name, location, eta }), 'info')
+            } else if (row.status === 'skipped') {
+              if (row.reason === 'no-active-buddy') {
+                appendLog(t('row.poolLogTravelNoBuddy', { accountName: name }), 'info')
+              } else if (row.reason === 'daily-limit-reached') {
+                appendLog(t('row.poolLogTravelDailyLimit', { accountName: name }), 'info')
+              } else {
+                appendLog(t('row.poolLogGrowthSkipped', { accountName: name }), 'info')
+              }
+            } else {
+              appendLog(t('row.poolLogTravelFailed', {
+                accountName: name,
+                message: row.message ?? t('row.requestFailed'),
+              }), 'error')
+            }
+          }
+          appendLog(t('row.poolLogTravelBatchDone'), 'ok')
         } else if (action === 'checkin') {
           const checkinRows = (body?.rows ?? []) as WorkBuddyWebPoolCheckinRow[]
           reportedRows += checkinRows.length
@@ -1713,6 +1767,15 @@ export function AccountPool(props: AccountPoolProps): ReturnType<typeof h> | nul
             title: t('row.poolGrowthActivityRunHint'),
             onClick: () => { void runAction('growth-activity') },
           }, busy === 'growth-activity' ? t('row.poolGrowthActivityRunning') : t('row.poolGrowthActivityRun')),
+          pool.travelSupported === true && batchButtonsHoisted !== true
+            ? h('button', {
+                type: 'button',
+                className: 'dsm-btn dsm-btn-outline',
+                disabled: busy !== undefined || effectiveMembers.length === 0,
+                title: t('row.poolTravelRunHint'),
+                onClick: () => { void runAction('travel') },
+              }, busy === 'travel' ? t('row.poolTravelRunning') : t('row.poolTravelRun'))
+            : null,
           batchButtonsHoisted === true ? null : h('button', {
             type: 'button',
             className: 'dsm-btn dsm-btn-outline',
@@ -2099,6 +2162,28 @@ export function AccountPool(props: AccountPoolProps): ReturnType<typeof h> | nul
           h('b', { className: 'dsm-workbuddy-pool-modebar-label' }, t('row.poolGrowthActivity')),
         ),
         h('p', { className: 'dsm-workbuddy-pool-note' }, t('row.poolGrowthActivityHint')),
+        // Cat travel is CN-only (issue #463): the Host reports support per
+        // region, so a global card never offers a control it would refuse.
+        pool.travelSupported === true
+          ? h('div', { className: 'dsm-workbuddy-pool-switchrow' },
+              h('label', { className: 'sw' },
+                h('input', {
+                  type: 'checkbox',
+                  checked: active.growthTravel,
+                  disabled: !canEditPool,
+                  onChange: (event: { currentTarget: { checked: boolean } }) => {
+                    const next = event.currentTarget.checked
+                    editDraft(current => ({ ...current, growthTravel: next }))
+                  },
+                }),
+                h('span', { className: 'sw-track' }),
+              ),
+              h('b', { className: 'dsm-workbuddy-pool-modebar-label' }, t('row.poolGrowthTravel')),
+            )
+          : null,
+        pool.travelSupported === true
+          ? h('p', { className: 'dsm-workbuddy-pool-note' }, t('row.poolGrowthTravelHint'))
+          : null,
       ),
     ),
 
