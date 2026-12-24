@@ -1,4 +1,4 @@
-# 1.0.0 — merge `workbuddy-global-checkin` into `dsh-workbuddy-account`
+# 5.44.0 — merge `workbuddy-global-checkin` into `dsh-workbuddy-account`
 
 ## 中文
 

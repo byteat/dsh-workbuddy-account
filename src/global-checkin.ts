@@ -32,6 +32,7 @@ import { join } from 'node:path'
 import { credentialOwnerOf, workbuddyVaultDir } from './auth.ts'
 import type { WorkBuddyCredentialStore } from './auth.ts'
 import { isRenewableCredentialOwner, type WorkBuddyCredentialOwner } from './credential-owner.ts'
+import { WORKBUDDY_ACCOUNT_VERSION } from './version.ts'
 import { resolveDshHome, withFileLock, writeFileAtomic } from './host-peers.ts'
 import { knownRegionOf } from './upstream.ts'
 import type {
@@ -581,7 +582,7 @@ export function createGlobalCheckinEngine(deps: GlobalCheckinEngineDeps): Global
   const startupDelayMs = Math.max(0, Number(deps.startupDelayMs ?? DEFAULT_STARTUP_DELAY_MS))
   const salt = deps.salt ?? PLUGIN_ID
   const logger = deps.logger
-  const version = deps.version ?? '1.0.0'
+  const version = deps.version ?? WORKBUDDY_ACCOUNT_VERSION
   let state: GlobalCheckinStateDoc = emptyState(DEFAULT_GLOBAL_CHECKIN_SETTINGS as GlobalCheckinSettings)
   let loaded = false
   let running: Promise<unknown> | null = null

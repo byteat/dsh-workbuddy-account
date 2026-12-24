@@ -19,6 +19,7 @@ import {
   type GlobalCheckinRow,
 } from './global-checkin.ts'
 import { json, requireLoopback, type WorkBuddyStatusRouteOptions } from './web-status.ts'
+import { WORKBUDDY_ACCOUNT_VERSION } from './version.ts'
 
 export const GLOBAL_CHECKIN_BASE_PATH = `/plugins/${PLUGIN_ID}/global-checkin`
 export const GLOBAL_CHECKIN_ROUTES = Object.freeze({
@@ -271,7 +272,7 @@ export function registerGlobalCheckinRoutes(
   }
 
   raw({ path: GLOBAL_CHECKIN_ROUTES.health, method: 'GET' }, async (_req, res) => {
-    json(res, 200, { ok: true, plugin: PLUGIN_ID, version: '1.0.0' })
+    json(res, 200, { ok: true, plugin: PLUGIN_ID, version: WORKBUDDY_ACCOUNT_VERSION })
   })
   raw({ path: GLOBAL_CHECKIN_ROUTES.state, method: 'GET' }, async (_req, res) => {
     json(res, 200, await engine.getState())
