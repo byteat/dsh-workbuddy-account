@@ -1,19 +1,15 @@
-# 5.48.1 — 两区统一插件态签到与设置合并 / Unified plugin-only check-in and merged settings
+# 5.48.2 — 设置页排版优化与两区通用设置合并 / Settings layout polish and unified general settings
 
 ## 中文
 
-- **国内版与国际版都只使用插件 OAuth 登录态**：两区的账号列表、账号池、签到、兑换、点亮、测试只处理 `owner=plugin` 的 OAuth 账号；桌面端/导入凭据保持只读，聊天 shim 与 CN 统计的既有读取不变。两区都始终显示 1→2→3 OAuth 登录引导与内嵌登录入口，网页授权页切换账号会新增条目并按 uid/domain 去重、保留旧登录，同时自动加入对应区域账号池。
-- **两端签到逻辑统一为同一套引擎**：`global-checkin` 引擎泛化为 `region: cn | global`，两区各自枚举插件账号、各自状态文件（`cn-checkin.json` / `global-checkin.json`）、各自的随机时刻、补签、重试与「已签即止」，各自独立调度 tick；Agent 工具与 CLI `checkin` 新增 `region` 参数（默认 `global`）。旧 CN 账号池的 `autoCheckin` 定时器与 `checkinAllAccounts` 批量链路已移除，账号池「签到勾选的账号」与设置页按钮都驱动同一引擎、只签到所选成员；「已签到后按钮置灰」改读引擎状态，两区一致。
-- **设置与信息合并**：页头只保留「每天自动签到」开关行（开关 + 标签 + 状态 + 说明，独占一行）；四张信息卡片合并两区数据并附分区明细（今日已签、今日签到积分、可用积分合计、自动签到状态/下次运行）；「刷新状态」一次刷新两区；完全相同的签到时间、重试间隔、账号范围等设置合并为页面靠下的独立「通用设置」区块，一次修改两区同时生效（启动时把国际版既有设置作为统一初始值）；整体间距更紧凑。
-- **区域与子页签选中态修复**：当前区域卡片使用蓝色描边 + 淡蓝底 + 加粗蓝字，未选中区域弱化；六个子页签选中态去掉继承的负边距与底部黑边，改为干净的蓝色圆角胶囊。
-- **附带修复**：启动时的模型目录读取若在手动「刷新」之后才落地，不再用旧价格覆盖新价格（issue #214 竞态）。
-- 只读保护与写权限口径与上游 5.43.1（#491 / #492 / PR #493）一致。详见 [docs/GLOBAL-CHECKIN.md](docs/GLOBAL-CHECKIN.md)。
+- 「立即全部签到」「刷新状态」两个按钮移入「每天自动签到」同一卡片，取消独立按钮行。
+- 新增「通用设置」统一入口（`GeneralSettings.tsx`），放在「更多设置」上方：存取标识通用的设置（签到时间、重试间隔、CLI 桥接、Web 搜索、侧边栏、刷新频率、上游开关）一处读写、两区共生效；按区域存储的设置（`regions.cn.pool.*` / `regions.global.pool.*`、供应商启用、图片工具、新模型提示、测试目标模型、探针体积、积分安全线）在同一入口分别标注「国内版 / 国际版」读写各自 key，不串写。子页中重复的开关与设置行同步隐藏。
+- 「本池包含的账号」整块移到「账号池」标题卡上方；删除「国际版账号 N 个」独立卡片；签到记录合并显示国内版与国际版，按时间倒序并标注来源。
+- 两区仍只插件 OAuth 登录（`owner=plugin`），签到引擎与写权限口径不变；模型子页「逐模型图片输入」依赖各区实时模型清单，按区域独有信息处理。详见 [docs/GLOBAL-CHECKIN.md](docs/GLOBAL-CHECKIN.md)。
 
 ## English
 
-- **Both regions now use plugin OAuth sessions only**: account lists, pools, check-in, redeem, activate and test in both regions handle only `owner=plugin` OAuth accounts; desktop/import credentials stay read-only, and the existing chat shim and CN statistics reads are unchanged. Both regions always show the 1→2→3 OAuth guide and embedded sign-in entry; switching accounts on the browser authorization page adds a new entry, deduplicates by uid/domain, keeps older logins, and adds the account to that region's pool automatically.
-- **One check-in engine for both regions**: the `global-checkin` engine is generalized to `region: cn | global`, with per-region plugin account enumeration, state files (`cn-checkin.json` / `global-checkin.json`), deterministic daily target, catch-up, retries and "already checked in → stop", each on its own scheduler tick. The Agent tool and CLI `checkin` accept `region` (default `global`). The legacy CN pool `autoCheckin` timer and `checkinAllAccounts` batch path are removed; the pool's "check in selected" button and the Settings buttons drive the same engine, scoped to the selected members. The "disable once everyone is checked in" state now reads the engine and works in both regions.
-- **Merged settings and summary**: the header keeps only the "Daily auto check-in" switch row (switch + label + state + hint on its own line); four summary cards combine both regions with per-region breakdown (checked in today, credits earned today, total available credits, auto check-in status/next run); "Refresh status" refreshes both regions in one click; identical settings (target hour, retry interval, account scope) are merged into one lower "General settings" block where one change applies to both (the existing international settings are the canonical starting point on boot); spacing is more compact.
-- **Region and sub-tab active states fixed**: the active region card gets a blue border, tinted background and bold blue text while the inactive one dims; the six sub-tabs drop the inherited negative margin and black bottom edge for a clean blue rounded pill.
-- **Also fixed**: a startup model-catalog read that lands after a manual price refresh no longer overwrites the newer prices with its stale snapshot (issue #214 race).
-- Read-only protections and write gates match upstream 5.43.1 (#491 / #492 / PR #493). See [docs/GLOBAL-CHECKIN.md](docs/GLOBAL-CHECKIN.md).
+- "Check in all now" and "Refresh status" now sit inside the same card as the daily auto check-in switch; the separate button row is gone.
+- New unified "General settings" entry (`GeneralSettings.tsx`) placed above "More settings": settings with a shared storage key (check-in hour, retry interval, CLI bridge, web search, sidebar, refresh cadence, upstream switches) are read and written once for both regions; region-keyed settings (`regions.cn.pool.*` / `regions.global.pool.*`, provider enablement, image tools, new-model hints, test target model, probe size, credit floor) are exposed in the same entry with explicit "国内版 / 国际版" labels and written to their own keys. Duplicate switches and rows in the sub-pages are hidden.
+- The "pool members" block now sits above the "Account pool" header card; the standalone "International accounts (N)" card is removed; check-in history merges both regions in reverse chronological order with a region label per entry.
+- Both regions remain plugin-OAuth-only (`owner=plugin`) with the unified check-in engine and write-gate contract unchanged. Per-model image input in the Models sub-page depends on each region's live catalog and stays region-specific. See [docs/GLOBAL-CHECKIN.md](docs/GLOBAL-CHECKIN.md).
