@@ -31,7 +31,7 @@ It is worth stating what this plugin is actually for: **saving you the trip back
 
 It depends on the WorkBuddy client's own endpoints (not a public API), so the plugin may need to follow along when upstream changes them — that is normal for a tool of this kind, and it is the reason this notice exists. **Judge the account risk yourself before deciding to install.**
 
-## 5.48.2 merge notes
+## 5.48.3 merge notes
 
 Forked from `dingminhua/dsh-connect-workbuddy` v5.43.1 with `workbuddy-global-checkin` v1.3.1 merged in and renamed to `dsh-workbuddy-account`. Credential vault, device salt, billing headers, scheduler, routes and state are shared — no second plugin, timer or state file. See [docs/GLOBAL-CHECKIN.md](docs/GLOBAL-CHECKIN.md) and [RELEASE_NOTES.md](RELEASE_NOTES.md).
 
@@ -329,7 +329,7 @@ dsh plugin --profile desktop add github:byteat/dsh-workbuddy-account
 Or install the prebuilt tarball from the GitHub Release `.tgz` asset:
 
 ```sh
-dsh plugin --profile desktop add https://github.com/byteat/dsh-workbuddy-account/releases/download/v5.48.2/dsh-workbuddy-account-5.48.2.tgz
+dsh plugin --profile desktop add https://github.com/byteat/dsh-workbuddy-account/releases/download/v5.48.3/dsh-workbuddy-account-5.48.3.tgz
 ```
 
 > This fork is not published to npm yet. The `npm` commands further down this document describe the upstream channels and are kept as reference only.

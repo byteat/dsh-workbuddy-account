@@ -28,7 +28,7 @@
 
 插件本身不提供账号、不共享凭据、不绕过计费：每次调用都消耗**你自己账号**的额度，按上游给出的倍率真实扣费，插件从不修改账号状态。
 
-## 5.48.2 合并变更
+## 5.48.3 合并变更
 
 基于 `dingminhua/dsh-connect-workbuddy` v5.43.1，合并 `workbuddy-global-checkin` v1.3.1 并整体改名为 `dsh-workbuddy-account`。凭据库、设备盐、billing 请求头、调度框架与路由全部复用，不保留第二套插件、定时器或状态文件。详见[国际版全账号每日签到](docs/GLOBAL-CHECKIN.md)与 [RELEASE_NOTES.md](RELEASE_NOTES.md)。
 
@@ -51,7 +51,7 @@ v5.45.0 起设置页两个入口合并为一个（「WorkBuddy」），整体按
 dsh plugin --profile desktop add github:byteat/dsh-workbuddy-account
 
 # 或安装对应版本的 Release 预构建包（安装后需重启 DSH）
-dsh plugin --profile desktop add https://github.com/byteat/dsh-workbuddy-account/releases/download/v5.48.2/dsh-workbuddy-account-5.48.2.tgz
+dsh plugin --profile desktop add https://github.com/byteat/dsh-workbuddy-account/releases/download/v5.48.3/dsh-workbuddy-account-5.48.3.tgz
 
 dsh plugin --profile desktop exec dsh-workbuddy-account doctor   # 第一行确认版本
 ```
