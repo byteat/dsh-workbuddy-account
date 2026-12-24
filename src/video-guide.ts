@@ -5,7 +5,7 @@
  * `runtimeSkillGuides`、skills 服务缺席或注册失败时工具保留完整 description。
  * 开启能力开关后这里合并两处重复的模式、参数与限制说明，保留全部规范性规则。
  *
- * @module dsh-connect-workbuddy/video-guide
+ * @module dsh-workbuddy-account/video-guide
  */
 
 export const WORKBUDDY_VIDEO_SKILL_GUIDE = `用当前账号的 WorkBuddy 生成短视频（异步任务：提交→轮询→下载到本地，几十秒到几分钟；每次真实扣积分，单价随区域与模型不同，以返回 credit 为准；不要为试错连续调用）。

@@ -10,7 +10,7 @@
 >
 > 当前行为以 [README](../README.md#账号池)、`CHANGELOG.md` 的对应条目与 `src/shim.ts`（重试循环）+ `src/index.ts`（`failoverAccountFor`，候选策略）为准。第四节以下的其余内容（两个批量动作、池成员显式勾选、区域独立、目标模型解析、保存语义）**大体仍然成立**。
 
-> 目标：在 `dsh-connect-workbuddy` 插件**国内版 tab** 中新增「账号池」能力，提供两个动作 + 一套自动轮换策略。
+> 目标：在 `dsh-workbuddy-account` 插件**国内版 tab** 中新增「账号池」能力，提供两个动作 + 一套自动轮换策略。
 > 本文只做规划，不改动现有运行时行为。演示界面见 [`docs/assets/account-pool-demo.html`](assets/account-pool-demo.html)。
 
 ## 1. 现状盘点（已具备的地基）
@@ -242,8 +242,8 @@ regions: {
 
 - `src/account-pool.ts`（新）：池状态、排序打分、定时器生命周期。纯函数打分逻辑单独导出以便单测。
 - `src/status-paths.ts`：新增
-  - `WORKBUDDY_POOL_CHECKIN_PATH = '/plugins/dsh-connect-workbuddy/pool/checkin'`
-  - `WORKBUDDY_POOL_TEST_PATH = '/plugins/dsh-connect-workbuddy/pool/test'`
+  - `WORKBUDDY_POOL_CHECKIN_PATH = '/plugins/dsh-workbuddy-account/pool/checkin'`
+  - `WORKBUDDY_POOL_TEST_PATH = '/plugins/dsh-workbuddy-account/pool/test'`
 - `src/web-status.ts`：注册上述路由，复用来源校验 + `requestRegion`（现为 `requireLoopback`，见 `src/loopback.ts`）。
 - 放宽 `WORKBUDDY_PROBE_PATH` 的「一次只允许一个模型」限制的方式：**不改它**，而是让 pool 路由在 Host 内部循环调用 `probeModel`，保持那条防「按钮变花钱循环」的护栏仍然有效。
 

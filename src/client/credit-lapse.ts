@@ -23,7 +23,7 @@
  * having to know three shapes — and, more importantly, keeps the "was it ever
  * read?" test impossible to get wrong by picking the wrong field.
  *
- * @module dsh-connect-workbuddy/client/credit-lapse
+ * @module dsh-workbuddy-account/client/credit-lapse
  */
 
 /** The deadline fields every credit document carries, whatever else it says. */

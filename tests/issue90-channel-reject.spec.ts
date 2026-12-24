@@ -32,7 +32,7 @@
  * confidently wrong diagnosis. The bodies below are byte-exact captures from the
  * live CN gateway and from the issue threads.
  *
- * @module dsh-connect-workbuddy/tests/issue90-channel-reject
+ * @module dsh-workbuddy-account/tests/issue90-channel-reject
  */
 import { afterEach, describe, expect, it } from 'vitest'
 import { stream } from '@earendil-works/pi-ai/api/openai-completions'

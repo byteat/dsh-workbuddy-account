@@ -218,7 +218,7 @@ async function mountUsage(
   await ctx.plugin(FakeWebServer)
   registerWorkBuddyStatusRoute(ctx, deps(pool))
   await ctx.fiber.dispose()
-  const usage = captured.find(entry => entry.path === '/plugins/dsh-connect-workbuddy/usage')
+  const usage = captured.find(entry => entry.path === '/plugins/dsh-workbuddy-account/usage')
   if (usage === undefined) throw new Error('usage route was not registered')
   return usage.handler
 }
@@ -551,11 +551,11 @@ describe('the account-pool route', () => {
     // working action.
     const handler = await mountUsage(poolDeps({ checkinSupported: region => region === 'cn' }))
     const domestic = response()
-    await handler(request('GET', '/plugins/dsh-connect-workbuddy/usage?region=cn'), domestic.res)
+    await handler(request('GET', '/plugins/dsh-workbuddy-account/usage?region=cn'), domestic.res)
     expect((domestic.body() as { pool?: { checkinSupported?: boolean } }).pool?.checkinSupported).toBe(true)
 
     const international = response()
-    await handler(request('GET', '/plugins/dsh-connect-workbuddy/usage?region=global'), international.res)
+    await handler(request('GET', '/plugins/dsh-workbuddy-account/usage?region=global'), international.res)
     expect((international.body() as { pool?: { checkinSupported?: boolean } }).pool?.checkinSupported).toBe(false)
   })
 
@@ -636,7 +636,7 @@ describe('the pool listing in the usage document', () => {
       ],
     }))
     const { res, body } = response()
-    await handler(request('GET', '/plugins/dsh-connect-workbuddy/usage?region=cn'), res)
+    await handler(request('GET', '/plugins/dsh-workbuddy-account/usage?region=cn'), res)
     const pool = (body() as { pool?: { accounts?: { accountId: string, member: boolean }[] } }).pool
     expect(pool?.accounts?.map(row => row.accountId)).toEqual(['a', 'b', 'c'])
     expect(pool?.accounts?.map(row => row.member)).toEqual([true, false, false])
@@ -650,7 +650,7 @@ describe('the pool listing in the usage document', () => {
       otherAccounts: async () => [{ id: 'a', accountName: 'Alpha' }],
     }))
     const { res, body } = response()
-    await handler(request('GET', '/plugins/dsh-connect-workbuddy/usage?region=cn'), res)
+    await handler(request('GET', '/plugins/dsh-workbuddy-account/usage?region=cn'), res)
     const rows = (body() as { pool?: { accounts?: { accountId: string }[] } }).pool?.accounts ?? []
     expect(rows.map(row => row.accountId)).toEqual(['a'])
   })
@@ -664,7 +664,7 @@ describe('the pool listing in the usage document', () => {
       }),
     }))
     const { res, body } = response()
-    await handler(request('GET', '/plugins/dsh-connect-workbuddy/usage?region=cn'), res)
+    await handler(request('GET', '/plugins/dsh-workbuddy-account/usage?region=cn'), res)
     expect((body() as { pool?: { memberAccountIds?: string[] } }).pool?.memberAccountIds)
       .toEqual(['a', 'b'])
   })
@@ -680,7 +680,7 @@ describe('the pool listing in the usage document', () => {
       otherAccounts: async () => [{ id: 'b', accountName: 'Beta', enterprise: true }],
     }))
     const { res, body } = response()
-    await handler(request('GET', '/plugins/dsh-connect-workbuddy/usage?region=cn'), res)
+    await handler(request('GET', '/plugins/dsh-workbuddy-account/usage?region=cn'), res)
     const rows = (body() as { pool?: { accounts?: { accountId: string, enterprise?: boolean }[] } })
       .pool?.accounts ?? []
     expect(rows.find(row => row.accountId === 'a')?.enterprise).toBe(true)
@@ -700,7 +700,7 @@ describe('the check-in column must not lie', () => {
       // No `checkedInToday` dep at all: nothing was read.
     }))
     const { res, body } = response()
-    await handler(request('GET', '/plugins/dsh-connect-workbuddy/usage?region=cn'), res)
+    await handler(request('GET', '/plugins/dsh-workbuddy-account/usage?region=cn'), res)
     const rows = (body() as { pool?: { accounts?: { accountId: string, checkedInToday?: boolean }[] } })
       .pool?.accounts ?? []
     const row = rows.find(entry => entry.accountId === 'a')
@@ -718,7 +718,7 @@ describe('the check-in column must not lie', () => {
       checkedInToday: async () => ({ a: true, b: false }),
     }))
     const { res, body } = response()
-    await handler(request('GET', '/plugins/dsh-connect-workbuddy/usage?region=cn'), res)
+    await handler(request('GET', '/plugins/dsh-workbuddy-account/usage?region=cn'), res)
     const rows = (body() as { pool?: { accounts?: { accountId: string, checkedInToday?: boolean }[] } })
       .pool?.accounts ?? []
     expect(rows.find(row => row.accountId === 'a')?.checkedInToday).toBe(true)
@@ -735,7 +735,7 @@ describe('the check-in column must not lie', () => {
       checkedInToday: async () => { throw new Error('billing route down') },
     }))
     const { res, status, body } = response()
-    await handler(request('GET', '/plugins/dsh-connect-workbuddy/usage?region=cn'), res)
+    await handler(request('GET', '/plugins/dsh-workbuddy-account/usage?region=cn'), res)
     expect(status()).toBe(200)
     const rows = (body() as { pool?: { accounts?: { checkedInToday?: boolean }[] } }).pool?.accounts ?? []
     expect(rows[0]?.checkedInToday).toBeUndefined()
@@ -752,7 +752,7 @@ describe('the check-in column must not lie', () => {
  * what the user owns.
  */
 describe('the benefit claim route', () => {
-  const CLAIM_PATH = '/plugins/dsh-connect-workbuddy/benefit/claim'
+  const CLAIM_PATH = '/plugins/dsh-workbuddy-account/benefit/claim'
 
   /** Mount only the claim handler, with the given client double. */
   async function mountClaim(

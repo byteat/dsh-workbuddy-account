@@ -35,7 +35,7 @@
  * dense's 7,742 (+70.7%). Cheap enough to run on every request rather than only
  * in a rescue, which is the whole point — a rescue has to be refused first.
  *
- * @module dsh-connect-workbuddy/tests/identity-clause-break
+ * @module dsh-workbuddy-account/tests/identity-clause-break
  */
 import { describe, expect, it } from 'vitest'
 import {

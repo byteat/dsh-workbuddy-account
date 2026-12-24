@@ -42,7 +42,7 @@
  * way to build a retry that does not depend on knowing the fingerprint at all
  * ({@link forceNeutralHead}).
  *
- * @module dsh-connect-workbuddy/tests/issue98-channel-gate
+ * @module dsh-workbuddy-account/tests/issue98-channel-gate
  */
 import { describe, expect, it } from 'vitest'
 import {

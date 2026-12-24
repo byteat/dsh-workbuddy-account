@@ -26,4 +26,4 @@ import { join } from 'node:path'
  * see must redirect `DSH_HOME` itself (and restore it), or the leak resurfaces
  * as a failure somewhere else entirely.
  */
-process.env.DSH_HOME = mkdtempSync(join(tmpdir(), 'dsh-connect-workbuddy-file-'))
+process.env.DSH_HOME = mkdtempSync(join(tmpdir(), 'dsh-workbuddy-account-file-'))

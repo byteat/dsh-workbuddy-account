@@ -2,7 +2,7 @@
 
 > 调研日期：2026-10-17
 > 宿主：DSH Desktop `0.2.1-rc.1`（`desktopVersion` 见 `runtime/primary-runtime/runtime.json`）
-> 插件：`dsh-connect-workbuddy` 4.7.0（调研时基线 4.6.7）
+> 插件：`dsh-workbuddy-account` 4.7.0（调研时基线 4.6.7）
 > 基线：本机 0.1.7-rc.1 依赖树上 **1346 用例全绿**（`npx vitest run`，80 passed / 1 skipped）。
 > 因此下文所有问题都来自**版本漂移**，不是既有缺陷。
 

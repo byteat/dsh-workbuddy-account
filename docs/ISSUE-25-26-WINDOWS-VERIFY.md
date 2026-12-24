@@ -40,15 +40,15 @@ git --version
 pnpm --version     # 没有则：npm install -g pnpm@10
 ```
 
-另外需要：已安装 DSH（桌面版）、已装 `dsh-connect-workbuddy` 插件、WorkBuddy 已登录（至少一个区域有账号）。
+另外需要：已安装 DSH（桌面版）、已装 `dsh-workbuddy-account` 插件、WorkBuddy 已登录（至少一个区域有账号）。
 
 ---
 
 ## 2. 步骤 A：取代码、构建、跑测试
 
 ```powershell
-git clone https://github.com/dingminhua/dsh-connect-workbuddy.git C:\src\dsh-connect-workbuddy
-cd C:\src\dsh-connect-workbuddy
+git clone https://github.com/dingminhua/dsh-connect-workbuddy.git C:\src\dsh-workbuddy-account
+cd C:\src\dsh-workbuddy-account
 git log --oneline -5
 ```
 
@@ -72,7 +72,7 @@ pnpm run check
 **判据 A3**（可选但推荐）：构建产物里 `lib/` 是唯一影响运行时行为的目录；`lib/bin.js` 的依赖链**不应**出现对 `@earendil-works/pi-ai` 的静态 import（这是为了市场安装下 `doctor` 仍可独立运行）：
 
 ```powershell
-Select-String -Path C:\src\dsh-connect-workbuddy\lib\bin.js, C:\src\dsh-connect-workbuddy\lib\host-heartbeat-*.js -Pattern '^import.*@earendil-works/pi-ai'
+Select-String -Path C:\src\dsh-workbuddy-account\lib\bin.js, C:\src\dsh-workbuddy-account\lib\host-heartbeat-*.js -Pattern '^import.*@earendil-works/pi-ai'
 # 期望：无输出
 ```
 
@@ -106,7 +106,7 @@ Select-String -Path C:\src\dsh-connect-workbuddy\lib\bin.js, C:\src\dsh-connect-
 ```powershell
 $profileRoot = "$env:USERPROFILE\.dsh\profiles"
 Get-ChildItem $profileRoot -Directory | ForEach-Object {
-  $p = Join-Path $_.FullName 'node_modules\dsh-connect-workbuddy'
+  $p = Join-Path $_.FullName 'node_modules\dsh-workbuddy-account'
   if (Test-Path $p) { "profile=$($_.Name)  link=$p" }
 }
 ```
@@ -114,7 +114,7 @@ Get-ChildItem $profileRoot -Directory | ForEach-Object {
 记下 profile 名（下面以 `<PROFILE>` 代替，常见为 `desktop`），然后解析真实路径（市场安装可能是 pnpm 符号链接，真实目录在 `node_modules\.pnpm\...` 下）：
 
 ```powershell
-$link = "$env:USERPROFILE\.dsh\profiles\<PROFILE>\node_modules\dsh-connect-workbuddy"
+$link = "$env:USERPROFILE\.dsh\profiles\<PROFILE>\node_modules\dsh-workbuddy-account"
 $real = (node -e "console.log(require('fs').realpathSync(process.argv[1]))" $link).Trim()
 "REAL = $real"
 ```
@@ -130,7 +130,7 @@ robocopy $real "$env:USERPROFILE\wb-backup-302" /MIR /NFL /NDL /NJH /NJS
 ### C3. 覆盖 `lib/`
 
 ```powershell
-robocopy C:\src\dsh-connect-workbuddy\lib "$real\lib" /MIR /NFL /NDL /NJH /NJS
+robocopy C:\src\dsh-workbuddy-account\lib "$real\lib" /MIR /NFL /NDL /NJH /NJS
 ```
 
 **判据 C1**：覆盖后 `$real\lib\bin.js` 的修改时间应为刚才；且 `Select-String -Path "$real\lib\*.js" -Pattern 'piAiRuntime'` 有命中（新代码已就位）。
@@ -218,9 +218,9 @@ Get-Content "$env:TEMP\wb-doctor.json" | Select-String 'piAiRuntime'
 仅当想额外验证「本机有 0.85 副本」那条分支时执行。把插件指向**仓库本体**（其 `node_modules` 里有 pi-ai 0.85.1）：
 
 ```powershell
-$link = "$env:USERPROFILE\.dsh\profiles\<PROFILE>\node_modules\dsh-connect-workbuddy"
-Rename-Item $link 'dsh-connect-workbuddy.market-backup'
-New-Item -ItemType Junction -Path $link -Target 'C:\src\dsh-connect-workbuddy'
+$link = "$env:USERPROFILE\.dsh\profiles\<PROFILE>\node_modules\dsh-workbuddy-account"
+Rename-Item $link 'dsh-workbuddy-account.market-backup'
+New-Item -ItemType Junction -Path $link -Target 'C:\src\dsh-workbuddy-account'
 ```
 
 重启 DSH，然后：
@@ -236,7 +236,7 @@ node "$link\lib\bin.js" doctor
 
 ```powershell
 cmd /c rmdir "$link"          # 删 junction 只删链接，不会动目标目录
-Rename-Item "$link.market-backup" 'dsh-connect-workbuddy'
+Rename-Item "$link.market-backup" 'dsh-workbuddy-account'
 ```
 
 > `rmdir`（或 `cmd /c rmdir`）用于删除 junction/symlink 是安全的：它只移除链接本身。
@@ -338,7 +338,7 @@ robocopy "$env:USERPROFILE\wb-backup-302" $real /MIR /NFL /NDL /NJH /NJS
 | Node | v24.19.0 |
 | pnpm | 11.7.0（DSH 内置；系统 PATH 中无 pnpm） |
 | DSH | 0.2.0.0 |
-| profile / 安装方式 | `desktop`；junction → `D:\DshProject\dsh-connect-workbuddy`（仓库本体） |
+| profile / 安装方式 | `desktop`；junction → `D:\DshProject\dsh-workbuddy-account`（仓库本体） |
 | 验证提交 | `6866d5ad66b2fd5f5c3ba805dab64255e75283d8`（即含修复 `abe09c5`） |
 
 ### A. 代码与测试
@@ -364,14 +364,14 @@ robocopy "$env:USERPROFILE\wb-backup-302" $real /MIR /NFL /NDL /NJH /NJS
 ### D. doctor 输出
 
 ```
-pi-ai runtime: legacy 0.85.1 (D:\DshProject\dsh-connect-workbuddy\node_modules\.pnpm\@earendil-works+pi-ai@0.85.1_ws@8.21.3_zod@4.5.4\node_modules\@earendil-works\pi-ai\dist\index.js) — folds 0.87 transcripts (system text + tool state) into the 0.85 context shape
+pi-ai runtime: legacy 0.85.1 (D:\DshProject\dsh-workbuddy-account\node_modules\.pnpm\@earendil-works+pi-ai@0.85.1_ws@8.21.3_zod@4.5.4\node_modules\@earendil-works\pi-ai\dist\index.js) — folds 0.87 transcripts (system text + tool state) into the 0.85 context shape
 ```
 
 ```json
 "piAiRuntime": {
   "generation": "legacy",
   "version": "0.85.1",
-  "resolvedFrom": "D:\\DshProject\\dsh-connect-workbuddy\\node_modules\\.pnpm\\@earendil-works+pi-ai@0.85.1_ws@8.21.3_zod@4.5.4\\node_modules\\@earendil-works\\pi-ai\\dist\\index.js",
+  "resolvedFrom": "D:\\DshProject\\dsh-workbuddy-account\\node_modules\\.pnpm\\@earendil-works+pi-ai@0.85.1_ws@8.21.3_zod@4.5.4\\node_modules\\@earendil-works\\pi-ai\\dist\\index.js",
   "resolvedLocally": true,
   "adapterBehaviour": "folds 0.87 transcripts (system text + tool state) into the 0.85 context shape"
 }

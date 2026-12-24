@@ -10,7 +10,7 @@
  * assistant messages, before neutralisation, so a poisoned session stops
  * reinforcing itself while the gateway's own system head is untouched.
  *
- * @module dsh-connect-workbuddy/tests/issue297-outbound-strip
+ * @module dsh-workbuddy-account/tests/issue297-outbound-strip
  */
 import { describe, expect, it } from 'vitest'
 import { prepareChatBody, WORKBUDDY_FALLBACK_SYSTEM_PROMPT } from '../src/upstream.ts'

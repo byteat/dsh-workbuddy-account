@@ -62,7 +62,7 @@
  * Keep that in mind before "unifying" the two: the strict form is not a bug in
  * the shim, and the loose form is not laxness in the card.
  *
- * @module dsh-connect-workbuddy/loopback
+ * @module dsh-workbuddy-account/loopback
  */
 
 /**
@@ -207,7 +207,7 @@ function authorityParts(authority: string, scheme: 'http:' | 'https:' = 'http:')
 export function assertTrustedAuthority(entry: string): void {
   const parsed = authorityParts(entry)
   if (parsed === undefined || parsed.host.toLowerCase() !== entry.toLowerCase()) {
-    throw new Error(`dsh-connect-workbuddy: trustedHosts entry ${JSON.stringify(entry)} is not a bare host[:port] authority`)
+    throw new Error(`dsh-workbuddy-account: trustedHosts entry ${JSON.stringify(entry)} is not a bare host[:port] authority`)
   }
 }
 

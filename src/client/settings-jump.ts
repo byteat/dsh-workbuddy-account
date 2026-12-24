@@ -85,7 +85,7 @@
  * stage swallows its own failure and the whole jump degrades to a silent no-op
  * when the shell has a different shape.
  *
- * @module dsh-connect-workbuddy/client/settings-jump
+ * @module dsh-workbuddy-account/client/settings-jump
  */
 
 import { WORKBUDDY_SETTINGS_SECTION_ID } from '../status-paths.ts'

@@ -19,7 +19,7 @@
  * 本模块是纯的：不读时钟以外的任何外部状态，不发请求，不写盘。时钟可注入，
  * 因此「临期」「已过期」这类判断可被单测直接钉死。
  *
- * @module dsh-connect-workbuddy/benefits
+ * @module dsh-workbuddy-account/benefits
  */
 
 import type { WorkBuddyBenefit } from './upstream.ts'

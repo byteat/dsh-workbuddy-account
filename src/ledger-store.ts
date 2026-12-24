@@ -29,7 +29,7 @@
  * 同日合并规则只有一条：**atMs 大的样本胜出**（`mergeLedgerDays`）。写路径与
  * CSV 导入共用它，所以一个迟到的旧样本永远盖不掉刚采到的新样本。
  *
- * @module dsh-connect-workbuddy/ledger-store
+ * @module dsh-workbuddy-account/ledger-store
  */
 
 import { readdir, readFile, unlink } from 'node:fs/promises'

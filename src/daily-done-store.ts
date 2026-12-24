@@ -20,7 +20,7 @@
  *
  * No token, no account name in the file — only account ids and a local day key.
  *
- * @module dsh-connect-workbuddy/daily-done-store
+ * @module dsh-workbuddy-account/daily-done-store
  */
 
 import { readFile } from 'node:fs/promises'

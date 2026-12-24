@@ -14,7 +14,7 @@
  * `tokenExpiresAtMs` is still used to sort WITHIN a region (it is the only
  * per-account number the store exposes), but it never reorders the regions.
  *
- * @module dsh-connect-workbuddy/cli-bridge/credentials
+ * @module dsh-workbuddy-account/cli-bridge/credentials
  */
 import type { BridgeCredential } from './runner.ts'
 

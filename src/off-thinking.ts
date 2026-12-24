@@ -22,7 +22,7 @@
  * refusing side sit the DeepSeek-v4/GPT/Gemini frontier models plus
  * `primary-model`; and both sides declare identical capabilities.
  *
- * @module dsh-connect-workbuddy/off-thinking
+ * @module dsh-workbuddy-account/off-thinking
  */
 
 import type { WorkBuddyReasoning } from './upstream.ts'

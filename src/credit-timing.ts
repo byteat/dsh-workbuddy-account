@@ -17,7 +17,7 @@
  * warning is about; whether the upstream calls it expiry or reset only decides
  * which clock to read.
  *
- * @module dsh-connect-workbuddy/credit-timing
+ * @module dsh-workbuddy-account/credit-timing
  */
 
 /** Shared window for one-off expiry notices and automatic pool priority. */

@@ -127,7 +127,7 @@ const seats = kind === 'keyed'
 - `list` / `chain` → **一条都不注册**（它们要 `options.id` / `options.select`，单条兜底
   会被拒绝；一份注册不了的计划比没有计划更糟）。
 
-已发版：`dsh-connect-workbuddy@5.21.0`、`dsh-connect-trae@4.16.0`、
+已发版：`dsh-workbuddy-account@5.21.0`、`dsh-connect-trae@4.16.0`、
 `dsh-connect-qoder@1.22.0`。宿主改口那天三家不需要重新发版。
 
 同时把这段失败的形状写进了各自的文档（`docs/MODEL-LABEL-SPEC.md` 的
@@ -186,6 +186,6 @@ registration, `already declared` for later ones) is real and independent of the 
 We have already shipped the plugin side so you do not have to wait for us: all three
 connectors read `ctx.slots.spec(key)?.kind` at mount and register per-provider-id seats on
 `keyed`, falling back to the historical single seat otherwise — one build serves both host
-lines. (`dsh-connect-workbuddy@5.21.0`, `dsh-connect-trae@4.16.0`,
+lines. (`dsh-workbuddy-account@5.21.0`, `dsh-connect-trae@4.16.0`,
 `dsh-connect-qoder@1.22.0`.) Happy to run a preview build against the four-point check
 listed above.

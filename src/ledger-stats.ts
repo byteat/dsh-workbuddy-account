@@ -32,7 +32,7 @@
  *     与 B 包消耗不再在 `freeRemain` 合计里相互抵消；旧文件没有逐包记录时仍回退
  *     到 `freeRemain` 差值，避免破坏历史数据。
  *
- * @module dsh-connect-workbuddy/ledger-stats
+ * @module dsh-workbuddy-account/ledger-stats
  */
 
 import type { LedgerDay, LedgerExpiry, LedgerMonthly } from './ledger-store.ts'

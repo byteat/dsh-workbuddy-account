@@ -1,18 +1,17 @@
 <p align="center">
-  <img src="docs/assets/dsh-connect-workbuddy-usage-card.png" width="640" alt="dsh-connect-workbuddy settings card: model directory with multipliers, image and off-thinking switches, promo badges (this view carries no account data)" />
+  <img src="docs/assets/dsh-workbuddy-account-usage-card.png" width="640" alt="dsh-workbuddy-account settings card: model directory with multipliers, image and off-thinking switches, promo badges (this view carries no account data)" />
 </p>
 
-<h1 align="center">dsh-connect-workbuddy</h1>
+<h1 align="center">dsh-workbuddy-account</h1>
 
 <p align="center"><b>Connect locally signed-in WorkBuddy models — CN and international — to DeepSeek Harness: read each model's credit multiplier automatically, toggle image input per model, switch between multiple accounts, and keep daily check-in with a read-only credits overview in capsule readouts on the card and in the composer.</b></p>
 
 <p align="center">
-  <a href="https://www.npmjs.com/package/dsh-connect-workbuddy"><img src="https://img.shields.io/npm/v/dsh-connect-workbuddy?style=flat-square&label=npm&color=cb3837" alt="npm version"></a>
-  <a href="https://www.npmjs.com/package/dsh-connect-workbuddy"><img src="https://img.shields.io/npm/d18m/dsh-connect-workbuddy?style=flat-square&label=downloads&color=cb3837" alt="npm downloads"></a>
-  <a href="https://github.com/dingminhua/dsh-connect-workbuddy/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/dingminhua/dsh-connect-workbuddy/ci.yml?branch=main&style=flat-square&label=tests" alt="test status"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/github/license/dingminhua/dsh-connect-workbuddy?style=flat-square" alt="MIT license"></a>
-  <a href="https://github.com/dingminhua/dsh-connect-workbuddy/stargazers"><img src="https://img.shields.io/github/stars/dingminhua/dsh-connect-workbuddy?style=flat-square" alt="GitHub stars"></a>
-  <a href="https://dshfind.com/plugins/dingminhua/dsh-connect-workbuddy"><img src="https://dshfind.com/api/badge/dingminhua/dsh-connect-workbuddy" alt="dshfind plugin"></a>
+  <a href="https://github.com/byteat/dsh-workbuddy-account/releases"><img src="https://img.shields.io/github/v/release/byteat/dsh-workbuddy-account?style=flat-square&label=release" alt="GitHub release"></a>
+  <a href="https://github.com/byteat/dsh-workbuddy-account/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/byteat/dsh-workbuddy-account/ci.yml?branch=main&style=flat-square&label=tests" alt="test status"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/byteat/dsh-workbuddy-account?style=flat-square" alt="MIT license"></a>
+  <a href="https://github.com/byteat/dsh-workbuddy-account/stargazers"><img src="https://img.shields.io/github/stars/byteat/dsh-workbuddy-account?style=flat-square" alt="GitHub stars"></a>
+  <a href="https://dshfind.com/plugins/byteat/dsh-workbuddy-account"><img src="https://dshfind.com/api/badge/byteat/dsh-workbuddy-account" alt="dshfind plugin"></a>
 </p>
 
 [English](README.en.md) | 中文
@@ -32,8 +31,15 @@ It is worth stating what this plugin is actually for: **saving you the trip back
 
 It depends on the WorkBuddy client's own endpoints (not a public API), so the plugin may need to follow along when upstream changes them — that is normal for a tool of this kind, and it is the reason this notice exists. **Judge the account risk yourself before deciding to install.**
 
+## 1.0.0 merge notes
+
+Forked from `dingminhua/dsh-connect-workbuddy` v5.43.1 with `workbuddy-global-checkin` v1.3.1 merged in and renamed to `dsh-workbuddy-account`. Credential vault, device salt, billing headers, scheduler, routes and state are shared — no second plugin, timer or state file. See [docs/GLOBAL-CHECKIN.md](docs/GLOBAL-CHECKIN.md) and [RELEASE_NOTES.md](RELEASE_NOTES.md).
+
+The only write-permission difference from upstream 5.43.1 is the international daily `claim`: every other write path still requires `owner=plugin`. With `allowDesktopGlobalCheckin=true` (default), international check-in may use an existing `desktop`/`import` accessToken without refreshing tokens, writing the vault or switching accounts. Evidence: on macOS this machine, three desktop accounts claimed +125 credits with no new desktop sign-out; upstream #492 observed a desktop sign-out after a claim on Windows 11 + WorkBuddy 5.13.2, so this exception is scoped to the international claim only and can be disabled in Settings →「WorkBuddy Ai签到」.
+
 ## Features
 
+- **Daily check-in for all international accounts** — Settings →「WorkBuddy Ai签到」shows today's checked-in count, credits earned, total available credits, next automatic run, per-account cards (status, available credits, streak, cumulative days, login expiry, failure reason), inline and bulk check-in, status refresh, check-in settings and history. One deterministic random run per local day within ±30 min of `checkinHour`, startup catch-up, `retryMinutes` retries, and "already checked in → stop" (only refresh available credits). Agent tool `dsh_workbuddy_account` and CLI `checkin` included.
 - **Dual parallel providers (CN + international)** — the CN side registers as the `workbuddy` provider (`GLM-5.3`, `DeepSeek-V4-Pro`, `Kimi-K3`, `MiniMax-M3`, `Hy3`, etc.), the international side as `workbuddy-global` (`GPT-5.6`, `Gemini-3.5-Flash`, `GLM-5.3`, `Kimi-K3`, etc.). **A region's models appear in the DSH model picker when that region has an account**: with accounts on both sides, both rosters are selectable at once, and different sessions can each pick a side without interfering. **A region with no local sign-in lists no models** — it cannot serve a single request, so listing them would offer nothing but failures. Sign in once for that region and its models come back on "detect accounts again" or after a restart; the provider itself stays registered either way, because its settings page is how you sign in (re-detection lives in the pool block). Model names carry the upstream credit multiplier (e.g. `GLM-5.3 · x0.79`), matching WorkBuddy's own model menu.
 - **Tabbed settings page** — the page's top carries a "Domestic / Global" tab bar; each tab holds its own account pool and model management. Account, directory, selection, and unsaved drafts are fully isolated per tab — switching accounts or refreshing models on one tab never touches the other side's runtime catalog or sessions.
 - **Switch either provider off on its own** — each tab carries an on/off checkbox (both checked by default). Unchecking one **withdraws that provider from DSH's model picker entirely** (it is not merely a hidden tab): its adapter route and its "Settings → Models" directory entry are both pulled, and startup no longer sends pointless requests for it. Account, credits, directory, and selection are all kept, and re-checking restores everything. The typical use is "I have no use for the international side" — switch it off and keep the picker clean. Note: a session that had already selected a model from the switched-off provider will report `NO_ADAPTER` on its next call; the card states this plainly on the switched-off tab instead of failing silently.
@@ -49,7 +55,7 @@ It depends on the WorkBuddy client's own endpoints (not a public API), so the pl
 
   **The manual button posts only the two keys it changed**: the card's settings mirror can be a whole interval stale, and posting the entire region slot would let the Host's merge adopt that old directory — undoing the prices the timer just wrote. Since the pool picks its probe target with `creditMultiplier === 0`, a rollback costs real credits.
 
-  <img src="docs/assets/dsh-connect-workbuddy-model-picker.png" width="420" alt="DSH model picker: the same campaign badge (night discount / Free now) drawn after the model name, per region (no account data)" />
+  <img src="docs/assets/dsh-workbuddy-account-model-picker.png" width="420" alt="DSH model picker: the same campaign badge (night discount / Free now) drawn after the model name, per region (no account data)" />
 - **Campaign badges on model rows** — the upstream model catalog carries campaign information (free trials, night discounts, limited-time free use, subscription-only tiers, and the like). The plugin adds **no extra request** (it reuses the catalog configuration it already fetches when refreshing models) and draws a pill badge right on the model row: the upstream supplies both the colour and the wording, and hovering shows the upstream's campaign text, its start/end dates, and its daily window (e.g. “night 23:00–7:50”). **A badge is a function of the current moment**: it shows only inside the window the upstream declares and disappears on its own when that window closes; a window that crosses midnight is judged in the timezone the upstream declared; when several campaigns hit the same model, only the highest-priority one is drawn. A benefit marker without an end date (such as “subscription only”) stays until upstream withdraws it. **The multiplier shown is the price you actually pay**: while a “night discount” is running, the card and the picker both show the discounted `x0.06` instead of the catalog figure, and both go back on their own when the window closes — no restart needed (issue #120). **A badge is a hint, not behaviour** — it reports the campaign and discount upstream currently advertises, and makes no choice for you. **The same badge now appears in the DSH model picker**: every menu row draws the identical pill after the model name and before the load icon — menu rows use the upstream's short wording ("night", "free"), the composer trigger beside the input uses the full one ("night discount", "exclusive free"); judged from the same data at the same clock, because the screen where the model is chosen is exactly where "is it free right now" matters most. (Both regions' catalogs ship the campaign fields: read as the app, the CN `/v3/config` carries 8 promotions + 1 tier badge and the global one carries 5 + 1; the evidence and the decision rules are written up in [docs/PROMO_BADGE.md](docs/PROMO_BADGE.md).)
 - **Model load on model rows (CN only)** — the upstream answers "how busy is this model right now" from a separate read-only probe (`POST /v2/chat/busy`, up to 50 ids per call, free, no account state touched). The plugin asks it once per catalog refresh and draws the level as a small figure beside the model name: **the number of people = how many are queueing** (healthy `normal` = one yellow figure, `busy` = two orange ones, `congested` = three red ones), while **idle is a green rocket** (nobody is queueing = full speed ahead) — idle is deliberately *not* drawn as "one green person", because at 12px "nobody is waiting" and "one person is waiting" have to be distinguishable at a glance; **unavailable** is a crossed-out figure. The probe's own `unknown` **draws nothing**: **"we were told nothing" is never reported as "all good"**. Colours follow the theme and the `title` tooltip ("极度拥堵") is still there. **The level is not persisted**: the catalog is a fact that survives a restart, a load level is a fact about that minute, so it is stamped onto the runtime catalog only and dies with the process; a failed probe logs one warning and never blocks the refresh. Measured on the CN gateway: the probe answers byte-identically under the CLI and the app identity, the 50-id ceiling is real (62 ids → HTTP 400), and 19 models come back in 186 ms. **The international region shows no load badge, because the international gateway simply does not have this endpoint** — measured, `www.workbuddy.ai` answers **404** for `/v2/chat/busy` (and for the neighbouring `/v3/chat/busy`, `/v2/models/busy` and friends), while the very same credential reads its `/v3/config` fine (28 models) and that document carries **no load or queue field at all**. This is not something the plugin left unimplemented, and it is not a configuration or permission problem: **upstream has never published this data for the international region**. So the international region shows the model name and campaign badges only; the failed probe degrades quietly to "no badge", never blocking the model list, and the plugin never guesses a load level from latency or credits.
 - **Queueing tells you your position** — upstream expresses a queue with three business codes (`6020` waiting, `6021` queue full, `6022` this user already at the maximum). Instead of passing along a raw upstream error, the plugin says "模型排队中：你排在第 8777 位，队列共 9021 个请求；约 7 秒后自动重试". **A queue does not trigger failover**: the line is shared platform-wide and bound to the model, so another account is handed the same position — no account-pool rotation, no extra requests burned. (The upstream's `/v2/chat/queue/status` returns an i18n KEY rather than a sentence, so the plugin never relays its `message` and always uses its own wording.) **The "resend once it is your turn" half is not implemented** — that needs the queue answer's real envelope on the OpenAI-compatible channel, and writing it unmeasured would mean code that never runs.
@@ -65,7 +71,7 @@ It depends on the WorkBuddy client's own endpoints (not a public API), so the pl
 - **Local account switching** — discovers the multiple sign-in credentials WorkBuddy's desktop app leaves behind and lets you switch per region. Tokens are never written to DSH settings.
 - **Credit readout in the composer toolbar (follows the selected model, per region)** — a clickable readout sits at the left of the composer toolbar (e.g. `WB CN · 1,072`) and **switches region automatically with the model this session is using**: pick a WB CN model and it shows the domestic balance, pick a WB AI model and it shows the international one; with any other provider's model it does not appear at all. It refreshes every 5 minutes and can also be refreshed by hand. Clicking it opens a panel: a **table of balances per account**, where clicking a row switches to that account (the same setting the card's account picker writes), and an account that cannot serve right now is **labelled in its row** (e.g. rate-limited, out of credits) using the same wording as the account-pool table. The per-account figures are fetched only while the panel is open, so the 5-minute background refresh never multiplies by the account count. To turn a side off, untick “Show credits in the composer toolbar” under that region's tab on the card; while a region's provider is switched off, the readout disappears and its switch is disabled. The same block carries a “Position” line: by default the readout sits in the composer toolbar (the row with the model picker); choosing “below the input box” moves it to the turn/step/token stats row instead — useful when another plugin has taken the toolbar seat.
 
-  <img src="docs/assets/dsh-connect-workbuddy-composer-credits.png" width="360" alt="Composer credit panel: a per-account balance table for the domestic region, with a one-click test button and a last-refreshed time (account names covered by solid blocks)" />
+  <img src="docs/assets/dsh-workbuddy-account-composer-credits.png" width="360" alt="Composer credit panel: a per-account balance table for the domestic region, with a one-click test button and a last-refreshed time (account names covered by solid blocks)" />
 - **Account pool: batch actions across several accounts, plus automatic failover** — tick the accounts you want into a pool and you get **one-click check-in for every account**, **one-click testing of every account against a model you choose** (defaulting to the region's zero-multiplier free model), and with **Enable the account pool** switched on, **automatic failover**: a request that fails upstream is retried against the pool's other usable accounts, in order, until one serves it or none is left. Membership starts **empty and is an explicit opt-in**: "signed in on this machine" is not the same as "spend this account's credits and claim its rewards". The pool's **ranking decides who serves every request** (usable first, then expiring-credits-first, higher credits, freshest credential), and on a failure the next usable member is tried. It **never writes back your saved selection** — switch the pool off and your own account applies again immediately. **The switch only decides whether the PLUGIN chooses** — with it off, the plugin stops picking and switching accounts for you, but check-in and testing stay available (they are manual actions). Testing reuses the model rows' real-volume probe, so it **does cost real credits**; **automatic check-in is deliberately not offered** — a check-in claims real rewards, so it only ever runs when you press the button. See [Account pool](#account-pool).
 - **Enterprise / education accounts: check-in and Claim do not apply** — a seat carrying an `enterpriseId` shows **no check-in column, no benefit campaigns, and no Claim request** in the pool (5.8.0, issue #129): upstream refuses the personal-entitlement **write** endpoints for such members (measured `10001`), while its **read** endpoint still lists the campaigns as unclaimed — so "the read said available" can never be the reason to write. Their credits live in a different book too (enterprise usage = limit − used), and the personal credit table simply returns an empty list. The flag now reaches the pool rows (`localPoolMembers`, `poolMembersOf`, `otherAccounts`) and the web account rows, and it is attached the moment an account enters the pool rather than after a click discovers it is unsupported. It is deliberately **not** on the usage page's top-level `account` object (that one was fixed for the display **name** only, via `preferredAccountName`) and not on the composer pill, which renders neither button.
 - **Optional: make the usage page record these calls like the official client's (5.8.0, issue #132, OFF by default)** — with `usageIdentity` on, chat requests carry `X-IDE-Name: WorkBuddy` (plus `X-IDE-Type: CLI` and a version taken from the existing product UA, not a second hard-coded number), so the usage page's client column is no longer blank, and the conversation-identity triple becomes the official **32-character lower-case hex UUIDv7** with `X-Request-ID` alongside it — the gateway echoes that id as the SSE `id` and writes it into the usage page, so hyphenated v4 ids made one account's rows look like two different clients — while "fresh per request, all distinct" has not been relaxed. **`User-Agent` is untouched under either setting**: billing and rate limits recognise the CLI channel. The image endpoint does not follow this switch; it keeps the shape measured on 2026-10-21. It is off by default because the shape fixes nothing on its own (the three `11128` doors read message openings, a missing conversation id, and whether the first message is a system prompt — no header moves any of them) and the only measurement is a reporter's on an older build, so a purely cosmetic alignment does not get to put every account at risk first. There is also an opt-in `keepPromptLast` (**off by default**): the usage page takes the request text from the LAST `user` message, and the host appends its time samples, runtime context and `<system-reminder>` blocks AFTER what you actually typed, so that column recorded injected text; when enabled it moves those injected blocks **above the real prompt** — order only, except that the recorded prompt's own leading `<acp …>mNNNNN</acp>` marker is stripped (leave it and that column still opens with a marker, i.e. nothing was fixed); earlier messages **keep** theirs, because the model cites history by those ids and the only id that can never matter is the message being answered now. It stays off by default because the order is something the upstream counts and a few leading characters are removed from the real prompt. The move matches only the host's own injected prefixes, and a conversation with no injected tail is untouched byte for byte — marker included — pinned by tests written for both.
@@ -95,7 +101,7 @@ It depends on the WorkBuddy client's own endpoints (not a public API), so the pl
 DSH's `web_search` tool is provided by the host; the actual retrieval goes through a replaceable "search provider". This plugin can register one that searches with **its own sign-in** (issue #332), but it is **off by default and changes none of your settings**:
 
 1. Tick "Use WorkBuddy for web search" in the plugin's **Capabilities** tab (`webSearch.enabled`, default `false`).
-2. Turning it on also points the host's **web search provider** at "WorkBuddy (this plugin's sign-in)" (id `dsh-connect-workbuddy-search`) — effective immediately. Turning it off restores your previous provider, so no dangling id is left behind. You can still pick a different provider any time in **Plugins → Built-in plugin config → Web search & fetch**.
+2. Turning it on also points the host's **web search provider** at "WorkBuddy (this plugin's sign-in)" (id `dsh-workbuddy-account-search`) — effective immediately. Turning it off restores your previous provider, so no dangling id is left behind. You can still pick a different provider any time in **Plugins → Built-in plugin config → Web search & fetch**.
 
 Settings:
 
@@ -141,13 +147,13 @@ Open **Settings → WorkBuddy → Capabilities** and set **CN gateway host** to 
 
 Only **https** is accepted, on a subdomain of `copilot.tencent.com`, `tencentbuddy.com`, `workbuddy.cn` or `codebuddy.cn`. That is not pedantry: the value is prefixed onto every request carrying `Authorization: Bearer`, so accepting an arbitrary URL would mean accepting an arbitrary destination for your token. **The international region is unaffected** — its tokens are brand-bound, and a different host only ever 401s. Measurements and design notes: [`docs/CN_GATEWAY_FALLBACK.md`](docs/CN_GATEWAY_FALLBACK.md).
 
-> `doctor` runs in its own process and cannot see plugin settings, so that path uses an environment variable: `WORKBUDDY_CN_BASE=https://wb.tencentbuddy.com dsh plugin --profile desktop exec dsh-connect-workbuddy doctor`
+> `doctor` runs in its own process and cannot see plugin settings, so that path uses an environment variable: `WORKBUDDY_CN_BASE=https://wb.tencentbuddy.com dsh plugin --profile desktop exec dsh-workbuddy-account doctor`
 
 
 ## Account pool
 
 <p align="center">
-  <img src="docs/assets/dsh-connect-workbuddy-account-pool.png" width="900" alt="dsh-connect-workbuddy account pool: check in the checked accounts, test the checked accounts, manual ordering and check-in state (account names covered by solid blocks)" />
+  <img src="docs/assets/dsh-workbuddy-account-account-pool.png" width="900" alt="dsh-workbuddy-account account pool: check in the checked accounts, test the checked accounts, manual ordering and check-in state (account names covered by solid blocks)" />
 </p>
 
 A machine usually carries more than one WorkBuddy sign-in. The **account pool** turns that into a single click: tick the accounts you want into the pool, then press **Check in selected** or **Test selected**; switch on **Enable the account pool** and the plugin will carry on through a failure by itself.
@@ -251,7 +257,7 @@ One class of state in the pool **does not go through a draft**: probe results, c
 
 > ⚠️ **Version requirement: DSH 0.1.7-rc.1 or newer (current window: `0.1.7-rc.1` – `0.3.x`).** Since v2.1.0 this plugin only supports hosts on DSH 0.1.7-rc.1 and above (older hosts cannot resolve the dependencies to install this version); hosts on 0.1.5 and earlier should stay on v2.0.15. The upper bound is **`<0.4.0-0`**; `0.3.0-rc.1` is verified on a real host, and the 0.4.0 line is explicitly refused. See [Supported host range](#supported-host-range) below.
 
-> ⚠️ **For the CN 「channel verification」 400 (`code 11128`), make sure the plugin is ≥ 5.14.1.** From 5.13.1 the plugin rewrites the known fixed fingerprints **before the request is sent**, and 5.14.0 adds the Web-GUI paragraph's SECOND sentence (#167, the branch still reproducing on 5.13.1); 5.12.x and earlier only had the neutral-head + zero-width ladder, which measured **400 on every rung** for the same body (matrix in [#164](https://github.com/dingminhua/dsh-connect-workbuddy/issues/164)). Anyone left on an older build keeps hitting a 400 that is already fixed, and it looks like "fails every single time, restarting does nothing".
+> ⚠️ **For the CN 「channel verification」 400 (`code 11128`), make sure the plugin is ≥ 5.14.1.** From 5.13.1 the plugin rewrites the known fixed fingerprints **before the request is sent**, and 5.14.0 adds the Web-GUI paragraph's SECOND sentence (#167, the branch still reproducing on 5.13.1); 5.12.x and earlier only had the neutral-head + zero-width ladder, which measured **400 on every rung** for the same body (matrix in [#164](https://github.com/byteat/dsh-workbuddy-account/issues/164)). Anyone left on an older build keeps hitting a 400 that is already fixed, and it looks like "fails every single time, restarting does nothing".
 >
 > **Still refused after upgrading? Stop the host from injecting its identity lines at the source.** The gateway matches an exact substring **anywhere in the middle** of the prompt, and the first-party identity lines that are fixed for every session (`You are an AI agent powered by DeepSeek Harness.`, the Web-GUI paragraph, the model persona line) are re-sent byte-for-byte every turn — the plugin's rewrite table can only cover known fingerprints. The host's `dsh-system-prompt` service lets you switch all three off in your profile (the #293 reporter verified: with all three off, a host restart and a fresh session, 11128 disappeared):
 >
@@ -268,9 +274,9 @@ One class of state in the pool **does not go through a draft**: probe results, c
 >
 > If all three are off and the refusal persists, there is a third surface: **replayed thinking**. The gateway scans the whole request text, and a multi-turn session re-sends the previous turn's `reasoning_content` verbatim; the plugin's `dropAllThinking` setting stops replaying it (the cost is that the model no longer sees its own earlier reasoning, which hurts tasks that need continuous inference). The refusal's zero-privacy fingerprint clue now marks hits inside `reasoning_content` with a field suffix, so you can tell whether turning it on is warranted.
 >
-> ⚠️ **Do not treat the marketplace's "latest" as the schedule — it reads an index that lags.** The community marketplace serves a periodically built snapshot, collected per package: at the 2026-10-30 15:00 observation this plugin still listed only 5.13.1 while npm `latest` was already 5.14.1, and a desktop host separately flags any release under 24 hours old as "waiting". Trust `npm view dsh-connect-workbuddy version` and [Releases](https://github.com/dingminhua/dsh-connect-workbuddy/releases), and follow [Update](#update) below (pin the **exact version**); or hand [`docs/PINNED-UPGRADE-LAG.md`](docs/PINNED-UPGRADE-LAG.md) §3 to an AI and let it run.
+> ⚠️ **Do not treat the marketplace's "latest" as the schedule — it reads an index that lags.** The community marketplace serves a periodically built snapshot, collected per package: at the 2026-10-30 15:00 observation this plugin still listed only 5.13.1 while npm `latest` was already 5.14.1, and a desktop host separately flags any release under 24 hours old as "waiting". Trust `npm view dsh-workbuddy-account version` and [Releases](https://github.com/byteat/dsh-workbuddy-account/releases), and follow [Update](#update) below (pin the **exact version**); or hand [`docs/PINNED-UPGRADE-LAG.md`](docs/PINNED-UPGRADE-LAG.md) §3 to an AI and let it run.
 >
-> The other thing that stops people from upgrading: **pnpm's 24-hour release-age window** (`minimumReleaseAge`) **silently resolves a floating range back to the previous version**. When you need this fixed right now, pin the **exact version**: `dsh-connect-workbuddy@5.20.2`.
+> The other thing that stops people from upgrading: **pnpm's 24-hour release-age window** (`minimumReleaseAge`) **silently resolves a floating range back to the previous version**. When you need this fixed right now, pin the **exact version**: `dsh-workbuddy-account@5.20.2`.
 
 ### Supported host range
 
@@ -315,14 +321,16 @@ DSH's shipped gate (`evaluatePluginCompatibility` in `packages/boot/app-boot/src
 Prerequisite: the WorkBuddy desktop app is installed and signed in (the plugin reuses the app's sign-in state).
 
 ```sh
-dsh plugin --profile desktop add dsh-connect-workbuddy
+dsh plugin --profile desktop add github:byteat/dsh-workbuddy-account
 ```
 
-Or directly via npm:
+Or install the prebuilt tarball from the GitHub Release `.tgz` asset:
 
 ```sh
-npm install dsh-connect-workbuddy
+dsh plugin --profile desktop add https://github.com/byteat/dsh-workbuddy-account/releases/download/v1.0.0/dsh-workbuddy-account-1.0.0.tgz
 ```
+
+> This fork is not published to npm yet. The `npm` commands further down this document describe the upstream channels and are kept as reference only.
 
 Restart the DSH process after install/update/uninstall.
 
@@ -344,40 +352,40 @@ Once installed, the configuration lives in the **WorkBuddy page of the Settings 
 > | --- | --- |
 > | floating `^5.13.1` | resolves to **5.13.1**, **no error** ⚠️ |
 > | exact `5.14.1` | `ERR_PNPM_NO_MATURE_MATCHING_VERSION`, refused outright |
-> | exact `5.14.1` + `minimumReleaseAgeExclude: [dsh-connect-workbuddy]` in the profile's `pnpm-workspace.yaml` | **5.14.1** ✅ |
+> | exact `5.14.1` + `minimumReleaseAgeExclude: [dsh-workbuddy-account]` in the profile's `pnpm-workspace.yaml` | **5.14.1** ✅ |
 > | setting absent (pnpm default) | floating `^5.13.1` → **5.14.1** ✅ |
 >
-> To pick up a new release right away, pin it: `dsh plugin --profile desktop add dsh-connect-workbuddy@5.20.2`; if the window refuses it, see [`docs/PINNED-UPGRADE-LAG.md`](docs/PINNED-UPGRADE-LAG.md) §2 for the two routes (wait out the window, or add that exclude line). A floating range catches up once the window elapses.
+> To pick up a new release right away, pin it: `dsh plugin --profile desktop add dsh-workbuddy-account@5.20.2`; if the window refuses it, see [`docs/PINNED-UPGRADE-LAG.md`](docs/PINNED-UPGRADE-LAG.md) §2 for the two routes (wait out the window, or add that exclude line). A floating range catches up once the window elapses.
 
 The plugin also runs under **Web** and **TUI**; pick the command matching your profile:
 
 ```sh
-dsh plugin --profile web add dsh-connect-workbuddy     # Web
-dsh plugin --profile dsh-tui add dsh-connect-workbuddy # TUI
+dsh plugin --profile web add dsh-workbuddy-account     # Web
+dsh plugin --profile dsh-tui add dsh-workbuddy-account # TUI
 ```
 
 ## Update
 
-> **Whatever the marketplace shows is a snapshot; `npm view dsh-connect-workbuddy version` and [Releases](https://github.com/dingminhua/dsh-connect-workbuddy/releases) are the truth.**
+> **Whatever the marketplace shows is a snapshot; `npm view dsh-workbuddy-account version` and [Releases](https://github.com/byteat/dsh-workbuddy-account/releases) are the truth.**
 > Measured 2026-10-30: the community index (`dsh-plugin-catalog`, built that same day) still listed only **5.13.1** for this plugin while npm `latest` was **5.14.1**. Lag happens **per package** — the same index carried `@changfenhuang/dsh-genui` 0.15.0, `dsh-client-auto-continue` 0.17.0 and `billion-context` 0.1.209 (all current) — so "that other package shows a new version" proves nothing about this one.
 
 **Manual update (one command)**:
 
 ```sh
-dsh plugin --profile desktop add dsh-connect-workbuddy@5.20.2
-dsh plugin --profile desktop exec dsh-connect-workbuddy doctor   # first line carries the version
+dsh plugin --profile desktop add dsh-workbuddy-account@5.20.2
+dsh plugin --profile desktop exec dsh-workbuddy-account doctor   # first line carries the version
 ```
 
 **Let an AI do it**: paste the block below into DSH; it runs the version check, the install and the verification, and comes back to you only when a pnpm setting has to change:
 
 ```text
-Update dsh-connect-workbuddy to the latest version on npm. Follow these steps, do not skip any:
-1) run `npm view dsh-connect-workbuddy version` first to learn what latest currently is;
-2) install the EXACT version: `dsh plugin --profile desktop add dsh-connect-workbuddy@<version from step 1>`;
+Update dsh-workbuddy-account to the latest version on npm. Follow these steps, do not skip any:
+1) run `npm view dsh-workbuddy-account version` first to learn what latest currently is;
+2) install the EXACT version: `dsh plugin --profile desktop add dsh-workbuddy-account@<version from step 1>`;
 3) if it fails with ERR_PNPM_NO_MATURE_MATCHING_VERSION, do NOT fall back to a floating range
    (that silently installs the older build); tell me how long this version still has to wait, or ask
-   whether to add `minimumReleaseAgeExclude: dsh-connect-workbuddy` to the profile's pnpm-workspace.yaml;
-4) afterwards run `dsh plugin --profile desktop exec dsh-connect-workbuddy doctor`
+   whether to add `minimumReleaseAgeExclude: dsh-workbuddy-account` to the profile's pnpm-workspace.yaml;
+4) afterwards run `dsh plugin --profile desktop exec dsh-workbuddy-account doctor`
    and read the version on its first line back to me;
 5) remind me to restart/reload DSH (the bundle's host half loads at startup).
 My profile is desktop.
@@ -429,7 +437,7 @@ mkdir -p "${XDG_CONFIG_HOME:-$HOME/.config}"
 tar xzf codebuddy-cred.tgz -C "${XDG_CONFIG_HOME:-$HOME/.config}"
 
 # 3) Confirm the plugin sees it
-dsh plugin --profile web exec dsh-connect-workbuddy status
+dsh plugin --profile web exec dsh-workbuddy-account status
 ```
 
 > **On Linux both XDG locations are read, in order** (issue #190 corrected what this note used to say). The candidate directories come from `defaultDesktopAuthDirs()` in `src/auth.ts`:
@@ -499,13 +507,13 @@ Every other key has a default. See the table below. Changing them does not need 
 
 An **empty** `/codebuddy` means "review the uncommitted changes in this workspace" (that invocation is forced to the read-only `dontAsk` permission mode and is told to run `git diff` itself and report only what it actually saw); **text after it** is sent through verbatim; **a leading `--edit`** grants write permission for that one turn (`acceptEdits`, e.g. `/codebuddy --edit fix this null deref`) without changing the default. `--edit` on its own means "review and fix what you find".
 
-When the turn finishes, the conclusion is **injected back into the session model** (`cliBridge.injectResult`, on by default): an idle session is woken for a new turn, a running one gets it queued for its next step. **That step really spends DSH tokens** — set `injectResult` to `false` to leave the model untouched, and the `/codebuddy` result is then shown to you only. The injected text starts with `[dsh-connect-workbuddy · 由 /codebuddy 自动回注，不是用户输入]` so neither you nor the model mistakes it for a human message.
+When the turn finishes, the conclusion is **injected back into the session model** (`cliBridge.injectResult`, on by default): an idle session is woken for a new turn, a running one gets it queued for its next step. **That step really spends DSH tokens** — set `injectResult` to `false` to leave the model untouched, and the `/codebuddy` result is then shown to you only. The injected text starts with `[dsh-workbuddy-account · 由 /codebuddy 自动回注，不是用户输入]` so neither you nor the model mistakes it for a human message.
 
 ### While it runs: the pill under the composer
 
 A Host tool call is **one-shot**: the interface learns nothing until `execute()` returns. The minutes in between — reading files, running `git`, retrying — used to be a blank spinner, and a user could not tell "still working" from "hung".
 
-So the plugin registers a **live pill** on `conversation.composer.dock` (the row under the composer, next to the credit readout): `CodeBuddy · 7 tools · 42s · last: Bash`. It is fed by the plugin's own read-only route, `/plugins/dsh-connect-workbuddy/cli-live`, which serializes the host-side live board (`src/cli-bridge/live.ts`).
+So the plugin registers a **live pill** on `conversation.composer.dock` (the row under the composer, next to the credit readout): `CodeBuddy · 7 tools · 42s · last: Bash`. It is fed by the plugin's own read-only route, `/plugins/dsh-workbuddy-account/cli-live`, which serializes the host-side live board (`src/cli-bridge/live.ts`).
 
 - **It appears only while a turn is live.** With nothing running the component renders `null`, so the row is untouched — and the route is registered **unconditionally** (even with the switch off) so the client can tell "no turn" from "no route" without knowing the switch's state.
 - **It describes only the turn this session started.** The live board is **host-wide** (one route answers for every session in the process), so the seat — `conversation.composer.dock`, declared `scope: 'session'` — hands the registration a `sessionId` and the pill keeps only those rows. Without that filter, session A's composer would describe session B's turn (or another tab's): a line about a directory the reader is not in, with a counter that keeps moving. When the host passes no `sessionId` (an older host, or a test mounting the component directly) the filter is **off** — losing a diagnostic readout is worse than showing a neighbouring turn — and a row the host could not attribute (`sessionId: ''`) is kept for the same reason: it is still evidence of real work.
@@ -562,9 +570,9 @@ Whichever step wins, the directory must pass three checks: **absolute**, **exist
 ## Command line
 
 ```sh
-dsh plugin --profile <web|desktop|dsh-tui> exec dsh-connect-workbuddy status   # sign-in state and remaining credit
-dsh plugin --profile <web|desktop|dsh-tui> exec dsh-connect-workbuddy doctor   # credential paths and host diagnostics
-dsh plugin --profile <web|desktop|dsh-tui> exec dsh-connect-workbuddy logout   # clear the plugin-held credential copy
+dsh plugin --profile <web|desktop|dsh-tui> exec dsh-workbuddy-account status   # sign-in state and remaining credit
+dsh plugin --profile <web|desktop|dsh-tui> exec dsh-workbuddy-account doctor   # credential paths and host diagnostics
+dsh plugin --profile <web|desktop|dsh-tui> exec dsh-workbuddy-account logout   # clear the plugin-held credential copy
 ```
 
 `status` and `doctor` accept `--json` for machine-readable output.
@@ -592,7 +600,7 @@ The outbound identity profile (`wireProfile`) and the device-header tier (`devic
 >
 > ```
 > Error [ERR_MODULE_NOT_FOUND]: Cannot find package '@deepseek-ai/dsh-atomic-write'
-> imported from …/profiles/dsh-tui/node_modules/dsh-connect-workbuddy/lib/host-heartbeat-*.js
+> imported from …/profiles/dsh-tui/node_modules/dsh-workbuddy-account/lib/host-heartbeat-*.js
 > ```
 >
 > The reason is bundling: `auth`, `host-heartbeat`, `at-rest`, and `pi-ai-runtime` are emitted as **one shared chunk**, so the moment `lib/bin.js` imported it, the top-level import in `auth.ts` was evaluated — even for a read-only `status`. **From 4.3.2** those two packages are host-first and loaded on demand: the host's copy still wins where the host is present (keeping one cross-process write protocol shared with the host), and a small built-in implementation takes over where it is not. `exec` therefore works on a clean machine, and `doctor` prints which one is in use:
@@ -613,7 +621,7 @@ pnpm run check   # typecheck + test + build
 Local dev via a `link:` install to the desktop profile (restart DSH Desktop after editing):
 
 ```sh
-dsh plugin --profile desktop add /Users/<you>/DshProject/dsh-connect-workbuddy
+dsh plugin --profile desktop add /Users/<you>/DshProject/dsh-workbuddy-account
 ```
 
 #### A `link:` install must be built first, or DSH refuses to load it
@@ -645,7 +653,7 @@ pnpm run verify:entries                                   # this checkout
 node scripts/verify-entry-artifacts.mjs <installed dir>    # a specific installed copy
 ```
 
-> Installing from npm (`dsh plugin add dsh-connect-workbuddy`) needs none of this: the published
+> Installing from npm (`dsh plugin add dsh-workbuddy-account`) needs none of this: the published
 > tarball already contains `lib/`, and `prepack` only regenerates it.
 
 ### Host heartbeat: cleanup belongs to the instance that **wrote** it
@@ -688,7 +696,7 @@ else { await envelope.response.text() /* or consume it as SSE */ }
 
 ## Marketplace listing
 
-The plugin ships an installable `dsh.bundle` manifest and is published to npm. Community marketplaces generally sync entries from the [Awesome DSH Plugin](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin) registry; the local mirror of the entry lives at [`awesome-dsh-plugin-submission/dingminhua__dsh-connect-workbuddy.yml`](awesome-dsh-plugin-submission/dingminhua__dsh-connect-workbuddy.yml). **The entry was merged and listed via PR [#3812](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/pull/3812) (2026-08-30).**
+The plugin ships an installable `dsh.bundle` manifest and is published to npm. Community marketplaces generally sync entries from the [Awesome DSH Plugin](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin) registry; the local mirror of the entry lives at [`awesome-dsh-plugin-submission/dingminhua__dsh-workbuddy-account.yml`](awesome-dsh-plugin-submission/dingminhua__dsh-workbuddy-account.yml). **The entry was merged and listed via PR [#3812](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/pull/3812) (2026-08-30).**
 
 > ⚠️ **A merged entry does not update itself.** #3812 was merged when the plugin was at 2.0.15, so the registry line kept describing that release: no CN/international dual providers, no per-refresh credit multipliers, no account pool with failover, and nothing saying check-in is **manual** (it claims a real reward and only runs on a button press). **Every meaningful capability change needs its own entry PR**; the registry review states plainly that a description is read as a claim and checked against the code. The current update is PR [#10281](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/pull/10281).
 
@@ -703,9 +711,9 @@ Marketplace screenshots and GitHub README badges are two separate mechanisms:
 
 - **GitHub badges** are produced by the Shields/dshfind image links at the top of this README.
 - **Marketplace screenshots** follow the current convention and are declared in the plugin's own root [`screenshots.json`](screenshots.json) (this project declares its usage-card screenshot there). The registry's `data/screenshots.json` is a legacy fallback and **no longer accepts new keys** (this project removed its edit before submitting).
-- **Marketplace icons** are declared with the entry's optional `icon:` field (this project points at `icons/dsh-connect-workbuddy-128.png`): it **must be a GitHub-hosted raster** (png/jpg/jpeg/webp) — SVG and third-party image hosts are refused — and storefronts fall back to the owner avatar when it is omitted. It is not a generic npm `package.json` field, nor a README badge.
+- **Marketplace icons** are declared with the entry's optional `icon:` field (this project points at `icons/dsh-workbuddy-account-128.png`): it **must be a GitHub-hosted raster** (png/jpg/jpeg/webp) — SVG and third-party image hosts are refused — and storefronts fall back to the owner avatar when it is omitted. It is not a generic npm `package.json` field, nor a README badge.
 
-**The title and description on the plugin card are not rendered by this plugin** — they are **package metadata** the DSH plugin manager reads: it takes its words from `meta.title` / `meta.description` in `locale/<lang>.json` (`locale/en.json` is the anchor, so without it `zh.json` is never read; without the `"./locale/*.json"` wildcard in `exports` the whole directory is skipped **silently**), and falls back to `package.json`'s `description` for English. The same sentence therefore lives in three places in this repository, and [`tests/locale-meta.spec.ts`](tests/locale-meta.spec.ts) pins them together: the card dictionary (`locale/en.json` / `locale/zh.json`), the English fallback (`package.json.description`) and the listing draft (`description.en` / `description.zh` in `awesome-dsh-plugin-submission/dingminhua__dsh-connect-workbuddy.yml`). **Edit one, edit all three.**
+**The title and description on the plugin card are not rendered by this plugin** — they are **package metadata** the DSH plugin manager reads: it takes its words from `meta.title` / `meta.description` in `locale/<lang>.json` (`locale/en.json` is the anchor, so without it `zh.json` is never read; without the `"./locale/*.json"` wildcard in `exports` the whole directory is skipped **silently**), and falls back to `package.json`'s `description` for English. The same sentence therefore lives in three places in this repository, and [`tests/locale-meta.spec.ts`](tests/locale-meta.spec.ts) pins them together: the card dictionary (`locale/en.json` / `locale/zh.json`), the English fallback (`package.json.description`) and the listing draft (`description.en` / `description.zh` in `awesome-dsh-plugin-submission/dingminhua__dsh-workbuddy-account.yml`). **Edit one, edit all three.**
 
 ## Privacy and redaction
 
@@ -727,7 +735,7 @@ node scripts/check-pii.mjs     # non-zero exit blocks the release
 
 ## Reverse proxy / LAN access (issue #261)
 
-When DSH runs in Docker / on a server behind Caddy, nginx or another reverse proxy, the plugin's settings card can be blank and every `/plugins/dsh-connect-workbuddy/*` route can answer `403 {"error":"host-not-trusted"}` — **while DSH's own pages and settings work**. This is not a sign-in problem; signing back into WorkBuddy cannot change it.
+When DSH runs in Docker / on a server behind Caddy, nginx or another reverse proxy, the plugin's settings card can be blank and every `/plugins/dsh-workbuddy-account/*` route can answer `403 {"error":"host-not-trusted"}` — **while DSH's own pages and settings work**. This is not a sign-in problem; signing back into WorkBuddy cannot change it.
 
 The card routes gate on Host/Origin: `Host` must equal the address the connection actually landed on (`req.socket.localAddress`). Behind a proxy the harness binds a loopback address, so that value is always `127.0.0.1`, while the proxy forwards the browser's `Host: <public authority>` unchanged — the two can never match. DSH's own `/api` uses a different fence that accepts the same Host via `dsh web --trusted-host <authority>`, which is why "the page works, the plugin is broken".
 

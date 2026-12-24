@@ -21,7 +21,7 @@
  *
  * Nothing here invents copy: every string on the chip is the upstream's.
  *
- * @module dsh-connect-workbuddy/client/promo-badge
+ * @module dsh-workbuddy-account/client/promo-badge
  */
 
 import type { WorkBuddyPromo } from '../promo.ts'

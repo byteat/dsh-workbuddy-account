@@ -35,7 +35,7 @@ import { fakeScope, mount, stubFetch, t } from './pool-render-helpers.tsx'
 
 afterEach(() => { vi.unstubAllGlobals() })
 
-const USAGE_PATH = '/plugins/dsh-connect-workbuddy/usage'
+const USAGE_PATH = '/plugins/dsh-workbuddy-account/usage'
 
 /** A signed-in usage body with an account pool the card will render. */
 function usageOf(overrides: Record<string, unknown> = {}): Record<string, unknown> {

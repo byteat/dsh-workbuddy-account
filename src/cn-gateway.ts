@@ -44,7 +44,7 @@
  * Rewriting them from the override would make the identity claim disagree with
  * itself for no benefit — the gateway reads them as "this is the CN web app".
  *
- * @module dsh-connect-workbuddy/cn-gateway
+ * @module dsh-workbuddy-account/cn-gateway
  */
 
 /** The CN chat gateway the plugin has always used. */

@@ -31,7 +31,7 @@ afterEach(async () => {
   vi.unstubAllGlobals()
 })
 
-const MEDIA_PATH = '/plugins/dsh-connect-workbuddy/media-models'
+const MEDIA_PATH = '/plugins/dsh-workbuddy-account/media-models'
 
 /** 国内区 `/v3/config` 实测形状：文生图只有 alpha 一条，v3.0 不在目录里。 */
 const CN_MEDIA = [

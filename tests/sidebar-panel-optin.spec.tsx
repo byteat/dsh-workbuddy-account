@@ -51,7 +51,7 @@ function source(relativePath: string): string {
   return readFileSync(join(process.cwd(), 'src', relativePath), 'utf8')
 }
 
-const USAGE_PATH = '/plugins/dsh-connect-workbuddy/usage'
+const USAGE_PATH = '/plugins/dsh-workbuddy-account/usage'
 
 function signedIn(extra: Record<string, unknown> = {}): Record<string, unknown> {
   return {

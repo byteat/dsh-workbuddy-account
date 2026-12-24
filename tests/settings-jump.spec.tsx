@@ -177,7 +177,7 @@ describe('openWorkBuddySettingsSection — the store seat', () => {
         schedule: flush,
       })
       expect(taken).toBe(true)
-      expect(opened).toEqual(['dsh-connect-workbuddy'])
+      expect(opened).toEqual(['dsh-workbuddy-account'])
       // No fallback clicking: the seat answered, so the chrome was left alone.
       expect(triggerClicks, 'the trigger was clicked even though the seat worked').toBe(0)
     } finally {
@@ -208,7 +208,7 @@ describe('openWorkBuddySettingsSection — the store seat', () => {
       label: () => 'WorkBuddy', get, onGiveUp: () => {}, schedule: flush,
     })
     expect(second).toBe(true)
-    expect(opened).toEqual(['dsh-connect-workbuddy'])
+    expect(opened).toEqual(['dsh-workbuddy-account'])
   })
 
   it('uses its own id when the caller does not pass one, and honours an override', () => {
@@ -218,7 +218,7 @@ describe('openWorkBuddySettingsSection — the store seat', () => {
     openWorkBuddySettingsSection({
       label: () => 'X', get: getWithSeat(store), sectionId: 'other-id', schedule: flush,
     })
-    expect(opened).toEqual(['dsh-connect-workbuddy', 'other-id'])
+    expect(opened).toEqual(['dsh-workbuddy-account', 'other-id'])
   })
 
   it('still lands on this section when the seat predates openSection', () => {

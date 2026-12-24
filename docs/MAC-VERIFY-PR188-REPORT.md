@@ -23,13 +23,13 @@
 ## 1. 默认不出现 —— 通过
 
 - 全新浏览器上下文打开页面，侧边栏行只有 `插件 / 自动化任务 / 更多`，**没有 WorkBuddy**。
-- 浏览器控制台：`[dsh-connect-workbuddy] registered 9 slots (settings form: bound, sidebar panel: off)`。
-- 宿主 `GET /plugins/dsh-connect-workbuddy/usage?region=cn` 回 `sidebarPanelEnabled: false`。
+- 浏览器控制台：`[dsh-workbuddy-account] registered 9 slots (settings form: bound, sidebar panel: off)`。
+- 宿主 `GET /plugins/dsh-workbuddy-account/usage?region=cn` 回 `sidebarPanelEnabled: false`。
 - `~/.dsh/profiles/desktop/cordis.patch.yml` 里没有 `sidebarPanel` 键 —— 默认关闭的依据成立。
 
 ## 2. 勾选后立刻出现整条链路 —— 通过
 
-在「插件 → dsh-connect-workbuddy → 能力」勾上「在侧边栏显示 WorkBuddy」：
+在「插件 → dsh-workbuddy-account → 能力」勾上「在侧边栏显示 WorkBuddy」：
 
 | 检查项 | 结果 |
 |---|---|
@@ -71,7 +71,7 @@
 
 ### 5.2 凭据路径 / 文件权限 —— 通过（POSIX 分支，没报错）
 
-`dsh-connect-workbuddy doctor`：
+`dsh-workbuddy-account doctor`：
 
 - Desktop auth file: present (`~/Library/Application Support/CodeBuddyExtension/Data/Public/auth/workbuddy-desktop.info`)
 - CN 9 个账号、Global 3 个账号，全部读到，`expires` 正常
@@ -93,7 +93,7 @@
 宿主跑在一次性 profile 里，没碰 desktop：
 
 ```sh
-dsh plugin --profile pr188 add /Users/<you>/DshProject/dsh-connect-workbuddy
+dsh plugin --profile pr188 add /Users/<you>/DshProject/dsh-workbuddy-account
 dsh --profile pr188 --port 7788 --no-open   # 打印带 token 的 URL
 ```
 

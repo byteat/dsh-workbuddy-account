@@ -16,7 +16,7 @@ import { fakeScope, mount, stubFetch, t } from './pool-render-helpers.tsx'
 
 afterEach(() => { vi.unstubAllGlobals() })
 
-const USAGE_PATH = '/plugins/dsh-connect-workbuddy/usage'
+const USAGE_PATH = '/plugins/dsh-workbuddy-account/usage'
 
 /**
  * A signed-in body whose roster separates the three cases that matter:
@@ -54,7 +54,7 @@ async function renderCard(usage: Record<string, unknown>, scope = fakeScope({}))
   return { m, scope, calls }
 }
 
-const SAVE_PATH = '/plugins/dsh-connect-workbuddy/__save'
+const SAVE_PATH = '/plugins/dsh-workbuddy-account/__save'
 
 /**
  * The `offModelIds` the card POSTed to the Host save route.

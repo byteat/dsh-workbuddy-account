@@ -58,7 +58,7 @@
  * is also where the truth is: the upstream's answer changes over time, and a
  * saved copy is a snapshot of one moment.
  *
- * @module dsh-connect-workbuddy/catalog-sync
+ * @module dsh-workbuddy-account/catalog-sync
  */
 
 import { fallbackModelsFor, withoutRouters } from './catalog.ts'

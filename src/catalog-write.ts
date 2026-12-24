@@ -35,7 +35,7 @@
  * The same reasoning applies here: there is no browser mirror in the Host
  * process, so the Host's own merge is the only safe writer.
  *
- * @module dsh-connect-workbuddy/catalog-write
+ * @module dsh-workbuddy-account/catalog-write
  */
 
 import {

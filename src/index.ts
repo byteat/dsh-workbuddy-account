@@ -21,7 +21,7 @@
  *   国际版各持一套 store/catalog/shim，区域由凭据域名隔离，
  *   设置卡片以 tab 区分两个供应商。
  *
- * @module dsh-connect-workbuddy
+ * @module dsh-workbuddy-account
  */
 
 import type { Context } from '@deepseek-ai/cordis'
@@ -159,6 +159,9 @@ import {
   probeUpdatesOf,
   testAllAccounts,
 } from './account-pool-run.ts'
+import { createGlobalCheckinEngine } from './global-checkin.ts'
+import { createGlobalCheckinTool, registerGlobalCheckinRoutes } from './global-checkin-host.ts'
+import { WORKBUDDY_ACCOUNT_VERSION } from './version.ts'
 import type {
   WorkBuddyPoolRunnerDeps,
   WorkBuddyPoolTarget,
@@ -331,7 +334,7 @@ export {
   type WorkBuddyHostHeartbeat,
   type WorkBuddyHostHeartbeatOwner,
 } from './host-heartbeat.ts'
-export { WORKBUDDY_CONNECT_VERSION } from './version.ts'
+export { WORKBUDDY_ACCOUNT_VERSION } from './version.ts'
 export {
   cooldownOf,
   creditOfStream,
@@ -436,7 +439,7 @@ export type {
 } from './web-search.ts'
 
 /** Stable Cordis plugin name. */
-export const name = 'dsh-connect-workbuddy'
+export const name = 'dsh-workbuddy-account'
 
 /** The model registry required before the provider can register. */
 export const inject = ['llm', 'settings']
@@ -452,7 +455,7 @@ export const inject = ['llm', 'settings']
  *
  * 这个区分不是装饰性的。宿主按**精确匹配**查表
  * （模型设置页的 `namespaces.get(entry.settingsNs)`），所以宣告
- * `workbuddy` 而宿主实际服务 `include:dsh-connect-workbuddy` 时，provider
+ * `workbuddy` 而宿主实际服务 `include:dsh-workbuddy-account` 时，provider
  * 会被判为「未配置」：配置入口与模型发现双双静默失效。
  */
 
@@ -860,7 +863,7 @@ export interface Config {
   /**
    * 让 DSH 内置的 `web_search` 通过本插件登录的 WorkBuddy 账号检索（opt-IN）。
    *
-   * 注册成一个新的 `ctx.web` 搜索 provider（id `dsh-connect-workbuddy-search`），
+   * 注册成一个新的 `ctx.web` 搜索 provider（id `dsh-workbuddy-account-search`），
    * **不改写宿主的 `searchProvider` 配置**——用户在宿主的「网页搜索与获取」
    * 设置页把搜索提供方选成「WorkBuddy（本插件登录态）」才生效。这样与任何
    * 第三方搜索插件零冲突：id 不同、patch 不碰、开关关着时连 provider 都不注册。
@@ -2037,7 +2040,7 @@ export function apply(ctx: Context, config: Config): void {
     // Per-request failure text is deliberately part of it: an ECONNRESET here is
     // the whole point of the setting, and naming the host is what tells the user
     // which of their attempts is in force.
-    ctx.logger.warn(`dsh-connect-workbuddy: CN gateway overridden to ${base} (issue #220). Chat, billing, catalog and check-in follow it; Origin/Referer still name the CN web app.`)
+    ctx.logger.warn(`dsh-workbuddy-account: CN gateway overridden to ${base} (issue #220). Chat, billing, catalog and check-in follow it; Origin/Referer still name the CN web app.`)
   }
   const warnCnBaseInvalidOnce = (reason: CnGatewayRejection, value: string): void => {
     const key = `${reason}:${value}`
@@ -2048,12 +2051,12 @@ export function apply(ctx: Context, config: Config): void {
       : reason === 'insecure'
         ? 'only https is accepted (a plaintext base would put the bearer token on the wire in clear)'
         : 'its host is not one of the CN brands (copilot.tencent.com, wb.tencentbuddy.com, workbuddy.cn, codebuddy.cn)'
-    ctx.logger.warn(`dsh-connect-workbuddy: ignoring regions.cn.cnBase "${value}" — ${why}. Using the built-in CN gateway.`)
+    ctx.logger.warn(`dsh-workbuddy-account: ignoring regions.cn.cnBase "${value}" — ${why}. Using the built-in CN gateway.`)
   }
 
   const client = new WorkBuddyUpstreamClient(
     message => {
-      ctx.logger.warn(`dsh-connect-workbuddy: ${message}`)
+      ctx.logger.warn(`dsh-workbuddy-account: ${message}`)
     },
     {
       usageIdentity: unwrapVolatile(config.usageIdentity) === true,
@@ -2302,10 +2305,10 @@ export function apply(ctx: Context, config: Config): void {
       onRequestBody: (body, sourceBody) => {
         void recordBodyReport(region, body, {
           ...sourceBody === undefined ? {} : { sourceBodyJson: sourceBody },
-          onError: error => ctx.logger.warn('dsh-connect-workbuddy: body report failed', error),
+          onError: error => ctx.logger.warn('dsh-workbuddy-account: body report failed', error),
         })
           .then(attach => { pendingUsage = attach })
-          .catch((error: unknown) => ctx.logger.warn('dsh-connect-workbuddy: body report failed', error))
+          .catch((error: unknown) => ctx.logger.warn('dsh-workbuddy-account: body report failed', error))
       },
       // Issue #330: remember which model this region is actually using, so the
       // availability probe measures THAT one instead of a separate preference.
@@ -2636,7 +2639,7 @@ export function apply(ctx: Context, config: Config): void {
         | undefined
       return agents?.get(sessionId)
     },
-    log: message => { ctx.logger.warn(`dsh-connect-workbuddy: ${message}`) },
+    log: message => { ctx.logger.warn(`dsh-workbuddy-account: ${message}`) },
     // `session/event` 是宿主事件，本插件没有 `@deepseek-ai/dsh-session` 这条
     // peer 依赖（也不该有，只为一条监听引入它不划算）。鸭子类型的 cast 只在这
     // 一行，引擎本身因此可以在没有宿主包的测试里逐条验证。
@@ -2727,7 +2730,7 @@ export function apply(ctx: Context, config: Config): void {
       // The read side already serves the live roster, so a failed automatic
       // repair costs nothing but the profile's own tidiness. Log and move on.
       ctx.logger.warn(
-        `dsh-connect-workbuddy: could not repair the ${region} model directory against the live roster`,
+        `dsh-workbuddy-account: could not repair the ${region} model directory against the live roster`,
         error,
       )
     }
@@ -2762,7 +2765,7 @@ export function apply(ctx: Context, config: Config): void {
       await healRegionsField(hostSettings(), settingsNs)
     } catch (error: unknown) {
       ctx.logger.warn(
-        'dsh-connect-workbuddy: could not clean the shape of the regions setting',
+        'dsh-workbuddy-account: could not clean the shape of the regions setting',
         error,
       )
     }
@@ -2944,7 +2947,7 @@ export function apply(ctx: Context, config: Config): void {
       changed = await writeRegionRepricedCatalog(hostSettings(), settingsNs, region, read.models) ?? 0
     } catch (error: unknown) {
       ctx.logger.warn(
-        `dsh-connect-workbuddy: could not save the ${region} repriced model directory`,
+        `dsh-workbuddy-account: could not save the ${region} repriced model directory`,
         error,
       )
     }
@@ -3019,7 +3022,7 @@ export function apply(ctx: Context, config: Config): void {
       return levels.size === 0 ? models : attachBusyLevels(models, levels)
     } catch (error: unknown) {
       ctx.logger.warn(
-        'dsh-connect-workbuddy: model load probe unavailable; refreshing the roster without load levels',
+        'dsh-workbuddy-account: model load probe unavailable; refreshing the roster without load levels',
         error,
       )
       return models
@@ -3055,7 +3058,7 @@ export function apply(ctx: Context, config: Config): void {
       return levels.size === 0 ? models : attachBusyLevels(models, levels)
     } catch (error: unknown) {
       ctx.logger.warn(
-        'dsh-connect-workbuddy: load probe unavailable while re-applying the selection; the roster keeps no load levels',
+        'dsh-workbuddy-account: load probe unavailable while re-applying the selection; the roster keeps no load levels',
         error,
       )
       return models
@@ -3289,6 +3292,42 @@ export function apply(ctx: Context, config: Config): void {
     return sync
   }
 
+  // 国际版全账号每日签到（合并自 workbuddy-global-checkin 1.3.1）。
+  // 凭据只读复用 stacks.global.store，签到/积分读取复用同一个 client；
+  // 定时器挂在插件的 ctx.effect fiber 上，状态统一写到 $DSH_HOME/dsh-workbuddy-account/。
+  const globalCheckin = createGlobalCheckinEngine({
+    store: stacks.global.store,
+    client,
+    version: WORKBUDDY_ACCOUNT_VERSION,
+    logger: ctx.logger,
+    onSettingsUpdated: () => { armGlobalCheckin(true) },
+  })
+
+  ctx.inject(['webServer'], (webCtx) => {
+    registerGlobalCheckinRoutes(
+      webCtx as unknown as Parameters<typeof registerGlobalCheckinRoutes>[0],
+      globalCheckin,
+      trustedHosts,
+      ctx.logger,
+    )
+  })
+
+  ctx.inject(['tools'], (toolsCtx) => {
+    const tools = (toolsCtx as unknown as { tools?: BridgeToolsService }).tools
+    if (tools === undefined || typeof tools.register !== 'function') return
+    toolsCtx.effect(() => {
+      let dispose: (() => void) | undefined
+      try {
+        dispose = tools.register(createGlobalCheckinTool(globalCheckin, ctx.logger))
+      } catch (error: unknown) {
+        ctx.logger.warn(`dsh-workbuddy-account: global check-in tool registration failed: ${String(error)}`)
+      }
+      return () => {
+        try { dispose?.() } catch { /* host already disposed the registry */ }
+      }
+    }, 'dsh-workbuddy-account: global check-in tool')
+  })
+
   // 生图工具：任一「开着 + 显式授权」的区有生图模型就注册。两区单价不同，工具
   // 文案不写死价钱，回报上游结算里真实的 `data.usage.credit`。
   //
@@ -3382,7 +3421,7 @@ export function apply(ctx: Context, config: Config): void {
           }
         }
         if (readOnlyError !== undefined) throw readOnlyError
-        throw new Error('dsh-connect-workbuddy: no signed-in WorkBuddy account is available for web search')
+        throw new Error('dsh-workbuddy-account: no signed-in WorkBuddy account is available for web search')
       },
       refreshToken: async (credential: WorkBuddyCredential): Promise<WorkBuddyCredential> => {
         // Search retries use the same owner gate and guarded vault write as
@@ -3455,7 +3494,7 @@ export function apply(ctx: Context, config: Config): void {
         if (applied) {
           hostProviderTakenOver = true
           await markWebSearchTakeoverApplied().catch(error => {
-            ctx.logger.warn('dsh-connect-workbuddy: could not mark web.searchProvider takeover as applied', error)
+            ctx.logger.warn('dsh-workbuddy-account: could not mark web.searchProvider takeover as applied', error)
           })
           webSearchTakeoverState = 'ok'
         } else {
@@ -3470,7 +3509,7 @@ export function apply(ctx: Context, config: Config): void {
         await clearWebSearchTakeover().catch(() => undefined)
         webSearchTakeoverState = 'failed'
         const detail = error instanceof Error ? { name: error.name, message: error.message } : error
-        ctx.logger.warn('dsh-connect-workbuddy: could not point web.searchProvider at the WorkBuddy search provider; select it manually in the host web-search settings', detail)
+        ctx.logger.warn('dsh-workbuddy-account: could not point web.searchProvider at the WorkBuddy search provider; select it manually in the host web-search settings', detail)
       } finally {
         takeoverInFlight = false
       }
@@ -3510,7 +3549,7 @@ export function apply(ctx: Context, config: Config): void {
         hostProviderTakenOver = false
         webSearchTakeoverState = 'not-attempted'
       } catch (error: unknown) {
-        ctx.logger.warn('dsh-connect-workbuddy: could not restore web.searchProvider after disabling WorkBuddy search', error)
+        ctx.logger.warn('dsh-workbuddy-account: could not restore web.searchProvider after disabling WorkBuddy search', error)
       }
     }
     const syncSearch = (): void => {
@@ -3520,7 +3559,7 @@ export function apply(ctx: Context, config: Config): void {
           try {
             disposeSearch = web.registerSearchProvider(provider)
           } catch (error: unknown) {
-            ctx.logger.warn('dsh-connect-workbuddy: could not register the WorkBuddy search provider', error)
+            ctx.logger.warn('dsh-workbuddy-account: could not register the WorkBuddy search provider', error)
           }
         }
         if (!hostProviderTakenOver) void takeOverHostProvider()
@@ -3602,7 +3641,7 @@ export function apply(ctx: Context, config: Config): void {
       cliRuntime = createCliBridgeRuntime(
         settings,
         REGION_KEYS.map(region => ({ region, store: stacks[region].store })),
-        message => ctx.logger.warn(`dsh-connect-workbuddy: ${message}`),
+        message => ctx.logger.warn(`dsh-workbuddy-account: ${message}`),
         cliDirectoryProbe,
       )
     }
@@ -4675,7 +4714,7 @@ export function apply(ctx: Context, config: Config): void {
           )
         } catch (error: unknown) {
           ctx.logger.warn(
-            'dsh-connect-workbuddy: the account was removed, but the region could not be un-pinned from settings; the selection may reappear as orphaned after a restart',
+            'dsh-workbuddy-account: the account was removed, but the region could not be un-pinned from settings; the selection may reappear as orphaned after a restart',
             error,
           )
         }
@@ -5048,7 +5087,7 @@ export function apply(ctx: Context, config: Config): void {
         await reconcilePoolCredits(region, completed)
         await rememberPoolCredits(region, completed)
       })().catch((error: unknown) => {
-        ctx.logger.warn('dsh-connect-workbuddy: pool credit recovery failed', error)
+        ctx.logger.warn('dsh-workbuddy-account: pool credit recovery failed', error)
       }).finally(() => { delete depletedRefreshInFlight[region] })
       depletedRefreshInFlight[region] = task
     }
@@ -5118,7 +5157,7 @@ export function apply(ctx: Context, config: Config): void {
         await rememberPoolCredits(region, completed)
         await reconcilePoolCredits(region, completed)
       })().catch((error: unknown) => {
-        ctx.logger.warn('dsh-connect-workbuddy: pool credit-floor refresh failed', error)
+        ctx.logger.warn('dsh-workbuddy-account: pool credit-floor refresh failed', error)
       }).finally(() => { delete floorRefreshInFlight[region] })
       floorRefreshInFlight[region] = task
     }
@@ -5152,7 +5191,7 @@ export function apply(ctx: Context, config: Config): void {
         await rememberPoolCredits(region, [reading])
         await reconcilePoolCredits(region, [reading])
       })().catch((error: unknown) => {
-        ctx.logger.warn('dsh-connect-workbuddy: post-request pool credit refresh failed', error)
+        ctx.logger.warn('dsh-workbuddy-account: post-request pool credit refresh failed', error)
       })
     }, 60_000)
     timer.unref?.()
@@ -5628,7 +5667,10 @@ export function apply(ctx: Context, config: Config): void {
    * claim, so two overlapping runs cannot double-claim. The batch is also
    * serial, so the worst case is one redundant status request per account.
    */
-  const autoCheckinTimers: Partial<Record<WorkBuddyRegion, ReturnType<typeof setTimeout>>> = {}
+  // `'global'` is a logical slot in the SAME timer framework for the merged
+  // international check-in: one `scheduleAutoCheckin` one-shot, stopped by the
+  // same `stopAutoCheckin` on unload, instead of a second setInterval daemon.
+  const autoCheckinTimers: Partial<Record<WorkBuddyRegion | 'global', ReturnType<typeof setTimeout>>> = {}
   /** In-memory mirror of the on-disk state, so a tick does not re-read the file. */
   const autoCheckinState: Partial<Record<WorkBuddyRegion, AutoCheckinState>> = {}
   /** Guards against a second tick landing while one is still running. */
@@ -5646,7 +5688,16 @@ export function apply(ctx: Context, config: Config): void {
    * Deliberately never throws — a background feature that can take down `apply`
    * (or a later tick) over a disk error would be worse than not having it.
    */
-  async function autoCheckinTick(region: WorkBuddyRegion): Promise<void> {
+  async function autoCheckinTick(region: WorkBuddyRegion | 'global'): Promise<void> {
+    if (region === 'global') {
+      const decision = await globalCheckin.tick()
+      if (decision?.action === 'idle' && decision.reason === 'auto-off') return
+      const waitMs = decision?.nextRunAtMs === null || decision?.nextRunAtMs === undefined
+        ? 30 * 60_000
+        : Math.max(5_000, Math.min(30 * 60_000, decision.nextRunAtMs - Date.now()))
+      scheduleAutoCheckin('global', waitMs)
+      return
+    }
     if (autoCheckinRunning[region] === true) return
     autoCheckinRunning[region] = true
     try {
@@ -5693,7 +5744,7 @@ export function apply(ctx: Context, config: Config): void {
       // A throw here is OUR fault (a store read, a pool enumeration), not the
       // upstream's. Log it and re-arm on the slow clock so one bad tick cannot
       // stop the feature for the rest of the day.
-      ctx.logger.warn(`dsh-connect-workbuddy: auto check-in tick failed (${region})`, error)
+      ctx.logger.warn(`dsh-workbuddy-account: auto check-in tick failed (${region})`, error)
       scheduleAutoCheckin(region, AUTO_CHECKIN_IDLE_MS)
     } finally {
       autoCheckinRunning[region] = false
@@ -5732,14 +5783,29 @@ export function apply(ctx: Context, config: Config): void {
         delete autoCheckinTimers[region]
       }
     }
+    void armGlobalCheckin()
+  }
+
+  /** Arm the international check-in only when it is enabled and has accounts. */
+  async function armGlobalCheckin(force = false): Promise<void> {
+    if (autoCheckinTimers['global'] !== undefined && !force) return
+    if (!await globalCheckin.shouldSchedule()) {
+      const existing = autoCheckinTimers['global']
+      if (existing !== undefined) {
+        clearTimeout(existing)
+        delete autoCheckinTimers['global']
+      }
+      return
+    }
+    scheduleAutoCheckin('global', 4_000)
   }
 
   /** Stop every timer; called on unload. */
   function stopAutoCheckin(): void {
-    for (const region of autoCheckinRegions()) {
-      const timer = autoCheckinTimers[region]
+    for (const key of Object.keys(autoCheckinTimers) as (WorkBuddyRegion | 'global')[]) {
+      const timer = autoCheckinTimers[key]
       if (timer !== undefined) clearTimeout(timer)
-      delete autoCheckinTimers[region]
+      delete autoCheckinTimers[key]
     }
   }
 
@@ -5887,7 +5953,7 @@ export function apply(ctx: Context, config: Config): void {
       // A throw here is OUR fault (a settings read), not the upstream's: log it
       // and re-arm on the default interval so one bad tick cannot stop the
       // feature.
-      ctx.logger.warn(`dsh-connect-workbuddy: multiplier refresh tick failed (${region})`, error)
+      ctx.logger.warn(`dsh-workbuddy-account: multiplier refresh tick failed (${region})`, error)
       armMultiplierTimer(region, multiplierRefreshHoursOf(undefined) * 60 * 60_000)
     } finally {
       multiplierRunning[region] = false
@@ -6119,7 +6185,7 @@ export function apply(ctx: Context, config: Config): void {
       await markDoneToday(cap, region, settledIds)
       scheduleGrowth(cap, region, GROWTH_IDLE_MS)
     } catch (error: unknown) {
-      ctx.logger.warn(`dsh-connect-workbuddy: growth tick failed (${cap}/${region})`, error)
+      ctx.logger.warn(`dsh-workbuddy-account: growth tick failed (${cap}/${region})`, error)
       scheduleGrowth(cap, region, GROWTH_IDLE_MS)
     } finally {
       growthRunning[key] = false
@@ -6240,7 +6306,7 @@ export function apply(ctx: Context, config: Config): void {
       // A background pass that takes down `apply` (or a later tick) over one bad
       // read would be worse than not having it. Re-armed here as well: a
       // transient failure must not be the reason the feature stops for good.
-      ctx.logger.warn(`dsh-connect-workbuddy: credential renewal tick failed (${region})`, error)
+      ctx.logger.warn(`dsh-workbuddy-account: credential renewal tick failed (${region})`, error)
       if (credentialRefreshEnabled(region)) scheduleCredentialRefresh(region, CREDENTIAL_IDLE_MS)
     } finally {
       // Deliberately NOT the re-arm site. Re-arming in `finally` would also fire
@@ -6348,7 +6414,7 @@ export function apply(ctx: Context, config: Config): void {
    * Every other write path here already threads `settingsNs`
    * (`writeRegionCatalog`, `healRegionsField`, the `__save` route); this one
    * shipped with the bare constant, so on the live Desktop host — whose entry is
-   * `include:dsh-connect-workbuddy` — the switch answered HTTP 500 and could
+   * `include:dsh-workbuddy-account` — the switch answered HTTP 500 and could
    * never be turned on.
    */
   const writeDeviceSdkEnabled = async (enabled: boolean): Promise<boolean> => {
@@ -6491,7 +6557,7 @@ export function apply(ctx: Context, config: Config): void {
               // own switch) went unmentioned.
               if (unwrapVolatile(current().dropAllThinking) === true) {
                 ctx.logger.warn(
-                  `dsh-connect-workbuddy: dropped ${blocks.length} thinking block(s) `
+                  `dsh-workbuddy-account: dropped ${blocks.length} thinking block(s) `
                   + 'before a WorkBuddy request because the reasoning-redaction switch is on; see issue #213',
                 )
               } else if (unwrapVolatile(current().dropForeignThinking) !== true) {
@@ -6500,7 +6566,7 @@ export function apply(ctx: Context, config: Config): void {
                 // otherwise count, and the user may be looking for the reason
                 // their transcript lost the other provider's working notes.
                 ctx.logger.warn(
-                  `dsh-connect-workbuddy: dropped ${blocks.length} cross-provider thinking block(s) `
+                  `dsh-workbuddy-account: dropped ${blocks.length} cross-provider thinking block(s) `
                   + 'before a WorkBuddy request (provider switch); see issue #163',
                 )
               }
@@ -6607,11 +6673,11 @@ export function apply(ctx: Context, config: Config): void {
         // heartbeat after a crash is detected by PID in the reader.
         const logger = ctx.logger
         heartbeatWrite = writeHostHeartbeat().catch((error: unknown) => {
-          logger.error('dsh-connect-workbuddy: host heartbeat write failed', error)
+          logger.error('dsh-workbuddy-account: host heartbeat write failed', error)
           return undefined
         })
       } catch (error: unknown) {
-        ctx.logger.error('dsh-connect-workbuddy: provider registration failed', error)
+        ctx.logger.error('dsh-workbuddy-account: provider registration failed', error)
         return
       }
 
@@ -6676,7 +6742,7 @@ export function apply(ctx: Context, config: Config): void {
             try {
               await stacks[region].rosterSeen.note(models.map(model => model.id))
             } catch (error: unknown) {
-              ctx.logger.warn(`dsh-connect-workbuddy: ${region} first-sighting history not updated`, error)
+              ctx.logger.warn(`dsh-workbuddy-account: ${region} first-sighting history not updated`, error)
             }
             // `lastCatalog` is deliberately NOT seeded here: it belongs to the
             // user's saved selection, written only by the card's explicit save
@@ -6702,7 +6768,7 @@ export function apply(ctx: Context, config: Config): void {
             await repairRegionCatalog(region, read.models)
           } catch (error: unknown) {
             ctx.logger.warn(
-              `dsh-connect-workbuddy: dynamic ${region} model catalog unavailable; serving the static fallback list`,
+              `dsh-workbuddy-account: dynamic ${region} model catalog unavailable; serving the static fallback list`,
               error,
             )
           }
@@ -6710,6 +6776,6 @@ export function apply(ctx: Context, config: Config): void {
       }
     })
     .catch((error: unknown) => {
-      ctx.logger.error('dsh-connect-workbuddy: loopback endpoint failed to start; providers not registered', error)
+      ctx.logger.error('dsh-workbuddy-account: loopback endpoint failed to start; providers not registered', error)
     })
 }

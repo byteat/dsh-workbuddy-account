@@ -44,7 +44,7 @@ describe('isDeviceId', () => {
  * 那真是将要发出去的设备标识。
  */
 describe('derived values from the Host', () => {
-  const PATH = '/plugins/dsh-connect-workbuddy/device-profile'
+  const PATH = '/plugins/dsh-workbuddy-account/device-profile'
   const MACHINE = 'a'.repeat(36)
   const SESSION = 'b'.repeat(36)
 
@@ -100,7 +100,7 @@ describe('derived values from the Host', () => {
  * 能用，凭空禁掉它等于替用户取消一个功能。
  */
 describe('the Real tier availability', () => {
-  const PATH = '/plugins/dsh-connect-workbuddy/device-profile'
+  const PATH = '/plugins/dsh-workbuddy-account/device-profile'
 
   function answer(body: unknown): void {
     vi.stubGlobal('fetch', async () => ({ ok: true, status: 200, json: async () => body }))

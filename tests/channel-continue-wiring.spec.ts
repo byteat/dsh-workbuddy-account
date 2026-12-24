@@ -20,7 +20,7 @@
  * shared by reference between the test and the plugin, so mutating it is exactly
  * what a Loader commit does to a volatile field.
  *
- * @module dsh-connect-workbuddy/tests/channel-continue-wiring
+ * @module dsh-workbuddy-account/tests/channel-continue-wiring
  */
 import { afterEach, describe, expect, it } from 'vitest'
 import { Context, Service } from '@deepseek-ai/cordis'

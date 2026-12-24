@@ -13,7 +13,7 @@
  * 或响应只到一半时，它把缺字段折成 `undefined` 让面板显示"不可用"，而不是让
  * `report.sdk.state` 抛错、把整个卡片交给错误边界。
  *
- * @module dsh-connect-workbuddy/client/device-sdk
+ * @module dsh-workbuddy-account/client/device-sdk
  */
 
 import type { TuringSdkInfo, TuringTokenReadout, WorkBuddyDeviceSdkReport } from '../turing-sdk.ts'

@@ -33,7 +33,7 @@
  * region signed IN. That claim is unfalsifiable by a memory-only forget, which is
  * exactly why it is the one worth spending a mounted-plugin file on.
  *
- * @module dsh-connect-workbuddy/tests/issue155-removal-e2e
+ * @module dsh-workbuddy-account/tests/issue155-removal-e2e
  */
 
 import { mkdtemp, mkdir, writeFile } from 'node:fs/promises'

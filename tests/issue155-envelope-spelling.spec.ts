@@ -40,7 +40,7 @@
  * The last one is the counterweight: this fix must widen recognition without
  * weakening the "code, never prose" rule.
  *
- * @module dsh-connect-workbuddy/tests/issue155-envelope-spelling
+ * @module dsh-workbuddy-account/tests/issue155-envelope-spelling
  */
 
 import { describe, expect, it } from 'vitest'

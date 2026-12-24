@@ -29,7 +29,7 @@
  * already carrying the identity) is aligned as before; a message from any
  * other provider is returned UNCHANGED, both `provider` and `api`.
  *
- * @module dsh-connect-workbuddy/tests/issue111-align-scope
+ * @module dsh-workbuddy-account/tests/issue111-align-scope
  */
 
 import { describe, expect, it } from 'vitest'

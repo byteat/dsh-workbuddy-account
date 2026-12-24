@@ -19,7 +19,7 @@
  * 所有可见文本都走 `t('row.ledger*')`，颜色只用宿主的 `--dsw-alias-*`
  * 主题变量，不写死任何背景色，也不写任何账号 / 路径真值。
  *
- * @module dsh-connect-workbuddy/client/WorkBuddyLedgerPanel
+ * @module dsh-workbuddy-account/client/WorkBuddyLedgerPanel
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react'

@@ -21,7 +21,7 @@
  * disposal can still discard pending context. The outcome says which of the two
  * happened and never claims more.
  *
- * @module dsh-connect-workbuddy/cli-bridge/inject
+ * @module dsh-workbuddy-account/cli-bridge/inject
  */
 import { createUserMessage } from '@deepseek-ai/dsh-llm'
 import { redactCliText } from './redact.ts'
@@ -66,7 +66,7 @@ export const INJECT_SOURCE_KIND = 'codebuddy-bridge'
 
 /** The first line of every injected message. Not decoration: the model never
  * sees `source.kind`, so this line is its only provenance signal. */
-export const PROVENANCE_LINE = '[dsh-connect-workbuddy · 由 /codebuddy 自动回注，不是用户输入]'
+export const PROVENANCE_LINE = '[dsh-workbuddy-account · 由 /codebuddy 自动回注，不是用户输入]'
 
 /**
  * An instruction appended so a model does not turn the result into a loop.

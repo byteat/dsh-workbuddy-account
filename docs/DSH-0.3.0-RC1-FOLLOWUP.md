@@ -95,7 +95,7 @@
 4. `pnpm run test`：**282 文件 / 4288 通过 / 2 按平台跳过**。
 5. 隔离 `DSH_HOME`（`/tmp`，不碰本机 profile）：把本版 tarball 装进
    `@deepseek-ai/dsh-base` 组合，`dsh --profile … --dump-config` 正常列出
-   `dsh-connect-workbuddy`，stderr 无 `skippedBundles`；headless 启动推进到
+   `dsh-workbuddy-account`，stderr 无 `skippedBundles`；headless 启动推进到
    `MISSING_CREDENTIAL`（临时 HOME 没有 DeepSeek 凭据），说明组合与加载阶段已过。
 6. 本机现有 web profile 上仍装的是 npm `5.38.16` + 版本豁免；**没有**在本轮改动它。
 

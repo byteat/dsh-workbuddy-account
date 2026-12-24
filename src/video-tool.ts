@@ -17,7 +17,7 @@
  * `output.schema` 是受支持的 JSON Schema，`schemaOf()` 把 `parameters` 原样投影，
  * 手写换来零新 peer 依赖、不会触发 tests/host-peers.spec.ts 对可达图的断言。
  *
- * @module dsh-connect-workbuddy/video-tool
+ * @module dsh-workbuddy-account/video-tool
  */
 
 import { readFile } from 'node:fs/promises'
@@ -1052,7 +1052,7 @@ export function registerWorkBuddyVideoTool(
     return tools.register(createVideoTool(deps, options))
   } catch (error: unknown) {
     deps.logger.warn(
-      `dsh-connect-workbuddy: 注册 ${WORKBUDDY_VIDEO_TOOL_NAME} 失败: `
+      `dsh-workbuddy-account: 注册 ${WORKBUDDY_VIDEO_TOOL_NAME} 失败: `
       + (error instanceof Error ? error.message : String(error)),
     )
     return undefined

@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import type { UserConfig } from 'tsdown'
 
-const PLUGIN_ID = 'dsh-connect-workbuddy'
+const PLUGIN_ID = 'dsh-workbuddy-account'
 
 /**
  * Read the npm version once so the build injects it into src/version.ts.
@@ -27,7 +27,7 @@ const CLIENT_EXTERNALS = [
    * which throws `ReferenceError: process is not defined` in the browser — at
    * module-evaluation time, so the ENTIRE client half fails to import:
    * web boot: 1 entry did not activate
-   * dsh-connect-workbuddy: import failed
+   * dsh-workbuddy-account: import failed
    * That is exactly what shipped in the referring project (dsh-connect-trae
    * 2.12.0 / 2.13.0) once its credit panel needed `createPortal`. This plugin
    * now uses `createPortal` too, so the rule applies here verbatim;

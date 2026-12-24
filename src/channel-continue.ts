@@ -64,7 +64,7 @@
  *   订阅交给调用方注入（`onSessionEvent`），因为本插件没有 `@deepseek-ai/dsh-session`
  *   这条 peer 依赖，也不该为一条监听引入它。
  *
- * @module dsh-connect-workbuddy/channel-continue
+ * @module dsh-workbuddy-account/channel-continue
  */
 import { createUserMessage } from '@deepseek-ai/dsh-llm'
 

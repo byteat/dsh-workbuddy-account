@@ -19,7 +19,7 @@ import {
 function heartbeat(overrides: Partial<WorkBuddyHostHeartbeat>): WorkBuddyHostHeartbeat {
   return {
     version: 2,
-    package: 'dsh-connect-workbuddy',
+    package: 'dsh-workbuddy-account',
     pluginVersion: 'test',
     registeredAt: Date.now(),
     pid: process.pid,
@@ -286,7 +286,7 @@ describe('writeHostHeartbeat → readHostHeartbeat', () => {
     const read = await readHostHeartbeat()
     expect(read).toBeDefined()
     expect(read?.version).toBe(2)
-    expect(read?.package).toBe('dsh-connect-workbuddy')
+    expect(read?.package).toBe('dsh-workbuddy-account')
     expect(read?.pid).toBe(process.pid)
     expect(typeof read?.registeredAt).toBe('number')
     expect(isHeartbeatProcessAlive(read as WorkBuddyHostHeartbeat)).toBe(true)

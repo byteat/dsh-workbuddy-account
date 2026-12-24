@@ -21,7 +21,7 @@
  *   4. a message already on the request's model is never touched — the model
  *      leg must not turn into "everything is foreign".
  *
- * @module dsh-connect-workbuddy/tests/issue147-model-leg
+ * @module dsh-workbuddy-account/tests/issue147-model-leg
  */
 
 import { describe, expect, it } from 'vitest'

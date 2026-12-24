@@ -16,7 +16,7 @@
  * — so the two `false positive` cases below are the ones that must stay prose
  * for ever. They are not decoration: they are the reason the feature is safe.
  *
- * @module dsh-connect-workbuddy/tests/issue298-bare-markup
+ * @module dsh-workbuddy-account/tests/issue298-bare-markup
  */
 import { describe, expect, it } from 'vitest'
 import { DsmlStreamBuffer, parseToolCalls } from '../src/dsml-recovery.ts'

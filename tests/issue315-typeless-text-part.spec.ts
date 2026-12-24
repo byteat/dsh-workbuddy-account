@@ -16,7 +16,7 @@
  * `text` and no `type` has exactly one sensible reading, and the alternative
  * leaves it unprotected on the wire.
  *
- * @module dsh-connect-workbuddy/tests/issue315-typeless-text-part
+ * @module dsh-workbuddy-account/tests/issue315-typeless-text-part
  */
 import { describe, expect, it } from 'vitest'
 import { channelFingerprintTrace, prepareChatBody } from '../src/upstream.ts'

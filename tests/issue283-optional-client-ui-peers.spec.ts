@@ -33,7 +33,7 @@
  * All strings below are package names and manifest keys — no account, device
  * or session data.
  *
- * @module dsh-connect-workbuddy/tests/issue283-optional-client-ui-peers
+ * @module dsh-workbuddy-account/tests/issue283-optional-client-ui-peers
  */
 
 import { readFileSync, readdirSync, statSync } from 'node:fs'

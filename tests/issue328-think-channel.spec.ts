@@ -21,7 +21,7 @@
  * swallowed everything after the channel on a byte-by-byte stream, which is
  * worse than the leak (the user asked a question and got nothing).
  *
- * @module dsh-connect-workbuddy/tests/issue328-think-channel
+ * @module dsh-workbuddy-account/tests/issue328-think-channel
  */
 import { describe, expect, it } from 'vitest'
 import { DsmlStreamBuffer } from '../src/dsml-recovery.ts'

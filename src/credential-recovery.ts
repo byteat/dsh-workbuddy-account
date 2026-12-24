@@ -17,7 +17,7 @@
  * which account gets billed is the user's decision, so this module only answers
  * "would switching help?" and the card offers it.
  *
- * @module dsh-connect-workbuddy/credential-recovery
+ * @module dsh-workbuddy-account/credential-recovery
  */
 
 import type { WorkBuddyCredential } from './auth.ts'

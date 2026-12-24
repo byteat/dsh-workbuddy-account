@@ -11,7 +11,7 @@
  * rows the user already watched arrive — and a truncated final line is a normal
  * way for a stream to end when something upstream misbehaves.
  *
- * @module dsh-connect-workbuddy/client/ndjson
+ * @module dsh-workbuddy-account/client/ndjson
  */
 
 /** Hand each parsed object to `onLine`, in order, as it arrives. */

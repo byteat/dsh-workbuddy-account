@@ -20,7 +20,7 @@
  *
  * 两者都不含凭据、不含盐本身。
  *
- * @module dsh-connect-workbuddy/device-state
+ * @module dsh-workbuddy-account/device-state
  */
 
 import { deriveDeviceId } from './device-id.ts'

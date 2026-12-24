@@ -28,7 +28,7 @@
  *   只有带 refreshedFrom 的旧记录才证明插件曾经签发过这对 token。显式 plugin/import
  *   的 vault 条目也不会被桌面扫描覆盖。
  *
- * @module dsh-connect-workbuddy/auth
+ * @module dsh-workbuddy-account/auth
  */
 
 import { mkdir, readFile, readdir, rm, stat } from 'node:fs/promises'

@@ -36,7 +36,7 @@
  *    spawning whatever `codebuddy` happens to be first on PATH, and that process
  *    would inherit a WorkBuddy token.
  *
- * @module dsh-connect-workbuddy/cli-bridge/runner
+ * @module dsh-workbuddy-account/cli-bridge/runner
  */
 import { spawn } from 'node:child_process'
 import { existsSync, readdirSync } from 'node:fs'
@@ -73,7 +73,7 @@ const SYNTHETIC_DENY_PREFIXES = [
  * as a cancelled prompt rather than a decision and lets the tool proceed, which
  * would turn "deny everything" into "allow everything" while looking correct.
  */
-const DENY_REASON = 'dsh-connect-workbuddy runs this turn unattended; no human is at the terminal to approve tool use'
+const DENY_REASON = 'dsh-workbuddy-account runs this turn unattended; no human is at the terminal to approve tool use'
 
 /** True when a denial reason would be read as a synthetic (ignored) denial. */
 export function isSyntheticDenyReason(reason: string): boolean {

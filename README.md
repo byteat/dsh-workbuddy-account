@@ -1,8 +1,8 @@
 <p align="center">
-  <img src="docs/assets/dsh-connect-workbuddy-usage-card.png" width="640" alt="dsh-connect-workbuddy 设置卡：模型目录与倍率、图片与可关闭思考开关、活动标签（本页不含任何账号信息）" />
+  <img src="docs/assets/dsh-workbuddy-account-usage-card.png" width="640" alt="dsh-workbuddy-account 设置卡：模型目录与倍率、图片与可关闭思考开关、活动标签（本页不含任何账号信息）" />
 </p>
 
-<h1 align="center">dsh-connect-workbuddy</h1>
+<h1 align="center">dsh-workbuddy-account</h1>
 
 <p align="center"><b>把本机登录的 WorkBuddy 模型（国内版与国际版）接入 DeepSeek Harness：每次刷新自动读取积分倍率，逐模型开关图片输入，多账号可切换，并带每日签到与只读积分概览。</b></p>
 
@@ -10,16 +10,15 @@
   <a href="README.en.md">English</a> ·
   <a href="#文档索引">文档索引</a> ·
   <a href="CHANGELOG.md">更新日志</a> ·
-  <a href="https://github.com/dingminhua/dsh-connect-workbuddy/issues">问题反馈</a>
+  <a href="https://github.com/byteat/dsh-workbuddy-account/issues">问题反馈</a>
 </p>
 
 <p align="center">
-  <a href="https://www.npmjs.com/package/dsh-connect-workbuddy"><img src="https://img.shields.io/npm/v/dsh-connect-workbuddy?style=flat-square&label=npm&color=cb3837" alt="npm version"></a>
-  <a href="https://www.npmjs.com/package/dsh-connect-workbuddy"><img src="https://img.shields.io/npm/d18m/dsh-connect-workbuddy?style=flat-square&label=downloads&color=cb3837" alt="npm downloads"></a>
-  <a href="https://github.com/dingminhua/dsh-connect-workbuddy/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/dingminhua/dsh-connect-workbuddy/ci.yml?branch=main&style=flat-square&label=tests" alt="test status"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/github/license/dingminhua/dsh-connect-workbuddy?style=flat-square" alt="MIT license"></a>
-  <a href="https://github.com/dingminhua/dsh-connect-workbuddy/stargazers"><img src="https://img.shields.io/github/stars/dingminhua/dsh-connect-workbuddy?style=flat-square" alt="GitHub stars"></a>
-  <a href="https://dshfind.com/plugins/dingminhua/dsh-connect-workbuddy"><img src="https://dshfind.com/api/badge/dingminhua/dsh-connect-workbuddy" alt="dshfind plugin"></a>
+  <a href="https://github.com/byteat/dsh-workbuddy-account/releases"><img src="https://img.shields.io/github/v/release/byteat/dsh-workbuddy-account?style=flat-square&label=release" alt="GitHub release"></a>
+  <a href="https://github.com/byteat/dsh-workbuddy-account/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/byteat/dsh-workbuddy-account/ci.yml?branch=main&style=flat-square&label=tests" alt="test status"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/byteat/dsh-workbuddy-account?style=flat-square" alt="MIT license"></a>
+  <a href="https://github.com/byteat/dsh-workbuddy-account/stargazers"><img src="https://img.shields.io/github/stars/byteat/dsh-workbuddy-account?style=flat-square" alt="GitHub stars"></a>
+  <a href="https://dshfind.com/plugins/byteat/dsh-workbuddy-account"><img src="https://dshfind.com/api/badge/byteat/dsh-workbuddy-account" alt="dshfind plugin"></a>
 </p>
 
 ## 简介
@@ -28,6 +27,12 @@
 国内版与国际版是两个并行供应商（`workbuddy` / `workbuddy-global`），可同时使用、互不干扰；只需本机 WorkBuddy 登录态，或在浏览器里登录一次。
 
 插件本身不提供账号、不共享凭据、不绕过计费：每次调用都消耗**你自己账号**的额度，按上游给出的倍率真实扣费，插件从不修改账号状态。
+
+## 1.0.0 合并变更
+
+基于 `dingminhua/dsh-connect-workbuddy` v5.43.1，合并 `workbuddy-global-checkin` v1.3.1 并整体改名为 `dsh-workbuddy-account`。凭据库、设备盐、billing 请求头、调度框架与路由全部复用，不保留第二套插件、定时器或状态文件。详见[国际版全账号每日签到](docs/GLOBAL-CHECKIN.md)与 [RELEASE_NOTES.md](RELEASE_NOTES.md)。
+
+与上游 5.43.1 写权限的唯一差异：除国际版每日签到 `claim` 外，仍严格只对 `owner=plugin` 开放写操作；国际版签到在 `allowDesktopGlobalCheckin=true`（默认）时允许 `desktop`/`import` 凭据使用现有 accessToken 领取，不刷新 token、不写 vault、不切换账号。依据：本机 macOS 实测 3 个 desktop 账号成功领取 +125 积分且未触发新的桌面端登出；上游 #492 在 Windows 11 + WorkBuddy 5.13.2 观察到 desktop claim 后桌面端登出，故该例外不扩展到 CN 或其它写路径，可用设置页开关随时关闭。
 
 ## 风险提示
 
@@ -40,12 +45,13 @@
 前置：已安装并登录 WorkBuddy 桌面 App；DSH 版本需 `0.1.7-rc.1` 及以上（详见[安装与版本要求](docs/README/07-安装.md)）。
 
 ```sh
-# 安装
-dsh plugin --profile desktop add dsh-connect-workbuddy
+# 安装（本仓库暂未发布到 npm，使用 GitHub Release 预构建包）
+dsh plugin --profile desktop add github:byteat/dsh-workbuddy-account
 
-# 更新到最新版本（写精确版本号，避免 pnpm 新版本等待期静默回退）
-dsh plugin --profile desktop add dsh-connect-workbuddy@<version>
-dsh plugin --profile desktop exec dsh-connect-workbuddy doctor   # 第一行确认版本
+# 或安装对应版本的 Release 预构建包（安装后需重启 DSH）
+dsh plugin --profile desktop add https://github.com/byteat/dsh-workbuddy-account/releases/download/v1.0.0/dsh-workbuddy-account-1.0.0.tgz
+
+dsh plugin --profile desktop exec dsh-workbuddy-account doctor   # 第一行确认版本
 ```
 
 安装、更新或卸载后需重启对应的 DSH 进程。配置入口在**设置面板左侧导航的「WorkBuddy」**。刚发布的版本请写精确版本号，原因与两种绕过路径见[更新](docs/README/08-更新.md)。
@@ -65,10 +71,11 @@ dsh plugin --profile desktop exec dsh-connect-workbuddy doctor   # 第一行确�
 | 自动刷新倍率 | 默认开启、每 6 小时只读重读已保存行的价格与活动徽标，不增删模型；带抖动、失败退避与 429 处理 | [功能特性](docs/README/02-功能特性.md) |
 | 账号池 | 多选账号、批量签到/测试、开启后自动换号；成员默认空、显式勾选；每区独立的「自动刷新即将过期的登录」开关 | [账号池](docs/README/06-账号池.md) |
 | 只读积分读数 | 卡片与输入框胶囊显示余额，按会话模型自动切区，每 5 分钟刷新 | [功能特性](docs/README/02-功能特性.md) |
+| 国际版全账号每日签到 | 设置页「WorkBuddy Ai签到」、±30 分钟随机时刻、启动补签、失败重试、已签即止；工具 `dsh_workbuddy_account` 与 CLI `checkin` | [GLOBAL-CHECKIN](docs/GLOBAL-CHECKIN.md) |
 | 生图 / 生视频 | `workbuddy_draw_image` / `workbuddy_draw_video`，默认关闭、逐区授权，**会真实扣费** | [功能特性](docs/README/02-功能特性.md) |
 | 联网搜索 | 让 DSH 的 `web_search` 走 WorkBuddy 登录态，默认关闭 | [联网搜索](docs/README/03-联网搜索.md) |
 | CLI 路线 | `codebuddy_ask` 工具 + `/codebuddy` 指令，让本机 CodeBuddy CLI 直接干活，默认关闭 | [CLI 路线](docs/README/10-CLI路线.md) |
-| 命令行诊断 | `status` / `doctor` / `logout`，无需浏览器确认状态 | [命令行](docs/README/11-命令行.md) |
+| 命令行诊断 | `status` / `doctor` / `checkin` / `logout`，无需浏览器确认状态 | [命令行](docs/README/11-命令行.md) |
 
 更多能力（模型可用性测试、排队位次、福利领取、扫码登录、凭据导入导出、渠道校验兜底等）见[功能特性全文](docs/README/02-功能特性.md)。
 
@@ -92,6 +99,7 @@ dsh plugin --profile desktop exec dsh-connect-workbuddy doctor   # 第一行确�
 - [工作原理](docs/README/04-工作原理.md) — 双栈隔离、凭据读取、加密字段处理
 - [账号池](docs/README/06-账号池.md) — 自动换号、排序规则、批量动作、出池/回池
 - [联网搜索](docs/README/03-联网搜索.md) — WorkBuddy 搜索提供方配置与边界
+- [WorkBuddy Ai签到](docs/GLOBAL-CHECKIN.md) — 国际版全账号自动签到、与上游写权限差异及依据
 
 **网络与排障**
 

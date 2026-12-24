@@ -12,7 +12,7 @@
  *
  * 代价是参数校验要自己做——见 {@link createImageTool} 的 execute。
  *
- * @module dsh-connect-workbuddy/image-tool
+ * @module dsh-workbuddy-account/image-tool
  */
 
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
@@ -1418,7 +1418,7 @@ export function registerWorkBuddyImageTool(
     return tools.register(createImageTool(deps, options))
   } catch (error: unknown) {
     deps.logger.warn(
-      `dsh-connect-workbuddy: 注册 ${WORKBUDDY_IMAGE_TOOL_NAME} 失败: `
+      `dsh-workbuddy-account: 注册 ${WORKBUDDY_IMAGE_TOOL_NAME} 失败: `
       + (error instanceof Error ? error.message : String(error)),
     )
     return undefined

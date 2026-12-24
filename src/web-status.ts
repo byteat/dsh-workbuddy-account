@@ -15,7 +15,7 @@
  *   双 provider 化后每条路由再按 `?region=cn|global` 参数化，
  *   国内版与国际版两套 store 各自应答自己区域的请求。
  *
- * @module dsh-connect-workbuddy/web-status
+ * @module dsh-workbuddy-account/web-status
  */
 
 import type { IncomingMessage, ServerResponse } from 'node:http'
@@ -1078,7 +1078,7 @@ export function nextCliBridgeSettings(current: unknown, patch: unknown): Record<
   return base
 }
 
-function json(res: ServerResponse, status: number, body: unknown): void {
+export function json(res: ServerResponse, status: number, body: unknown): void {
   const payload = JSON.stringify(body)
   res.writeHead(status, { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(payload) })
   res.end(payload)
@@ -1231,7 +1231,7 @@ function readJsonBody(
  * and the browser's public authority could never match it). The same getter is
  * passed to BOTH halves so a request cannot be half-trusted. See `loopback.ts`.
  */
-function requireLoopback(req: IncomingMessage, res: ServerResponse, deps: WorkBuddyStatusRouteOptions): boolean {
+export function requireLoopback(req: IncomingMessage, res: ServerResponse, deps: WorkBuddyStatusRouteOptions): boolean {
   // Read the trust list ONCE per decision, from the volatile config getter, so
   // Host and Origin can never be judged against different lists within one
   // request. Omitting deps / the getter leaves the pre-#261 fence (empty list).
@@ -2904,7 +2904,7 @@ export function registerWorkBuddyStatusRoute(ctx: Context, deps: WorkBuddyStatus
     })
     route({
       kind: 'exact',
-      path: '/plugins/dsh-connect-workbuddy/__save',
+      path: '/plugins/dsh-workbuddy-account/__save',
       handler: async (req: IncomingMessage, res: ServerResponse) => {
         if (req.method !== 'POST') return json(res, 405, { error: 'method not allowed' })
         if (!requireLoopback(req, res, deps)) return
@@ -3358,5 +3358,5 @@ export function registerWorkBuddyStatusRoute(ctx: Context, deps: WorkBuddyStatus
       },
     })
     return () => { for (const dispose of disposers) dispose() }
-  }, 'dsh-connect-workbuddy: Web status route')
+  }, 'dsh-workbuddy-account: Web status route')
 }

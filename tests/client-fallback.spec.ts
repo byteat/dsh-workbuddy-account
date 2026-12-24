@@ -29,7 +29,7 @@ import { describe, expect, it, vi } from 'vitest'
 function apply(ctx: any): void {
   try {
     const namespace = 'settings.workbuddy'
-    ctx.effect(() => ctx.locale.register(namespace, { zh: {}, en: {} }), 'dsh-connect-workbuddy: settings copy')
+    ctx.effect(() => ctx.locale.register(namespace, { zh: {}, en: {} }), 'dsh-workbuddy-account: settings copy')
     const t = ctx.locale.bind(namespace)
 
     const softGet = (name: string): any => ctx.get(name)
@@ -39,7 +39,7 @@ function apply(ctx: any): void {
     const legacy = softGet('settingsScope')
     // Namespace candidates, in preference order (see issue #46). The declared
     // name is LAST: it is the only spelling that is not a real Loader entry id.
-    const candidates = ['dsh-connect-workbuddy', 'include:dsh-connect-workbuddy', 'workbuddy']
+    const candidates = ['dsh-workbuddy-account', 'include:dsh-workbuddy-account', 'workbuddy']
 
     /** A generic seat registration, mirroring the entry's per-slot try/catch. */
     const registerCard = (slotName: string, key: string): (() => void) | undefined => {
@@ -51,7 +51,7 @@ function apply(ctx: any): void {
           inject: () => ({ t, settingsScope }),
         }, {}))
       } catch (error: unknown) {
-        console.error(`[dsh-connect-workbuddy] card slot "${slotName}" failed to register (host provider unaffected):`, error)
+        console.error(`[dsh-workbuddy-account] card slot "${slotName}" failed to register (host provider unaffected):`, error)
         return undefined
       }
     }
@@ -67,13 +67,13 @@ function apply(ctx: any): void {
       try {
         return ctx.slots.inject('settings.section', () => ctx.slots.register({
           name: 'settings.section',
-          id: 'dsh-connect-workbuddy',
+          id: 'dsh-workbuddy-account',
           order: 35,
           label: () => 'WorkBuddy',
           inject: () => ({ t, settingsScope, surface: 'settings' }),
         }, {}))
       } catch (error: unknown) {
-        console.error('[dsh-connect-workbuddy] settings section failed to register (host provider unaffected):', error)
+        console.error('[dsh-workbuddy-account] settings section failed to register (host provider unaffected):', error)
         return undefined
       }
     }
@@ -95,7 +95,7 @@ function apply(ctx: any): void {
           for (const dispose of liveDisposers) dispose()
           liveDisposers = []
         }
-      }), 'dsh-connect-workbuddy: settings namespace binding')
+      }), 'dsh-workbuddy-account: settings namespace binding')
       // Register anyway, without waiting for the unserved→served edge: the card
       // is useful read-only, and a deployment whose namespace never appears in
       // the mirror would otherwise get NO card and NO error (issue #55).
@@ -113,7 +113,7 @@ function apply(ctx: any): void {
     void liveDisposers
     void t
   } catch (error: unknown) {
-    console.error('[dsh-connect-workbuddy] client card failed to load (host provider unaffected):', error)
+    console.error('[dsh-workbuddy-account] client card failed to load (host provider unaffected):', error)
   }
 }
 

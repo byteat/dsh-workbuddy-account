@@ -20,7 +20,7 @@
  * Grouping is kept because a four-figure balance is otherwise hard to read at a
  * glance, and it is the only reason this is not `Math.floor(value).toString()`.
  *
- * @module dsh-connect-workbuddy/client/credit-format
+ * @module dsh-workbuddy-account/client/credit-format
  */
 
 /**

@@ -17,7 +17,7 @@
  *    开启能力开关即表示部署方确认模型侧能加载 runtime skill（包括各 Agent scope）。
  *  - 注册状态切换时先 dispose 旧工具再注册新形态，避免同一名字残留两份。
  *
- * @module dsh-connect-workbuddy/optional-tool-surface
+ * @module dsh-workbuddy-account/optional-tool-surface
  */
 
 import type { SkillsServiceLike } from './runtime-skill.ts'

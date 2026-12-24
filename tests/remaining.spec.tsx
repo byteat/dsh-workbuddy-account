@@ -5,7 +5,7 @@
  * rule, including the rounding a reader actually wants — 69 minutes reads as
  * "约 1 小时", which is exactly how the user described that instant themselves.
  *
- * @module dsh-connect-workbuddy/tests/remaining
+ * @module dsh-workbuddy-account/tests/remaining
  */
 import { describe, expect, it } from 'vitest'
 import { recoversInText, remainingText } from '../src/client/remaining.ts'

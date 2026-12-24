@@ -24,7 +24,7 @@
  *      阈值被拒 —— 这正是「测试通过、实际被限」的成因。所以探测**故意发真实体积**
  *      的请求，见 {@link DEFAULT_PROBE_INPUT_TOKENS} 的实测表。
  *
- * @module dsh-connect-workbuddy/probe
+ * @module dsh-workbuddy-account/probe
  */
 
 import type { WorkBuddyCredential } from './auth.ts'

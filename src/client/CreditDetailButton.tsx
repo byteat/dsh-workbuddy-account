@@ -10,7 +10,7 @@
  * 刷新时间参与排序；没有时间的包放最后。相等时间用原始下标做 tie-break，确保
  * 排序是稳定的，而不是听引擎对相同 key 的任意排列。
  *
- * @module dsh-connect-workbuddy/client/CreditDetailButton
+ * @module dsh-workbuddy-account/client/CreditDetailButton
  */
 
 import { useEffect, useRef, useState } from 'react'

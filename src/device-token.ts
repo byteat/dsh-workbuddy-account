@@ -23,7 +23,7 @@
  * token 是设备身份，不是访问凭据，但它同样不该进日志：本模块的任何输出
  * （包括错误、warn、doctor）都只带**路径、状态、时长**，绝不含 token 字节。
  *
- * @module dsh-connect-workbuddy/device-token
+ * @module dsh-workbuddy-account/device-token
  */
 
 import { readFile, stat } from 'node:fs/promises'

@@ -34,7 +34,7 @@
  *   - a body that is not the family at all (another code) is untouched;
  *   - the retry ladder is actually reached for the misreported body.
  *
- * @module dsh-connect-workbuddy/tests/issue113-channel-gate-evidence
+ * @module dsh-workbuddy-account/tests/issue113-channel-gate-evidence
  */
 
 import { afterEach, describe, expect, it } from 'vitest'

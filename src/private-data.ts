@@ -8,7 +8,7 @@
  * 读不到设置发 `true`（fail-closed）。两个方向都是替用户决定，选这边是因为代价
  * 不对称：多发一次 `true` 只少一次数据使用机会，错发 `false` 不可撤回。
  *
- * @module dsh-connect-workbuddy/private-data
+ * @module dsh-workbuddy-account/private-data
  */
 import { readFileSync } from 'node:fs'
 import { homedir } from 'node:os'

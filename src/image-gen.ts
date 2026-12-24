@@ -30,7 +30,7 @@
  * 价格只在上游结算时以 `data.usage.credit` 返回，所以工具只能回报实扣、
  * 不能预先报价。
  *
- * @module dsh-connect-workbuddy/image-gen
+ * @module dsh-workbuddy-account/image-gen
  */
 
 /** 产品配置里「文生图」模型的标签。 */

@@ -18,7 +18,7 @@
  * or `uin`, because on the CN side those are phone numbers and this string is
  * exactly what a reporter pastes into a public issue.
  *
- * @module dsh-connect-workbuddy/tests/issue316-401-provenance
+ * @module dsh-workbuddy-account/tests/issue316-401-provenance
  */
 import { describe, expect, it } from 'vitest'
 import {

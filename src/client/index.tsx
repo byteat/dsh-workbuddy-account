@@ -19,7 +19,7 @@
  * update the mirrored `apply()` in that spec too, or the fallback test will
  * silently diverge from this real implementation.
  *
- * @module dsh-connect-workbuddy/client
+ * @module dsh-workbuddy-account/client
  */
 
 import { resolveRequestUrl } from './request-url.ts'
@@ -47,6 +47,14 @@ import { en, zh } from './locales.ts'
 import type { WorkBuddySettingsKey } from './locales.ts'
 import { PluginIcon } from './plugin-icon.tsx'
 import {
+  CheckGlyph,
+  CheckinPanel,
+  NS as globalCheckinLocaleNs,
+  SECTION_ID as globalCheckinSectionId,
+  en as globalCheckinEn,
+  zh as globalCheckinZh,
+} from './GlobalCheckinPanel.tsx'
+import {
   setSidebarPanelWanted, sidebarPanelWanted, subscribeSidebarPanelWanted,
 } from './panel-switch.ts'
 import { openWorkBuddySettingsSection } from './settings-jump.ts'
@@ -71,11 +79,13 @@ declare module '@deepseek-ai/dsh-client-ui-slots' {
   interface LocaleNamespaceMap {
     /** WorkBuddy plugin card copy. */
     'settings.workbuddy': WorkBuddySettingsKey
+    /** Merged international check-in settings card copy. */
+    'settings.dsh-workbuddy-account-checkin': string
   }
 }
 
 /** Stable browser-plugin name. */
-export const name = 'dsh-connect-workbuddy-client'
+export const name = 'dsh-workbuddy-account-client'
 /**
  * Client services required by the Plugin configuration contribution.
  *
@@ -201,7 +211,7 @@ export function publishModelLabelState(
     if (warned.__dshWorkBuddyModelLabelWarned__ !== state.failure) {
       try {
         target.warn?.(
-          '[dsh-connect-workbuddy] the model-picker badges could not be registered: ' + state.failure,
+          '[dsh-workbuddy-account] the model-picker badges could not be registered: ' + state.failure,
         )
         warned.__dshWorkBuddyModelLabelWarned__ = state.failure
       } catch { /* a console that throws must not take the slots with it */ }
@@ -213,8 +223,14 @@ export function publishModelLabelState(
 export function apply(ctx: WorkBuddyClientContext): void {
   try {
     const namespace = 'settings.workbuddy'
-    ctx.effect(() => ctx.locale.register(namespace, { zh, en }), 'dsh-connect-workbuddy: settings copy')
+    ctx.effect(() => ctx.locale.register(namespace, { zh, en }), 'dsh-workbuddy-account: settings copy')
     const t = ctx.locale.bind(namespace) as WorkBuddyCardInjected['t']
+    // 「WorkBuddy Ai签到」独立设置页，沿用合并前签到插件的文案命名空间。
+    ctx.effect(
+      () => ctx.locale.register(globalCheckinLocaleNs, { zh: globalCheckinZh, en: globalCheckinEn }),
+      'dsh-workbuddy-account: global check-in copy',
+    )
+    const checkinT = ctx.locale.bind(globalCheckinLocaleNs) as (key: string) => string
 
     // Soft service probe. Property access on an undeclared service THROWS
     // ("cannot get property X without inject") — `?.` guards null/undefined,
@@ -250,7 +266,7 @@ export function apply(ctx: WorkBuddyClientContext): void {
         // is simply a no-op.
         const navigation = softGet('pluginNavigation') as { openBundle?: (name: string) => void } | undefined
         if (navigation !== undefined && typeof navigation.openBundle === 'function') {
-          try { navigation.openBundle('dsh-connect-workbuddy') } catch { /* fallback failed: no-op */ }
+          try { navigation.openBundle('dsh-workbuddy-account') } catch { /* fallback failed: no-op */ }
         }
       },
     })
@@ -300,6 +316,24 @@ export function apply(ctx: WorkBuddyClientContext): void {
       try {
         return ctx.slots.inject('settings.section' as never, () => {
           const disposers: Array<() => void> = []
+          // 「WorkBuddy Ai签到」: same plugin bundle, own settings nav row.
+          disposers.push((ctx.slots as unknown as {
+            register(options: {
+              name: string
+              id: string
+              order: number
+              label: () => string
+              locale: string
+              inject: () => { t: (key: string) => string, surface: 'settings' }
+            }, component: unknown): () => void
+          }).register({
+            name: 'settings.section',
+            id: globalCheckinSectionId,
+            order: 36,
+            label: () => checkinT('nav.panel'),
+            locale: globalCheckinLocaleNs,
+            inject: () => ({ t: checkinT, surface: 'settings' }),
+          }, CheckinPanel))
           const injected = (): WorkBuddyCardInjected & { surface: 'settings' } =>
             settingsScope === undefined
               ? { t, surface: 'settings' as const }
@@ -349,13 +383,30 @@ export function apply(ctx: WorkBuddyClientContext): void {
                 })
               })
               disposers.push(iconDisposer)
+              const checkinIconDisposer = (ctx.slots as unknown as {
+                register(options: { name: string; id: string; locale: string }, component: unknown): () => void
+              }).register({
+                name: 'settings.section.icon',
+                id: globalCheckinSectionId,
+                locale: globalCheckinLocaleNs,
+              }, (iconProps: { size?: number; active?: boolean } | undefined) => {
+                const edge = typeof iconProps?.size === 'number' ? iconProps.size : 16
+                return h('span', {
+                  style: {
+                    width: edge, height: edge, display: 'inline-flex',
+                    alignItems: 'center', justifyContent: 'center',
+                    opacity: iconProps?.active === false ? 0.72 : 1,
+                  },
+                }, h(CheckGlyph, { size: edge }))
+              })
+              disposers.push(checkinIconDisposer)
               return iconDisposer
             })
             if (typeof iconInject === 'function') disposers.push(iconInject)
           } catch (error: unknown) {
             // The page is the feature; the glyph is decoration. A host that
             // declares the section but not its icon seat must still get a page.
-            console.error('[dsh-connect-workbuddy] settings nav icon failed to register (page unaffected):', error)
+            console.error('[dsh-workbuddy-account] settings nav icon failed to register (page unaffected):', error)
           }
 
           return () => {
@@ -365,7 +416,7 @@ export function apply(ctx: WorkBuddyClientContext): void {
           }
         })
       } catch (error: unknown) {
-        console.error('[dsh-connect-workbuddy] settings section failed to register (host provider unaffected):', error)
+        console.error('[dsh-workbuddy-account] settings section failed to register (host provider unaffected):', error)
         return undefined
       }
     }
@@ -408,7 +459,7 @@ export function apply(ctx: WorkBuddyClientContext): void {
           ): () => void
         }).register({
           name: 'conversation.input.right',
-          id: 'dsh-connect-workbuddy-composer-credits',
+          id: 'dsh-workbuddy-account-composer-credits',
           order: 4,
           locale: namespace,
           // `settingsScope` rides along so the gate can honor the card's
@@ -424,7 +475,7 @@ export function apply(ctx: WorkBuddyClientContext): void {
           }),
         }, ComposerCreditsGate))
       } catch (error: unknown) {
-        console.error('[dsh-connect-workbuddy] composer credits slot failed to register (host provider unaffected):', error)
+        console.error('[dsh-workbuddy-account] composer credits slot failed to register (host provider unaffected):', error)
         return undefined
       }
     }
@@ -551,7 +602,7 @@ export function apply(ctx: WorkBuddyClientContext): void {
       const refuse = (error: unknown): undefined => {
         const message = error instanceof Error ? error.message : String(error)
         modelLabelState.failure = message
-        console.error('[dsh-connect-workbuddy] model label slot failed to register (host provider unaffected):', error)
+        console.error('[dsh-workbuddy-account] model label slot failed to register (host provider unaffected):', error)
         publishModelLabelState(modelLabelState)
         return undefined
       }
@@ -654,7 +705,7 @@ export function apply(ctx: WorkBuddyClientContext): void {
      * cannot drift: a rename here that missed `openFullPage` below would leave a
      * button that throws "main panel is not registered".
      */
-    const PANEL_ID = 'dsh-connect-workbuddy'
+    const PANEL_ID = 'dsh-workbuddy-account'
 
     /** Hand the centre column back to the conversation. */
     const backToConversation = (): void => {
@@ -714,7 +765,7 @@ export function apply(ctx: WorkBuddyClientContext): void {
             : { t, settingsScope, surface: 'page' as const, backToConversation },
         }, WorkBuddyCard))
       } catch (error: unknown) {
-        console.error('[dsh-connect-workbuddy] full page failed to register (host provider unaffected):', error)
+        console.error('[dsh-workbuddy-account] full page failed to register (host provider unaffected):', error)
         return undefined
       }
     }
@@ -740,7 +791,7 @@ export function apply(ctx: WorkBuddyClientContext): void {
           locale: namespace,
         }, WorkBuddyPanelIcon)))
       } catch (error: unknown) {
-        console.error('[dsh-connect-workbuddy] sidebar panel row failed to register (host provider unaffected):', error)
+        console.error('[dsh-workbuddy-account] sidebar panel row failed to register (host provider unaffected):', error)
       }
       return disposers
     }
@@ -805,7 +856,7 @@ export function apply(ctx: WorkBuddyClientContext): void {
           ): () => void
         }).register({
           name: 'conversation.composer.dock',
-          id: 'dsh-connect-workbuddy-stats-credits',
+          id: 'dsh-workbuddy-account-stats-credits',
           order: 10,
           locale: namespace,
           // The SAME injection as the composer seat, minus the position: both
@@ -820,7 +871,7 @@ export function apply(ctx: WorkBuddyClientContext): void {
           }),
         }, ComposerCreditsGate))
       } catch (error: unknown) {
-        console.error('[dsh-connect-workbuddy] stats credits slot failed to register (host provider unaffected):', error)
+        console.error('[dsh-workbuddy-account] stats credits slot failed to register (host provider unaffected):', error)
         return undefined
       }
     }
@@ -853,13 +904,13 @@ export function apply(ctx: WorkBuddyClientContext): void {
           ): () => void
         }).register({
           name: 'conversation.composer.dock',
-          id: 'dsh-connect-workbuddy-cli-live',
+          id: 'dsh-workbuddy-account-cli-live',
           order: 11,
           locale: namespace,
           inject: (sessionId: string) => ({ t, sessionId }),
         }, CodebuddyLive))
       } catch (error: unknown) {
-        console.error('[dsh-connect-workbuddy] cli live slot failed to register (host provider unaffected):', error)
+        console.error('[dsh-workbuddy-account] cli live slot failed to register (host provider unaffected):', error)
         return undefined
       }
     }
@@ -918,7 +969,7 @@ export function apply(ctx: WorkBuddyClientContext): void {
           inject: () => ({ t }),
         }, WorkBuddyQuotaNotice))
       } catch (error: unknown) {
-        console.error('[dsh-connect-workbuddy] quota notice slot failed to register (host provider unaffected):', error)
+        console.error('[dsh-workbuddy-account] quota notice slot failed to register (host provider unaffected):', error)
         return undefined
       }
     }
@@ -931,7 +982,7 @@ export function apply(ctx: WorkBuddyClientContext): void {
         ): () => void
       }).register({
         name: 'conversation.chat.assistant-actions',
-        id: 'dsh-connect-workbuddy-turn-credits',
+        id: 'dsh-workbuddy-account-turn-credits',
         order: 35,
         locale: namespace,
         inject: () => ({ t }),
@@ -1013,8 +1064,8 @@ export function apply(ctx: WorkBuddyClientContext): void {
       // did. A single line naming the count and where the settings form came
       // from turns the next occurrence into a one-look diagnosis:
       //
-      //   [dsh-connect-workbuddy] registered 6 slots (settings form: bound, sidebar panel: off)
-      //   [dsh-connect-workbuddy] registered 6 slots (settings form: none — page is read-only, ...)
+      //   [dsh-workbuddy-account] registered 6 slots (settings form: bound, sidebar panel: off)
+      //   [dsh-workbuddy-account] registered 6 slots (settings form: none — page is read-only, ...)
       //
       // Deliberately `console.info`, not `warn`/`error`: this is the healthy
       // path, and a warning-per-page-load would train users to ignore the one
@@ -1035,7 +1086,7 @@ export function apply(ctx: WorkBuddyClientContext): void {
       publishModelLabelState(modelLabelState)
       try {
         console.info(
-          `[dsh-connect-workbuddy] registered ${String(liveDisposers.length)} slots `
+          `[dsh-workbuddy-account] registered ${String(liveDisposers.length)} slots `
           + `(settings form: ${settingsScope === undefined ? 'none — page is read-only' : 'bound'}, `
           + `sidebar panel: ${sidebarPanelWanted() ? 'on' : 'off'}, `
           + `model label: ${modelLabelVerdict()}`
@@ -1116,7 +1167,7 @@ export function apply(ctx: WorkBuddyClientContext): void {
             panelDisposers = []
           }
         },
-      ), 'dsh-connect-workbuddy: settings namespace binding')
+      ), 'dsh-workbuddy-account: settings namespace binding')
       // AND REGISTER ANYWAY, without waiting for the edge.
       //
       // `whileServed` fires `register` only on the unserved→served EDGE. When
@@ -1169,7 +1220,7 @@ export function apply(ctx: WorkBuddyClientContext): void {
      */
     ctx.effect(
       () => subscribeSidebarPanelWanted(syncPanelRegistration),
-      'dsh-connect-workbuddy: sidebar panel opt-in',
+      'dsh-workbuddy-account: sidebar panel opt-in',
     )
     void (async () => {
       try {
@@ -1184,6 +1235,6 @@ export function apply(ctx: WorkBuddyClientContext): void {
   } catch (error: unknown) {
     // Degrade silently on the page: the host provider still serves models.
     // Developers see the full cause in the browser console; users see no banner.
-    console.error('[dsh-connect-workbuddy] client card failed to load (host provider unaffected):', error)
+    console.error('[dsh-workbuddy-account] client card failed to load (host provider unaffected):', error)
   }
 }

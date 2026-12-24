@@ -12,7 +12,7 @@
  * Both the LEGACY and MODERN branches are covered, because they are separate
  * return statements and a fix applied to one is a fix applied to neither.
  *
- * @module dsh-connect-workbuddy/tests/issue147-model-leg-wiring
+ * @module dsh-workbuddy-account/tests/issue147-model-leg-wiring
  */
 
 import { describe, expect, it, vi } from 'vitest'

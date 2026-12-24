@@ -12,7 +12,7 @@
  * inserts U+200B inside the identity clause and would make `replaceAll` miss
  * the host's own wording (issue #163, owner's required order).
  *
- * @module dsh-connect-workbuddy/tests/issue163-sentence-rewrite
+ * @module dsh-workbuddy-account/tests/issue163-sentence-rewrite
  */
 
 import { describe, expect, it } from 'vitest'

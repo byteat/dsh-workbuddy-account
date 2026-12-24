@@ -17,7 +17,7 @@
  * asks CodeBuddy to read the uncommitted changes and report problems. Anything
  * the human types is sent verbatim instead.
  *
- * @module dsh-connect-workbuddy/cli-bridge/command
+ * @module dsh-workbuddy-account/cli-bridge/command
  */
 import { formatInjection, injectOutcome } from './inject.ts'
 import type { InjectionOutcome } from './inject.ts'

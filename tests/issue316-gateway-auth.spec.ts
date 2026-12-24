@@ -21,7 +21,7 @@
  *     credential was revoked. Only a `12153`/`Offline user session not found`
  *     business body, or a 401/403 on the refresh hop, is.
  *
- * @module dsh-connect-workbuddy/tests/issue316-gateway-auth
+ * @module dsh-workbuddy-account/tests/issue316-gateway-auth
  */
 import { afterEach, describe, expect, it } from 'vitest'
 import { WorkBuddyCatalog } from '../src/catalog.ts'

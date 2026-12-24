@@ -17,7 +17,7 @@
  *   - the full text stays on the element as a `title`, so shortening never means
  *     losing it.
  *
- * @module dsh-connect-workbuddy/client/probe-reason
+ * @module dsh-workbuddy-account/client/probe-reason
  */
 
 import type { WorkBuddyWebProbeOutcome } from '../status-paths.ts'

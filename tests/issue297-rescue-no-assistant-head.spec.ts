@@ -10,7 +10,7 @@
  * So the common rescue now moves SYSTEM only (`forceSystemHead`); the blind
  * all-role head (`forceNeutralHead`) is the LAST rung, not the first.
  *
- * @module dsh-connect-workbuddy/tests/issue297-rescue-no-assistant-head
+ * @module dsh-workbuddy-account/tests/issue297-rescue-no-assistant-head
  */
 import { afterEach, describe, expect, it } from 'vitest'
 import { WorkBuddyCatalog } from '../src/catalog.ts'

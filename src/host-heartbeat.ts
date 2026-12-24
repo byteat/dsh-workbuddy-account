@@ -9,7 +9,7 @@
  *     通过 PID 存活检查识别。
  * 改动：清理由成功写入该记录的插件实例负责，避免失败启动删除另一宿主的回执。
  *
- * @module dsh-connect-workbuddy/host-heartbeat
+ * @module dsh-workbuddy-account/host-heartbeat
  */
 
 import { execFileSync } from 'node:child_process'
@@ -17,7 +17,7 @@ import { randomUUID } from 'node:crypto'
 import { readFile, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { resolveDshHome } from './host-peers.ts'
-import { WORKBUDDY_CONNECT_VERSION } from './version.ts'
+import { WORKBUDDY_ACCOUNT_VERSION } from './version.ts'
 
 /** Basename of the host heartbeat file inside the Harness home. */
 export const WORKBUDDY_HOST_HEARTBEAT_FILENAME = '.workbuddy-host-heartbeat.json'
@@ -39,7 +39,7 @@ const READABLE_HEARTBEAT_VERSIONS: readonly number[] = [1, 2]
 export interface WorkBuddyHostHeartbeat {
   /** The format actually on disk; this build writes {@link HEARTBEAT_FORMAT_VERSION}. */
   version: (typeof READABLE_HEARTBEAT_VERSIONS)[number]
-  package: 'dsh-connect-workbuddy'
+  package: 'dsh-workbuddy-account'
   pluginVersion: string
   /** Epoch milliseconds when the host registered the provider. */
   registeredAt: number
@@ -281,7 +281,7 @@ export async function readHostHeartbeat(): Promise<WorkBuddyHostHeartbeat | unde
     if (typeof parsed !== 'object' || parsed === null) return undefined
     const document = parsed as Record<string, unknown>
     if (!READABLE_HEARTBEAT_VERSIONS.includes(document['version'] as number)) return undefined
-    if (document['package'] !== 'dsh-connect-workbuddy') return undefined
+    if (document['package'] !== 'dsh-workbuddy-account') return undefined
     const pid = document['pid']
     const registeredAt = document['registeredAt']
     if (typeof pid !== 'number' || typeof registeredAt !== 'number') return undefined
@@ -293,8 +293,8 @@ export async function readHostHeartbeat(): Promise<WorkBuddyHostHeartbeat | unde
       // The version READ, not the one this build writes: `doctor` reports it, and
       // claiming 2 for a v1 file would hide that the precise reference is absent.
       version: document['version'] as (typeof READABLE_HEARTBEAT_VERSIONS)[number],
-      package: 'dsh-connect-workbuddy',
-      pluginVersion: typeof document['pluginVersion'] === 'string' ? document['pluginVersion'] : WORKBUDDY_CONNECT_VERSION,
+      package: 'dsh-workbuddy-account',
+      pluginVersion: typeof document['pluginVersion'] === 'string' ? document['pluginVersion'] : WORKBUDDY_ACCOUNT_VERSION,
       registeredAt,
       pid,
       ...typeof hostStartedAt === 'number' && Number.isFinite(hostStartedAt) ? { hostStartedAt } : {},
@@ -317,8 +317,8 @@ export async function writeHostHeartbeat(): Promise<WorkBuddyHostHeartbeatOwner>
   const hostStartedAt = processStartTimeMs(process.pid)
   const heartbeat: WorkBuddyHostHeartbeat = {
     version: HEARTBEAT_FORMAT_VERSION,
-    package: 'dsh-connect-workbuddy',
-    pluginVersion: WORKBUDDY_CONNECT_VERSION,
+    package: 'dsh-workbuddy-account',
+    pluginVersion: WORKBUDDY_ACCOUNT_VERSION,
     registeredAt: Date.now(),
     pid: process.pid,
     ...hostStartedAt === undefined ? {} : { hostStartedAt },

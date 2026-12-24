@@ -301,7 +301,7 @@ describe('section shot', () => {
     const m = await mount(WorkBuddyCard, { t: translate, settingsScope: scope, surface: 'settings' })
     await m.settle()
 
-    const html = `<!doctype html><html><head><meta charset="utf-8"><style>${TOKENS}\n${WORKBUDDY_CARD_CSS.replace(/<\/style/gi, '<\\/style')}</style></head><body><div class="dialog"><div class="dialog-title">设置</div><div class="dialog-header">✕</div><div class="dialog-nav"><i class="on">账号</i><i>通用</i><i>模型</i><i>插件</i><i>dsh-connect-workbuddy</i></div><div class="dialog-body">${m.container.innerHTML}</div></div></body></html>`
+    const html = `<!doctype html><html><head><meta charset="utf-8"><style>${TOKENS}\n${WORKBUDDY_CARD_CSS.replace(/<\/style/gi, '<\\/style')}</style></head><body><div class="dialog"><div class="dialog-title">设置</div><div class="dialog-header">✕</div><div class="dialog-nav"><i class="on">账号</i><i>通用</i><i>模型</i><i>插件</i><i>dsh-workbuddy-account</i></div><div class="dialog-body">${m.container.innerHTML}</div></div></body></html>`
     writeFileSync('/tmp/wb-section-preview.html', html.replace('</body>', `${AUDIT}</body>`))
 
     /* THE WIDE FORM, from the same render: one CSS serves three surfaces, and

@@ -18,7 +18,7 @@
  * These tests drive the real HTTP surface and assert on the SSE frames, because
  * a unit test cannot see a dropped call. Reviewers asked for precisely this.
  *
- * @module dsh-connect-workbuddy/tests/issue298-bare-shim-e2e
+ * @module dsh-workbuddy-account/tests/issue298-bare-shim-e2e
  */
 import { afterEach, describe, expect, it } from 'vitest'
 import { WorkBuddyCatalog } from '../src/catalog.ts'

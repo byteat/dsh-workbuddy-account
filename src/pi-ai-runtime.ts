@@ -43,7 +43,7 @@
  * `doctor` prints the resolved version and path so mixed-generation setups —
  * the silent kind that produced #24 and #26 — become visible on demand.
  *
- * @module dsh-connect-workbuddy/pi-ai-runtime
+ * @module dsh-workbuddy-account/pi-ai-runtime
  */
 
 import { readFileSync } from 'node:fs'

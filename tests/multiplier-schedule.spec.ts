@@ -14,7 +14,7 @@
  *      never-run state must be DUE (the startup refresh the user asked for)
  *      rather than waiting out its first interval.
  *
- * @module dsh-connect-workbuddy/tests/multiplier-schedule
+ * @module dsh-workbuddy-account/tests/multiplier-schedule
  */
 
 import { describe, expect, it } from 'vitest'

@@ -18,7 +18,7 @@
  *     (which closes over the region's model roster), so this module stays
  *     ignorant of model choice and of the ACP protocol itself.
  *
- * @module dsh-connect-workbuddy/growth-run
+ * @module dsh-workbuddy-account/growth-run
  */
 
 import type { AutoCheckinState } from './auto-checkin.ts'

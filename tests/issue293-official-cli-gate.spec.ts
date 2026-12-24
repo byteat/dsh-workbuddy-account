@@ -30,7 +30,7 @@
  * All identity strings below are invented from the reported SHAPES; none is
  * a capture of a real account, device or session.
  *
- * @module dsh-connect-workbuddy/tests/issue293-official-cli-gate
+ * @module dsh-workbuddy-account/tests/issue293-official-cli-gate
  */
 import { describe, expect, it } from 'vitest'
 import { prepareChatBody, rewriteChannelFingerprintPhrases } from '../src/upstream.ts'

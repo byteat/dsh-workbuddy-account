@@ -7,7 +7,7 @@
  *     dingminhua/dsh-subagent-default-model（MIT）。
  * 改动：文案按 WorkBuddy 的实际情况改写（积分套餐、模型倍率、多账号）。
  *
- * @module dsh-connect-workbuddy/client/locales
+ * @module dsh-workbuddy-account/client/locales
  */
 
 export const en = {
@@ -19,7 +19,7 @@ export const en = {
   'row.iconStyleOriginal': 'Default icon',
   'row.iconStyleSaveFailed': 'The icon choice could not be saved. Check browser storage permissions.',
   'nav.back': 'Back to conversation',
-  'row.title': 'WorkBuddy credits & models (dsh-connect-workbuddy)',
+  'row.title': 'WorkBuddy credits & models (dsh-workbuddy-account)',
   'row.desc': 'Use WorkBuddy models in DSH: each refresh reads every model\'s credit multiplier from the upstream catalog, image input is toggled per model, several accounts can be switched or failed over automatically, and daily check-in plus your remaining credits are one click away. The domestic and international sides are two independent providers, each with its own account — use both at the same time.',
   'row.expand': 'Expand',
   'row.collapse': 'Collapse',
@@ -994,7 +994,7 @@ export const zh: Record<WorkBuddySettingsKey, string> = {
   'row.iconStyleOriginal': '默认图标',
   'row.iconStyleSaveFailed': '图标选择保存失败，请检查浏览器存储权限。',
   'nav.back': '返回会话',
-  'row.title': '接入使用 WorkBuddy 积分与模型（dsh-connect-workbuddy）',
+  'row.title': '接入使用 WorkBuddy 积分与模型（dsh-workbuddy-account）',
   'row.desc': '在 DSH 中使用 WorkBuddy 模型：每次刷新都按上游目录读取每个模型的积分倍率，图片输入可逐模型开关，多个账号可切换或由账号池自动换号，每日签到与剩余积分一键可查。国内版与国际版是两个独立供应商，各有自己的账号，可同时使用。',
   'row.expand': '展开',
   'row.collapse': '收起',

@@ -15,7 +15,7 @@ import { discoverInstalledSdkDir, workerSpawnPlan } from '../src/turing-sdk.ts'
  * 同一份用例要在 CI 的 ubuntu、macOS 与本机 WSL 上给出同一个结果。
  */
 
-const WORKER = '/home/<you>/.dsh/profiles/web/node_modules/dsh-connect-workbuddy/native/turing-sdk/worker.cjs'
+const WORKER = '/home/<you>/.dsh/profiles/web/node_modules/dsh-workbuddy-account/native/turing-sdk/worker.cjs'
 const WSL_SDK_DIR = '/mnt/c/Program Files/WorkBuddy/resources/app.asar.unpacked/native/turing-sdk'
 const WSL_EXE = '/mnt/c/Program Files/WorkBuddy/WorkBuddy.exe'
 
@@ -54,7 +54,7 @@ describe('workerSpawnPlan', () => {
     })
     expect(plan.runtime).toBe(WSL_EXE)
     expect(plan.sdkDir).toBe('C:/Program Files/WorkBuddy/resources/app.asar.unpacked/native/turing-sdk')
-    expect(plan.script).toBe('\\\\wsl.localhost\\Ubuntu-24.04\\home\\<you>\\.dsh\\profiles\\web\\node_modules\\dsh-connect-workbuddy\\native\\turing-sdk\\worker.cjs')
+    expect(plan.script).toBe('\\\\wsl.localhost\\Ubuntu-24.04\\home\\<you>\\.dsh\\profiles\\web\\node_modules\\dsh-workbuddy-account\\native\\turing-sdk\\worker.cjs')
   })
 
   it('WSL 时 WSLENV 列出全部需要过 interop 边界的变量', () => {

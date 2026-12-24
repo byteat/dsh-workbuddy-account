@@ -21,7 +21,7 @@
  * 真 token 的取法与档位互斥规则都在 P3。写在这里而不是留一个前端 state，是因为
  * 一个只在浏览器内存里的切档，刷新一次就回到默认值——那不叫预留入口，那叫没做。
  *
- * @module dsh-connect-workbuddy/device-profile
+ * @module dsh-workbuddy-account/device-profile
  */
 
 import { readFile } from 'node:fs/promises'

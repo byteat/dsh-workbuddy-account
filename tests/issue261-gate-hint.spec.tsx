@@ -32,7 +32,7 @@ import { fakeScope, mount, stubFetch, t } from './pool-render-helpers.tsx'
 
 afterEach(() => { vi.unstubAllGlobals() })
 
-const USAGE_PATH = '/plugins/dsh-connect-workbuddy/usage'
+const USAGE_PATH = '/plugins/dsh-workbuddy-account/usage'
 
 /** A minimal signed-in body, for the recovery / non-gate cases. */
 function usageOf(): Record<string, unknown> {

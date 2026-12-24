@@ -33,7 +33,7 @@
  * free so a human can check the claim, and the recovery one sits in the path of
  * every request, where the bar for changing it is higher.
  *
- * @module dsh-connect-workbuddy/markup-diagnosis
+ * @module dsh-workbuddy-account/markup-diagnosis
  */
 
 import { FULLWIDTH_BAR as BAR, MARKUP_RE as RE, MARKUP_TOKEN as TOKEN } from './dsml-recovery.ts'

@@ -40,7 +40,7 @@
  * the same split `account-pool-run.ts` uses for the batches, and for the same
  * reason.
  *
- * @module dsh-connect-workbuddy/auto-checkin
+ * @module dsh-workbuddy-account/auto-checkin
  */
 
 import type { WorkBuddyPoolCheckinRow } from './account-pool-run.ts'

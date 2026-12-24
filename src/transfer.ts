@@ -13,7 +13,7 @@
  *   导出时 `auth_raw` 直接携带本插件 vault 文档的 `{auth, account}` 双键块，
  *   与桌面认证文件同构，供写入桌面认证文件的工具原样消费。
  *
- * @module dsh-connect-workbuddy/transfer
+ * @module dsh-workbuddy-account/transfer
  */
 
 import { expiryToMs, workbuddyAccountId } from './auth.ts'

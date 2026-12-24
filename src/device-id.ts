@@ -26,7 +26,7 @@
  * 也与真实 machineId 无关。两者同时出现在一条请求里等于自证不一致
  * （审计报告 §5.3），因此调用方必须把它当作一个**互斥档位**使用，不能与真 token 叠加。
  *
- * @module dsh-connect-workbuddy/device-id
+ * @module dsh-workbuddy-account/device-id
  */
 
 import { createHash } from 'node:crypto'
@@ -59,7 +59,7 @@ export const WORKBUDDY_DEVICE_SALT_LENGTH = 64
  * 风控最想抓的 device hopping。要改格式，就改这里的 `v1`，并接受"这是一次
  * 有意的身份变更"，而不是让它悄悄发生。
  */
-const DEVICE_ID_NAMESPACE = 'dsh-connect-workbuddy/device/v1'
+const DEVICE_ID_NAMESPACE = 'dsh-workbuddy-account/device/v1'
 
 /** 36 个**小写**十六进制字符，别的一律不认。 */
 const DEVICE_ID_PATTERN = /^[0-9a-f]{36}$/u

@@ -8,13 +8,13 @@
  * its own API paths against `document.baseURI`; these tests pin the plugin's
  * equivalent, with the base injected so they run in Node.
  *
- * @module dsh-connect-workbuddy/tests/request-url
+ * @module dsh-workbuddy-account/tests/request-url
  */
 import { describe, expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { resolveRequestUrl } from '../src/client/request-url.ts'
 
-const PATH = '/plugins/dsh-connect-workbuddy/oauth?region=cn&action=start'
+const PATH = '/plugins/dsh-workbuddy-account/oauth?region=cn&action=start'
 
 describe('resolveRequestUrl (issue #314)', () => {
   it('leaves the path unchanged at the site root (direct / desktop deployment)', () => {
@@ -24,7 +24,7 @@ describe('resolveRequestUrl (issue #314)', () => {
 
   it('prepends a gateway sub-path when DSH is mounted under one', () => {
     expect(resolveRequestUrl(PATH, 'http://nas.example:5666/app/dsh/'))
-      .toBe('/app/dsh/plugins/dsh-connect-workbuddy/oauth?region=cn&action=start')
+      .toBe('/app/dsh/plugins/dsh-workbuddy-account/oauth?region=cn&action=start')
   })
 
   it('keeps query strings and never changes the origin', () => {
@@ -70,6 +70,6 @@ describe('issue #314: every client fetch of a plugin route goes through resolveR
 
   it('wraps the inline __save literal, which has no path constant', () => {
     const source = readFileSync(new URL('../src/client/account-selection.ts', import.meta.url), 'utf8')
-    expect(source).toMatch(/fetch\(resolveRequestUrl\('\/plugins\/dsh-connect-workbuddy\/__save'\)/u)
+    expect(source).toMatch(/fetch\(resolveRequestUrl\('\/plugins\/dsh-workbuddy-account\/__save'\)/u)
   })
 })

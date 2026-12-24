@@ -12,7 +12,7 @@
  * still rendered as "the upstream gave no time"); this module adds no new source
  * of truth, it only reformats one that already exists.
  *
- * @module dsh-connect-workbuddy/client/remaining
+ * @module dsh-workbuddy-account/client/remaining
  */
 
 import type { Translate } from './searched-paths.ts'

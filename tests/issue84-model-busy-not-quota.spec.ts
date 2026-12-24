@@ -196,7 +196,7 @@ describe('issue #84 — a busy model must not be reported as an exhausted balanc
     // equality rather than assuming it, so a future adapter that narrows the
     // set is caught here.
     expect(profiles.values().next().value!.retryPolicy).toEqual(
-      resolveRetryPolicy(undefined, 'dsh-connect-workbuddy retryPolicy'),
+      resolveRetryPolicy(undefined, 'dsh-workbuddy-account retryPolicy'),
     )
   })
 

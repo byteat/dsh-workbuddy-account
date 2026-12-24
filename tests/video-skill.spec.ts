@@ -149,7 +149,7 @@ describe('registerWorkBuddyVideoSkill', () => {
     expect(skill.description).toBe(WORKBUDDY_VIDEO_SKILL_DESCRIPTION)
     expect(skill.content).toBe(workBuddyVideoGuide())
     expect(skill.source).toBe('runtime')
-    expect(skill.provider).toBe('dsh-connect-workbuddy')
+    expect(skill.provider).toBe('dsh-workbuddy-account')
     expect(skill.invocation).toEqual({ modelInvocable: true, userInvocable: false })
     dispose?.()
     expect(disposed).toBe(1)

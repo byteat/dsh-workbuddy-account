@@ -16,7 +16,7 @@
  *    module-evaluation time. The whole client half then fails to import:
  *
  *      web boot: 1 entry did not activate
- *      dsh-connect-workbuddy: import failed
+ *      dsh-workbuddy-account: import failed
  *
  *    This plugin now needs `createPortal` for the composer credit panel, so the
  *    hazard is live here.

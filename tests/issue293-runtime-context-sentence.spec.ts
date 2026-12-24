@@ -16,7 +16,7 @@
  * All text here is the first-party prompt wording, not a captured account,
  * device or session.
  *
- * @module dsh-connect-workbuddy/tests/issue293-runtime-context-sentence
+ * @module dsh-workbuddy-account/tests/issue293-runtime-context-sentence
  */
 import { describe, expect, it } from 'vitest'
 import { prepareChatBody, rewriteChannelFingerprintPhrases } from '../src/upstream.ts'

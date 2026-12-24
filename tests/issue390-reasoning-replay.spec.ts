@@ -17,7 +17,7 @@
  *    for this bundle's own blocks makes the block reach the wire;
  *    `applyTranscriptRepair` still runs afterwards and can remove it.
  *
- * @module dsh-connect-workbuddy/tests/issue390-reasoning-replay
+ * @module dsh-workbuddy-account/tests/issue390-reasoning-replay
  */
 
 import { describe, expect, it } from 'vitest'

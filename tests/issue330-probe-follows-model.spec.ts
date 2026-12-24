@@ -22,7 +22,7 @@
  * spend credits on a model the user did not choose); otherwise the observed model
  * is used; otherwise the old automatic resolution stands.
  *
- * @module dsh-connect-workbuddy/tests/issue330-probe-follows-model
+ * @module dsh-workbuddy-account/tests/issue330-probe-follows-model
  */
 import { afterEach, describe, expect, it } from 'vitest'
 import { createHash } from 'node:crypto'

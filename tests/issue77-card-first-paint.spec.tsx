@@ -16,7 +16,7 @@ import { fakeScope, mount, stubFetch, t } from './pool-render-helpers.tsx'
 
 afterEach(() => { vi.unstubAllGlobals() })
 
-const USAGE_PATH = '/plugins/dsh-connect-workbuddy/usage'
+const USAGE_PATH = '/plugins/dsh-workbuddy-account/usage'
 const FAST_MARKER = 'detail=fast'
 
 function isUsage(url: string): boolean { return url.startsWith(USAGE_PATH) }

@@ -6,7 +6,7 @@
  * description。开启能力开关后这里只保留全部规范性规则，去掉跨段重复的解释、
  * 重复示例与重复提醒。
  *
- * @module dsh-connect-workbuddy/image-guide
+ * @module dsh-workbuddy-account/image-guide
  */
 
 export const WORKBUDDY_IMAGE_SKILL_GUIDE = `【通用】一次调用只出一张图，要 N 张就调 N 次，每张单独计费；没有 seed、不存历史、不能重放，同一 prompt 重调不保证一样。

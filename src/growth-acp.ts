@@ -26,7 +26,7 @@
  * This module deliberately knows nothing about settings, pools, or regions. It
  * is the protocol layer; policy lives in the batch runner.
  *
- * @module dsh-connect-workbuddy/growth-acp
+ * @module dsh-workbuddy-account/growth-acp
  */
 
 /** What one activation attempt reports. Never throws. */
@@ -212,7 +212,7 @@ async function sendAcpSession(options: GrowthAcpOptions): Promise<string> {
 
   await rpc('initialize', {
     protocolVersion: 1,
-    clientInfo: { name: 'dsh-connect-workbuddy', version: '1.0' },
+    clientInfo: { name: 'dsh-workbuddy-account', version: '1.0' },
     clientCapabilities: {
       fs: { readTextFile: false, writeTextFile: false },
       _meta: { 'codebuddy.ai': { question: false, terminalOutput: false } },

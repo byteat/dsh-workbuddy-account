@@ -12,7 +12,7 @@
  * The cap stays — a wall of excerpts buries the one that matters — but the total
  * now travels with it.
  *
- * @module dsh-connect-workbuddy/tests/issue329-evidence-scope
+ * @module dsh-workbuddy-account/tests/issue329-evidence-scope
  */
 import { describe, expect, it } from 'vitest'
 import { scannedMessageCount } from '../src/upstream.ts'

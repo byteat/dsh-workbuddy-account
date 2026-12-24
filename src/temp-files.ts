@@ -27,7 +27,7 @@
  * whole routine is best-effort and returns a count for tests rather than
  * throwing.
  *
- * @module dsh-connect-workbuddy/temp-files
+ * @module dsh-workbuddy-account/temp-files
  */
 
 import { readdir, rm, stat } from 'node:fs/promises'

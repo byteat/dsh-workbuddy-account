@@ -22,7 +22,7 @@
  * region. That is what the retry below is for, and why it must never spend a
  * second account on the problem.
  *
- * @module dsh-connect-workbuddy/tests/issue98-shim
+ * @module dsh-workbuddy-account/tests/issue98-shim
  */
 import { afterEach, describe, expect, it } from 'vitest'
 import { WorkBuddyCatalog } from '../src/catalog.ts'

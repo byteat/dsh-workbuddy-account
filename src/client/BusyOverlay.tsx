@@ -14,7 +14,7 @@
  *   超时由调用方控制，这里只负责「显示什么」。这是它唯一需要被共用的事实
  *   来源——各处的场景文案不同，视觉与语义必须一致。
  *
- * @module dsh-connect-workbuddy/client/BusyOverlay
+ * @module dsh-workbuddy-account/client/BusyOverlay
  */
 
 import { createElement as h } from 'react'

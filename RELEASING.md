@@ -1,6 +1,6 @@
 # 发布流程（Release Flow）
 
-> 本文档是 `dsh-connect-workbuddy` 的**唯一权威发布流程**。发布前请通读一遍。
+> 本文档是 `dsh-workbuddy-account` 的**唯一权威发布流程**。发布前请通读一遍。
 >
 > 🤖 **由 AI 助手代跑发布时，请先读 [`docs/RELEASE_EXPERIENCE.md`](docs/RELEASE_EXPERIENCE.md)**。
 > 它记着本文档尚未覆盖的四条，其中两条最要紧：**① 2FA 授权窗口只有约 5 分钟**（拿到链接后再靠人工
@@ -21,7 +21,7 @@
 ### 1. 确认代码、测试与版权
 
 ```bash
-cd /Users/<you>/DshProject/dsh-connect-workbuddy
+cd /Users/<you>/DshProject/dsh-workbuddy-account
 pnpm run check        # typecheck + test + build，应全部通过
 grep -F "Copyright (c) 2026 LaoDing" LICENSE
 ```
@@ -169,7 +169,7 @@ npm publish
 
 > ⚠️ **`npm publish` 成功退出（exit 0）不等于版本已上线。** 本账号/包现在会走 npm 的**暂存发布（staged publishing）**：此时 registry 返回 **`202 Accepted`**，npm 把它当成功（打印 `info ok`、退出码 0），但版本只是进了**暂存区**，**公开的 packument 里看不到**，用户也装不到。
 >
-> **判据只有一个：第 8 步的直连核验。** `+ dsh-connect-workbuddy@X.Y.Z` 那一行**不能**用来区分「已上线 / 待批准」——5.24.8 实测 `PUT 202` 与 `+` 行**同时出现**，约 4.5 分钟后版本才出现在 packument 上（自动放行，无人点 Approve；npm 的 notice「being processed and may take a few minutes」说的就是这段）。反过来，`PUT 201` + `+` 行也不保证瞬时可见。**看水位**：`time.modified` 前进到本次发布时间、`time['X.Y.Z']` 存在、版本级文档 200 —— 三者齐了才算上线。
+> **判据只有一个：第 8 步的直连核验。** `+ dsh-workbuddy-account@X.Y.Z` 那一行**不能**用来区分「已上线 / 待批准」——5.24.8 实测 `PUT 202` 与 `+` 行**同时出现**，约 4.5 分钟后版本才出现在 packument 上（自动放行，无人点 Approve；npm 的 notice「being processed and may take a few minutes」说的就是这段）。反过来，`PUT 201` + `+` 行也不保证瞬时可见。**看水位**：`time.modified` 前进到本次发布时间、`time['X.Y.Z']` 存在、版本级文档 200 —— 三者齐了才算上线。
 >
 > **批准方式**：若直连核验迟迟不过（>10 分钟），到 npmjs.com 的 **Staged Packages** 标签页点 **Approve**；或在 npm CLI **≥ 11.15.0** 下用 `npm stage approve <stage-id>`（本机 npm 若是 11.12.x，`npm stage` 会报 `Unknown command`——那是 CLI 太旧，不是命令不存在）。详见[常见问题](#常见问题)。
 >
@@ -218,14 +218,14 @@ npm pack --dry-run
 ### 8. 验证发布成功
 
 ```bash
-npm view dsh-connect-workbuddy --prefer-online version            # 应显示 X.Y.Z
-npm view dsh-connect-workbuddy --prefer-online dist-tags.latest   # 应为 X.Y.Z
+npm view dsh-workbuddy-account --prefer-online version            # 应显示 X.Y.Z
+npm view dsh-workbuddy-account --prefer-online dist-tags.latest   # 应为 X.Y.Z
 ```
 
 **权威验证（必须用这条，绕开本机代理缓存）**：
 
 ```bash
-curl -s --noproxy '*' -H "Cache-Control: no-cache" https://registry.npmjs.org/dsh-connect-workbuddy \
+curl -s --noproxy '*' -H "Cache-Control: no-cache" https://registry.npmjs.org/dsh-workbuddy-account \
   | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{const j=JSON.parse(s);console.log('latest:',j['dist-tags'].latest);console.log('has X.Y.Z:',!!j.versions['X.Y.Z']);console.log('published:',j.time['X.Y.Z'])})"
 ```
 
@@ -291,14 +291,14 @@ gh release view vX.Y.Z --json name,tagName,isDraft,isPrerelease,assets
   - 授权链接被**npm 自己**印成 `https://www.npmjs.com/auth/cli/***`——`***` 是 npm 遮蔽的，不是终端或日志工具的加工；`~/.npm/_logs/*-debug-0.log` 里同样只有 `***`，事后也捞不回来；
   - 它**不等待**，打印完 `EOTP` 立刻退出，浏览器里确认完也没有进程接着上传。
 
-  所以：**需要 2FA 的发布会话，请直接在自己的终端执行 `npm publish`**，别在管道 / 后台 / 自动化里跑；也不要为了让输出好看而加 `| tail`。判断是否真的发布成功，仍以第 8 步为准（`npm publish` 输出里的 `+ dsh-connect-workbuddy@X.Y.Z` 一行，加上 `curl --noproxy '*'` 直连复核）。v3.0.0、v3.0.1 发布时都撞到这一点。
+  所以：**需要 2FA 的发布会话，请直接在自己的终端执行 `npm publish`**，别在管道 / 后台 / 自动化里跑；也不要为了让输出好看而加 `| tail`。判断是否真的发布成功，仍以第 8 步为准（`npm publish` 输出里的 `+ dsh-workbuddy-account@X.Y.Z` 一行，加上 `curl --noproxy '*'` 直连复核）。v3.0.0、v3.0.1 发布时都撞到这一点。
 - **`npm publish` 报 409，但两种报文的含义完全相反，别混为一谈**：
   - `Cannot publish over previously staged version "X.Y.Z"` —— 该版本在 registry 上处于**暂存（staged）未提交**状态。它**不是**「已发布」：此时 `latest` 与 packument 里**都还看不到**这个版本。常见来源是需要 2FA 而中途没走完的那次发布请求。**先别急着改版本号**——稍等重试，或在 npm 网站上批准/丢弃这次暂存，它就可能被提交掉。
   - `You cannot publish over the previously published versions: X.Y.Z` —— 这才是**已经发布成功**。此时第 8 步的直连核验会显示 `latest: X.Y.Z`，tarball 也能下载。
 
   有一条很实用的判据：**报错从「staged」变成「previously published」，说明中间那次其实已经成功落地**。v3.0.0 发布时就是这样——先看到 staged 的 409，再看到 published 的 409，而 registry 上的发布时间戳正好落在两次尝试之间（即另有一次发布在窗口内完成）。因此**任何时刻都以第 8 步的直连核验为准**，不要凭 `npm publish` 的退出码或某一次报文下结论；两次发布若来自不同的人/会话，只要比对 tarball 的 shasum 一致，就说明发的是同一个构建，没有版本分叉。
 - **`npm publish` 明明成功了（exit 0 / `info ok`），registry 上却查不到新版本**：本账号/包会走 npm 的**暂存发布（staged publishing）**——registry 返回 **`202 Accepted`**，npm 视之为成功，但版本在放行前不进公开 packument：`latest` 不变、用户装不到。别把它当成「发布失败」去重试，更**不要**改版本号重发（那只会再多一个待批准/待处理的暂存版本）。
-  - **怎么认出来**：**只看第 8 步的直连核验水位**（`time.modified` 是否前进、`time['X.Y.Z']` 是否存在）。`+ dsh-connect-workbuddy@X.Y.Z` 那一行**不是**判据——5.24.8 实测 `PUT 202` 与 `+` 行**同时出现**，之后约 4.5 分钟版本才出现在 packument（**自动放行，无人点 Approve**）。所以「有 `+` 行」既不排除暂存、也不等于瞬时可见。
+  - **怎么认出来**：**只看第 8 步的直连核验水位**（`time.modified` 是否前进、`time['X.Y.Z']` 是否存在）。`+ dsh-workbuddy-account@X.Y.Z` 那一行**不是**判据——5.24.8 实测 `PUT 202` 与 `+` 行**同时出现**，之后约 4.5 分钟版本才出现在 packument（**自动放行，无人点 Approve**）。所以「有 `+` 行」既不排除暂存、也不等于瞬时可见。
   - **两种放行路径**：其一，npm 自动处理（5.24.8 即是，notice「being processed and may take a few minutes」对应这段窗口）；其二，维护者带 2FA 批准——到 **npmjs.com → Staged Packages** 标签页核对后点 **Approve**，或在 npm CLI **≥ 11.15.0** + Node **≥ 22.14.0** 下 `npm stage approve <stage-id>`（`npm stage list` 可先列出）。直连核验超过 10 分钟仍不过，再走批准。
   - **为什么本机 `npm stage` 用不了**：本机 npm 是 **11.12.x**，而暂存发布的 CLI 支持从 **11.15.0** 才有——`npm stage` 会报 `Unknown command: "stage"`，那是 **CLI 太旧，不是命令不存在**。要么升级 npm，要么直接用网页批准。
   - 参考：[Staged publishing for npm packages](https://docs.npmjs.com/staged-publishing/)。v3.0.0、v3.0.2 撞到的是「需人工批准」，5.24.8 撞到的是「自动放行 + 延迟可见」——**三者都不是失败**，区别只在放行方式与耗时。

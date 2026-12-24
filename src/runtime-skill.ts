@@ -5,7 +5,7 @@
  * 只使用宿主服务的结构子集，不 import `@deepseek-ai/dsh-skill`，与工具侧
  * 对 `tools` 服务的处理同一边界：少一个新 peer 依赖，也不绑定某个宿主版本的导出。
  *
- * @module dsh-connect-workbuddy/runtime-skill
+ * @module dsh-workbuddy-account/runtime-skill
  */
 
 /** 宿主 `skills.register()` 接受的字段子集（对应 `SkillRegistration`）。 */
@@ -48,13 +48,13 @@ export function registerRuntimeSkill(
       description: options.description,
       content: options.content,
       source: 'runtime',
-      provider: 'dsh-connect-workbuddy',
+      provider: 'dsh-workbuddy-account',
       invocation: { modelInvocable: true, userInvocable: false },
     })
     return typeof dispose === 'function' ? dispose : undefined
   } catch (error: unknown) {
     options.logger?.warn(
-      `dsh-connect-workbuddy: 注册 ${options.name} 失败: `
+      `dsh-workbuddy-account: 注册 ${options.name} 失败: `
       + (error instanceof Error ? error.message : String(error)),
     )
     return undefined

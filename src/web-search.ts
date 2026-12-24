@@ -24,7 +24,7 @@
  * 端点与 SSE 格式来自对 WorkBuddy 桌面 App 的公开逆向记录；本实现按其协议
  * 独立编写，不复制任何第三方插件的代码。
  *
- * @module dsh-connect-workbuddy/web-search
+ * @module dsh-workbuddy-account/web-search
  */
 
 import { credentialOwnerOf, type WorkBuddyCredential } from './auth.ts'
@@ -32,7 +32,7 @@ import { isRenewableCredentialOwner } from './credential-owner.ts'
 import { globalBase, regionOf } from './upstream.ts'
 
 /** 本 provider 注册的 id。与任何第三方插件的 id 都不相同，避免撞车。 */
-export const WORKBUDDY_SEARCH_PROVIDER_ID = 'dsh-connect-workbuddy-search'
+export const WORKBUDDY_SEARCH_PROVIDER_ID = 'dsh-workbuddy-account-search'
 
 /** 展示在宿主设置页下拉框里的名字。 */
 export const WORKBUDDY_SEARCH_PROVIDER_TITLE = 'WorkBuddy（本插件登录态）'
@@ -195,7 +195,7 @@ async function withFreshCredential<T>(
     const refreshed = await deps.refreshToken(credential)
     if (refreshed.accessToken === credential.accessToken) throw error
     credential = refreshed
-    deps.logger?.warn('dsh-connect-workbuddy: web search credential refreshed after a session-dead response; retrying once')
+    deps.logger?.warn('dsh-workbuddy-account: web search credential refreshed after a session-dead response; retrying once')
     return await run({ credential, base: baseFor(credential, cnBase), fetcher })
   }
 }

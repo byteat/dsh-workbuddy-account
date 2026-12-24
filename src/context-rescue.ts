@@ -170,7 +170,7 @@ export function createContextRescue(resolve: () => ContextRescueDeps): ContextRe
       try {
         return await foldUntilFits(resolve(), sessionId, window, cause)
       } catch (error: unknown) {
-        resolve().log?.('dsh-connect-workbuddy: context rescue failed', error)
+        resolve().log?.('dsh-workbuddy-account: context rescue failed', error)
         return false
       } finally {
         inflight.delete(sessionId)
@@ -288,13 +288,13 @@ async function foldOnce(
       return true
     } catch (error: unknown) {
       if (signal.aborted) {
-        deps.log?.('dsh-connect-workbuddy: context rescue timed out', error)
+        deps.log?.('dsh-workbuddy-account: context rescue timed out', error)
         return false
       }
       // Expected refusal (unbalanced pairing, active compaction, changed span):
       // move the tail edge inward and try again.
     }
   }
-  deps.log?.('dsh-connect-workbuddy: context rescue found no foldable range')
+  deps.log?.('dsh-workbuddy-account: context rescue found no foldable range')
   return false
 }

@@ -2,5 +2,5 @@
 # model. The plugin reuses the WorkBuddy desktop app's sign-in; no separate
 # OAuth flow is started.
 - insert:
-    - id: dsh-connect-workbuddy
-      name: dsh-connect-workbuddy
+    - id: dsh-workbuddy-account
+      name: dsh-workbuddy-account

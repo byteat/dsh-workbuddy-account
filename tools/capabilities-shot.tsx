@@ -257,7 +257,7 @@ ${['accounts', 'models', 'capabilities', 'diag', 'sdk'].filter(id => id !== PANE
       const chosen = copy.options[select.selectedIndex]
       if (chosen !== undefined) chosen.setAttribute('selected', '')
     }
-    const html = `<!doctype html><html><head><meta charset="utf-8"><style>${TOKENS}\n${WORKBUDDY_CARD_CSS.replace(/<\/style/gi, '<\\/style')}</style>${ISOLATE}</head><body><div class="dialog"><div class="dialog-title">设置</div><div class="dialog-header">✕</div><div class="dialog-nav"><i>账号</i><i>通用</i><i>模型</i><i class="on">dsh-connect-workbuddy</i></div><div class="dialog-body">${dump.innerHTML}</div></div></body></html>`
+    const html = `<!doctype html><html><head><meta charset="utf-8"><style>${TOKENS}\n${WORKBUDDY_CARD_CSS.replace(/<\/style/gi, '<\\/style')}</style>${ISOLATE}</head><body><div class="dialog"><div class="dialog-title">设置</div><div class="dialog-header">✕</div><div class="dialog-nav"><i>账号</i><i>通用</i><i>模型</i><i class="on">dsh-workbuddy-account</i></div><div class="dialog-body">${dump.innerHTML}</div></div></body></html>`
     writeFileSync(`/tmp/wb-${PANEL}-preview.html`, html.replace('</body>', `${AUDIT}</body>`))
   })
 })

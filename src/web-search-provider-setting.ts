@@ -26,7 +26,7 @@
  * - Use `expectedRevision` from `describe()` so a concurrent edit in the
  *   settings page cannot be silently overwritten.
  *
- * @module dsh-connect-workbuddy/web-search-provider-setting
+ * @module dsh-workbuddy-account/web-search-provider-setting
  */
 
 /** The host settings entry that owns searchProvider (dsh-base's `web` row). */

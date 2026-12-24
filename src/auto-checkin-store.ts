@@ -19,7 +19,7 @@
  * 自动签到是增强功能。一个损坏的进度文件绝不能让插件启动失败或让卡片渲染不出来
  * ——最坏情况是「今天当作没签过」，而那次重跑是幂等的（先读状态、已签判 already）。
  *
- * @module dsh-connect-workbuddy/auto-checkin-store
+ * @module dsh-workbuddy-account/auto-checkin-store
  */
 
 import { readFile } from 'node:fs/promises'

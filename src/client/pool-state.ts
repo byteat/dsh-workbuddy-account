@@ -9,7 +9,7 @@
  *
  * 本模块不 import React、不碰网络，纯函数、全函数。
  *
- * @module dsh-connect-workbuddy/client/pool-state
+ * @module dsh-workbuddy-account/client/pool-state
  */
 
 import { effectiveMembersOf } from '../account-pool.ts'

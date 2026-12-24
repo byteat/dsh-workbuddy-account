@@ -23,7 +23,7 @@
  * around an account restriction (code 11140). The first draft's README claimed
  * otherwise; do not let that claim come back.
  *
- * @module dsh-connect-workbuddy/cli-bridge/mount
+ * @module dsh-workbuddy-account/cli-bridge/mount
  */
 import { mountCodebuddyCommand } from './command.ts'
 import type { BridgeCredentialRegion } from './credentials.ts'

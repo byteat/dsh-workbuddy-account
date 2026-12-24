@@ -14,7 +14,7 @@
  *     if (entry === undefined || schema === undefined)
  *       throw new Error(`No configurable plugin entry "${ns}"`)
  *
- * On the live Desktop profile the entry is `include:dsh-connect-workbuddy`, so
+ * On the live Desktop profile the entry is `include:dsh-workbuddy-account`, so
  * every toggle threw, the route answered HTTP 500, and the switch could never be
  * turned on at all. The default is OFF (`deviceSdkEnabled` defaults to `false`),
  * which made it look like the switch simply refused to accept the tick.
@@ -28,7 +28,7 @@
  * service that — like the real one — refuses writes aimed at a namespace it does
  * not serve. That refusal is the test's whole point: it is what the reporter hit.
  *
- * @module dsh-connect-workbuddy/tests/sdk-master-switch-e2e
+ * @module dsh-workbuddy-account/tests/sdk-master-switch-e2e
  */
 
 import { Context, Service } from '@deepseek-ai/cordis'
@@ -40,7 +40,7 @@ import { WORKBUDDY_DEVICE_SDK_PATH } from '../src/status-paths.ts'
 import { TURING_SDK_DIR_ENV } from '../src/turing-sdk.ts'
 
 /** The id the live Desktop profile patch mounts this plugin under. */
-const SERVED_ID = 'include:dsh-connect-workbuddy'
+const SERVED_ID = 'include:dsh-workbuddy-account'
 
 let context: Context | undefined
 /** The config object the mounted plugin reads BY REFERENCE, as on 0.1.7. */
@@ -91,7 +91,7 @@ class ServedNamespaceSettings extends Service {
   }
   async update(ns: string, patch: Record<string, unknown>): Promise<void> {
     // THE GUARD THE REAL SERVICE HAS. `workbuddy` is not an entry id here —
-    // only `include:dsh-connect-workbuddy` is — so addressing the constant must
+    // only `include:dsh-workbuddy-account` is — so addressing the constant must
     // fail loudly rather than quietly write somewhere else.
     if (ns !== SERVED_ID) throw new Error(`No configurable plugin entry "${ns}"`)
     Object.assign(liveConfig, structuredClone(patch))

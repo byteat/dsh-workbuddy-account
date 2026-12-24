@@ -23,7 +23,7 @@
  *   - the WRITE side heals the saved directory
  *     (`repairedCatalog`, `isUnconfiguredFallbackSnapshot`).
  *
- * @module dsh-connect-workbuddy/tests/catalog-sync
+ * @module dsh-workbuddy-account/tests/catalog-sync
  */
 
 import { describe, expect, it } from 'vitest'

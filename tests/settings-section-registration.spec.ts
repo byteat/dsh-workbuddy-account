@@ -138,7 +138,7 @@ function applyRegistration(ctx: any): {
           liveDisposers = []
         }
       },
-    ), 'dsh-connect-workbuddy: settings namespace binding')
+    ), 'dsh-workbuddy-account: settings namespace binding')
     const before = calls.length
     rebind()
     return {
@@ -197,18 +197,18 @@ describe('the configuration page is one Settings section', () => {
     // The whole point of the move. `settings.section` is keyed by an id WE pick,
     // so no inventory name has to agree with it — the failure mode #55 shipped
     // for cannot occur.
-    expect(WORKBUDDY_SETTINGS_SECTION_ID).toBe('dsh-connect-workbuddy')
+    expect(WORKBUDDY_SETTINGS_SECTION_ID).toBe('dsh-workbuddy-account')
     // The namespace candidates EXIST because a Loader entry id is a deployment
     // detail the Host may spell differently (`include:`-prefixed on the live
     // Desktop profile). This id is the opposite: ours, and spelled once. The
     // candidate list must therefore remain a lookup for the SETTINGS FORM only,
     // never a list of ids to register the page under.
-    expect(WORKBUDDY_SETTINGS_NAMESPACE_CANDIDATES).toContain('include:dsh-connect-workbuddy')
+    expect(WORKBUDDY_SETTINGS_NAMESPACE_CANDIDATES).toContain('include:dsh-workbuddy-account')
     expect(WORKBUDDY_SETTINGS_NAMESPACE_CANDIDATES.length).toBeGreaterThan(1)
   })
 
   it('registers exactly ONE section and ONE icon, both under that id', () => {
-    const seen = applyRegistration(contextWithMirror(['dsh-connect-workbuddy']))
+    const seen = applyRegistration(contextWithMirror(['dsh-workbuddy-account']))
     expect(seen.sections).toEqual([WORKBUDDY_SETTINGS_SECTION_ID])
     expect(seen.icons).toEqual([WORKBUDDY_SETTINGS_SECTION_ID])
     // The shell renders the glyph with `{ only: row.id }`, so a different id
@@ -253,7 +253,7 @@ describe('the configuration page is one Settings section', () => {
     // without disposing would make the slot service refuse the second one (its
     // own try/catch would swallow that into a console line), leaving the page
     // serving the stale, unbound props — the 4.3.0 defect in a new costume.
-    const seen = applyRegistration(contextWithMirror(['dsh-connect-workbuddy']))
+    const seen = applyRegistration(contextWithMirror(['dsh-workbuddy-account']))
     expect(seen.duplicates).toBe(0)
     expect(seen.sections).toHaveLength(1)
   })

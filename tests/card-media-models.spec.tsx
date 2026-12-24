@@ -22,7 +22,7 @@ import { mount, fakeScope, stubFetch, t } from './pool-render-helpers.tsx'
 
 afterEach(() => { vi.unstubAllGlobals() })
 
-const MEDIA_PATH = '/plugins/dsh-connect-workbuddy/media-models'
+const MEDIA_PATH = '/plugins/dsh-workbuddy-account/media-models'
 
 function usageOf(region: string): Record<string, unknown> {
   return {

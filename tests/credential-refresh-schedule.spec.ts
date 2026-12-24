@@ -20,7 +20,7 @@
  * and that lives in the shape of the code — a value-level test would have to
  * re-implement the timer table to observe it.
  *
- * @module dsh-connect-workbuddy/tests/credential-refresh-schedule
+ * @module dsh-workbuddy-account/tests/credential-refresh-schedule
  */
 
 import { readFileSync } from 'node:fs'

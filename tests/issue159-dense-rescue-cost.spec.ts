@@ -41,7 +41,7 @@
  * BOTH properties — the old output (against a literal transcription) and the
  * new cost.
  *
- * @module dsh-connect-workbuddy/tests/issue159-dense-rescue-cost
+ * @module dsh-workbuddy-account/tests/issue159-dense-rescue-cost
  */
 import { describe, expect, it } from 'vitest'
 import { perturbChannelFingerprints } from '../src/upstream.ts'

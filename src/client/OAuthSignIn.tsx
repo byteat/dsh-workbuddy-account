@@ -16,7 +16,7 @@
  *   「完成了吗」，完成即停。所有状态就地管理，零跨组件往返；Host 重启
  *   导致 loginId 失效会得到 done+error，与超时同一条文案路径。
  *
- * @module dsh-connect-workbuddy/client/OAuthSignIn
+ * @module dsh-workbuddy-account/client/OAuthSignIn
  */
 
 import { resolveRequestUrl } from './request-url.ts'

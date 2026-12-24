@@ -27,7 +27,7 @@
  * reach the request", and the only authority on that is pi-ai's own transform —
  * a unit test of the predicate would prove the predicate, not the wire.
  *
- * @module dsh-connect-workbuddy/tests/issue213-drop-all-thinking
+ * @module dsh-workbuddy-account/tests/issue213-drop-all-thinking
  */
 
 import { describe, expect, it } from 'vitest'

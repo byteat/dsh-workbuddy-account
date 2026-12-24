@@ -54,7 +54,7 @@
  * while a level must not be. So the level is attached to the catalog entry at
  * refresh time and nowhere else — see `attachBusyLevels` and `src/index.ts`.
  *
- * @module dsh-connect-workbuddy/busy
+ * @module dsh-workbuddy-account/busy
  */
 
 /**

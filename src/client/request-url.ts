@@ -2,7 +2,7 @@
  * Sub-path-safe request URLs for the browser half (issue #314).
  *
  * The plugin's routes are registered on the HOST webserver as absolute paths
- * (`/plugins/dsh-connect-workbuddy/...`). When DSH is reached through a reverse
+ * (`/plugins/dsh-workbuddy-account/...`). When DSH is reached through a reverse
  * proxy that mounts it under a SUB-PATH — e.g. a NAS gateway serving the app at
  * `/app/dsh/` — `fetch('/plugins/...')` resolves against the SITE ROOT, drops
  * the mount prefix, and the proxy answers its own HTML page instead. The card
@@ -28,7 +28,7 @@
  * Kept out of `status-paths.ts`: that module is the node-free host/client bridge
  * and must not reference `document`. Call sites wrap the final URL instead.
  *
- * @module dsh-connect-workbuddy/client/request-url
+ * @module dsh-workbuddy-account/client/request-url
  */
 
 /**

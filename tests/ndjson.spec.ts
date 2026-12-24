@@ -7,7 +7,7 @@
  * payloads carry Chinese account names, and decoding chunk-wise without
  * `stream: true` mangles a character split across the boundary.
  *
- * @module dsh-connect-workbuddy/tests/ndjson
+ * @module dsh-workbuddy-account/tests/ndjson
  */
 import { describe, expect, it } from 'vitest'
 import { readNdjson } from '../src/client/ndjson.ts'

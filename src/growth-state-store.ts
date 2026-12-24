@@ -10,7 +10,7 @@
  * Reads and writes never throw. A corrupt file degrades to "nothing done
  * today", and a repeat run is idempotent by design.
  *
- * @module dsh-connect-workbuddy/growth-state-store
+ * @module dsh-workbuddy-account/growth-state-store
  */
 
 import { readFile } from 'node:fs/promises'

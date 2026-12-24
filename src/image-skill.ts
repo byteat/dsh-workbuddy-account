@@ -7,7 +7,7 @@
  * 再由宿主提供的 skill 加载工具读取全文。开关默认关闭，skills 服务缺席或注册
  * 失败时由调用方保留完整 description，旧宿主行为不变。
  *
- * @module dsh-connect-workbuddy/image-skill
+ * @module dsh-workbuddy-account/image-skill
  */
 
 import { WORKBUDDY_IMAGE_SKILL_NAME, workBuddyImageGuide } from './image-tool.ts'

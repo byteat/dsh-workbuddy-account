@@ -107,11 +107,11 @@ react                     18.3.1  OK  (^18.2.0)
 
 | 槽位 | kind / scope | 本机占用者（本插件部分） |
 |---|---|---|
-| `conversation.input.right` | list / session | `dsh-connect-workbuddy-composer-credits` order 4，`active: true` |
+| `conversation.input.right` | list / session | `dsh-workbuddy-account-composer-credits` order 4，`active: true` |
 | `conversation.input.model.label` | single / session | `priority -0.5`，`active: false`（qoder 的 `-1` 先占，`single` 槽常态） |
 | `conversation.composer.dock` | list / session | `…-stats-credits` order 10、`…-cli-live` order 11，均 `active: true` |
 | `shell.quota-notice` | chain / root | 宿主一条 + 本插件一条，均 `active: true` |
-| `plugins.bundle.config` | keyed / root | `dsh-connect-workbuddy`、`include:dsh-connect-workbuddy` 两个 key，`priority 30` |
+| `plugins.bundle.config` | keyed / root | `dsh-workbuddy-account`、`include:dsh-workbuddy-account` 两个 key，`priority 30` |
 | `plugins.row.config` | keyed / root | 同上两个 key，`priority 30` |
 
 这六个槽的 `registration` 字段名、必填性与 owner props 与 rc.5 一字未改（`model.label` 仍是空
@@ -121,7 +121,7 @@ react                     18.3.1  OK  (^18.2.0)
 
 客户端能加载本身就是 `dsh.client.inject` 四项（`dsh-client-ui-settings`、`dsh-client-ui-slots`、
 `dsh-client-ui-settings-plugins`、`dsh-client-locale`）在 0.2.2 模块注册表里全部可解析的证据——
-少任何一项，整张卡会是「依赖失败」，而不是账本里出现 `dsh-connect-workbuddy-client`。
+少任何一项，整张卡会是「依赖失败」，而不是账本里出现 `dsh-workbuddy-account-client`。
 
 ### 3.3 Web 路由：宿主契约未变，本机全绿
 
@@ -131,7 +131,7 @@ react                     18.3.1  OK  (^18.2.0)
 
 | 请求 | 结果 |
 |---|---|
-| `GET …/plugins/dsh-connect-workbuddy/usage?region=cn` | **200**，`status: signed-in`，含 `contextBudgets` / 账号 / 区域设置 |
+| `GET …/plugins/dsh-workbuddy-account/usage?region=cn` | **200**，`status: signed-in`，含 `contextBudgets` / 账号 / 区域设置 |
 | `GET …/account-credits?region=cn` | **200** |
 | `GET …/pool?region=cn` | **405**（该路由只接受 POST，宿主的方法门先答） |
 | `POST …/media-models?region=cn` | **200** |

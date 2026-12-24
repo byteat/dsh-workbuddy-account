@@ -13,7 +13,7 @@
  * "measured ok 12 minutes ago by a test, then a live request hit the limit
  * just now" — the pool working as designed, visible instead of inferred.
  *
- * @module dsh-connect-workbuddy/client/probe-age
+ * @module dsh-workbuddy-account/client/probe-age
  */
 
 import type { Translate } from './searched-paths.ts'

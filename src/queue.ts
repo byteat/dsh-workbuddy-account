@@ -53,7 +53,7 @@
  * the part that can be honest today, and it is also the part that turns
  * "上游 500" into "你排在 8777 位".
  *
- * @module dsh-connect-workbuddy/queue
+ * @module dsh-workbuddy-account/queue
  */
 
 /** The app's `di` enum: `WAITING` / `FULL` / `USER_LIMIT`. */

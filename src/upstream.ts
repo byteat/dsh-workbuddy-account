@@ -24,7 +24,7 @@
  *   只答 `/v2`、`/console` 形态返回 HTTP 500——统一 `/v2` 即同时覆盖
  *   国内版与国际版（WorkBuddy AI）账号，区域由 `domain` 自动路由。
  *
- * @module dsh-connect-workbuddy/upstream
+ * @module dsh-workbuddy-account/upstream
  */
 
 import { createHash, randomBytes, randomUUID } from 'node:crypto'
@@ -357,6 +357,16 @@ export interface WorkBuddyCheckinStatus {
   streakBonusDays: number
   streakBonusCredit: number
   claimButtonText?: string
+  /** Total check-in credits accumulated so far (international billing payload). */
+  totalCredits?: number
+  /** Cumulative check-in days reported by the international billing payload. */
+  cumulativeDays?: number
+  /** Bonus credit reported by the international billing payload. */
+  bonusCredit?: number
+  /** ISO check-in dates reported by the international billing payload. */
+  checkinDates?: readonly string[]
+  /** Milestone ladder reported by the international billing payload. */
+  milestones?: readonly { days: number, credit: number, claimed: boolean }[]
 }
 
 /** Daily check-in claim result. */
@@ -364,6 +374,10 @@ export interface WorkBuddyCheckinClaim {
   credit: number
   streakDays: number
   isStreakDay: boolean
+  /** Present on the international billing payload. */
+  todayCredit?: number
+  /** Present on the international billing payload. */
+  totalCredits?: number
 }
 
 /* ------------------------------------------------------------------------- *
@@ -5348,7 +5362,7 @@ export class WorkBuddyCredentialRejectedError extends Error {
       + (provenance === undefined ? '' : ` Credential used: ${describeProvenance(provenance)}.`)
       + ' Causes include an expired or revoked sign-in, and a credential file that is no longer the'
       + ' one the desktop app is using. Re-sign in to the WorkBuddy desktop app, then pick that'
-      + ' account in the plugin card; `dsh-connect-workbuddy doctor` lists every discovered'
+      + ' account in the plugin card; `dsh-workbuddy-account doctor` lists every discovered'
       + ' credential together with its file, domain and expiry.',
     )
     this.name = 'WorkBuddyCredentialRejectedError'
@@ -6942,13 +6956,50 @@ export class WorkBuddyUpstreamClient {
     const data = typeof envelope.data === 'object' && envelope.data !== null
       ? envelope.data as Record<string, unknown>
       : {}
-    const numberField = (key: string): number => typeof data[key] === 'number' ? data[key] as number : 0
+    const numeric = (value: unknown): number => {
+      if (typeof value === 'number' && Number.isFinite(value)) return value
+      if (typeof value === 'string' && value.trim() !== '' && Number.isFinite(Number(value))) return Number(value)
+      return 0
+    }
+    const numberField = (...keys: string[]): number => {
+      for (const key of keys) {
+        const value = numeric(data[key])
+        if (value !== 0) return value
+      }
+      return 0
+    }
+    const milestones = Array.isArray(data['milestones'])
+      ? data['milestones']
+          .filter((item): item is Record<string, unknown> => typeof item === 'object' && item !== null && !Array.isArray(item))
+          .slice(0, 10)
+          .map(item => ({
+            days: numeric(item['days']),
+            credit: numeric(item['credit']),
+            claimed: item['claimed'] === true,
+          }))
+      : undefined
+    const checkinDates = Array.isArray(data['checkin_dates'])
+      ? data['checkin_dates'].filter((item): item is string => typeof item === 'string').slice(0, 40)
+      : undefined
+    const extras: Partial<WorkBuddyCheckinStatus> = {
+      ...numberField('total_credits', 'totalCredits') !== 0
+        ? { totalCredits: numberField('total_credits', 'totalCredits') }
+        : {},
+      ...numberField('cumulative_days', 'cumulativeDays') !== 0
+        ? { cumulativeDays: numberField('cumulative_days', 'cumulativeDays') }
+        : {},
+      ...numberField('bonus_credit', 'bonusCredit') !== 0
+        ? { bonusCredit: numberField('bonus_credit', 'bonusCredit') }
+        : {},
+      ...checkinDates === undefined ? {} : { checkinDates },
+      ...milestones === undefined ? {} : { milestones },
+    }
     return {
       active: data['active'] === true,
-      todayCheckedIn: data['today_checked_in'] === true,
-      streakDays: numberField('streak_days'),
-      dailyCredit: numberField('daily_credit'),
-      todayCredit: numberField('today_credit'),
+      todayCheckedIn: data['today_checked_in'] === true || data['todayCheckedIn'] === true,
+      streakDays: numberField('streak_days', 'streakDays'),
+      dailyCredit: numberField('daily_credit', 'dailyCredit'),
+      todayCredit: numberField('today_credit', 'todayCredit'),
       isStreakDay: data['is_streak_day'] === true,
       nextStreakDay: numberField('next_streak_day'),
       streakBonusDays: numberField('streak_bonus_days'),
@@ -6956,6 +7007,7 @@ export class WorkBuddyUpstreamClient {
       ...typeof data['claim_button_text'] === 'string' && data['claim_button_text'] !== ''
         ? { claimButtonText: data['claim_button_text'] }
         : {},
+      ...extras,
     }
   }
 
@@ -7074,11 +7126,28 @@ export class WorkBuddyUpstreamClient {
     const data = typeof envelope.data === 'object' && envelope.data !== null
       ? envelope.data as Record<string, unknown>
       : {}
-    const numberField = (key: string): number => typeof data[key] === 'number' ? data[key] as number : 0
+    const numeric = (value: unknown): number => {
+      if (typeof value === 'number' && Number.isFinite(value)) return value
+      if (typeof value === 'string' && value.trim() !== '' && Number.isFinite(Number(value))) return Number(value)
+      return 0
+    }
+    const numberField = (...keys: string[]): number => {
+      for (const key of keys) {
+        const value = numeric(data[key])
+        if (value !== 0) return value
+      }
+      return 0
+    }
     return {
-      credit: numberField('credit'),
-      streakDays: numberField('streak_days'),
-      isStreakDay: data['is_streak_day'] === true,
+      credit: numberField('credit', 'today_credit', 'todayCredit'),
+      streakDays: numberField('streak_days', 'streakDays'),
+      isStreakDay: data['is_streak_day'] === true || data['isStreakDay'] === true,
+      ...numberField('today_credit', 'todayCredit') !== 0
+        ? { todayCredit: numberField('today_credit', 'todayCredit') }
+        : {},
+      ...numberField('total_credits', 'totalCredits') !== 0
+        ? { totalCredits: numberField('total_credits', 'totalCredits') }
+        : {},
     }
   }
 

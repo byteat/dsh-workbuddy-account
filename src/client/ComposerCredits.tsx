@@ -74,10 +74,10 @@ import type { WorkBuddyCardInjected } from './WorkBuddyCard.tsx'
  * `position: fixed`, had its measured left/top ignored and appeared nowhere).
  */
 if (typeof document !== 'undefined') {
-  const cssId = 'dsh-connect-workbuddy/composer-credits.css'
+  const cssId = 'dsh-workbuddy-account/composer-credits.css'
   if (!document.querySelector(`style[data-plugin-css="${cssId}"]`)) {
     const styleTag = document.createElement('style')
-    styleTag.dataset.plugin = 'dsh-connect-workbuddy'
+    styleTag.dataset.plugin = 'dsh-workbuddy-account'
     styleTag.dataset.pluginCss = cssId
     styleTag.textContent = WORKBUDDY_COMPOSER_CSS
     document.head.appendChild(styleTag)

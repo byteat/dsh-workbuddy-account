@@ -125,7 +125,7 @@ function findSessions() {
   if (!existsSync(SESSION_ROOT)) return []
   const found = []
   for (const group of readdirSync(SESSION_ROOT)) {
-    if (!group.includes('dsh-connect-workbuddy')) continue
+    if (!group.includes('dsh-workbuddy-account')) continue
     for (const entry of readdirSync(join(SESSION_ROOT, group))) {
       const log = join(SESSION_ROOT, group, entry, 'session.v4.jsonl.zstd')
       if (existsSync(log)) found.push({ name: entry, log })

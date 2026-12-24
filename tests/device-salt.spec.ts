@@ -55,7 +55,7 @@ describe('deviceSaltPath', () => {
   })
 
   it('falls back to $DSH_HOME, not the plugin install directory', () => {
-    // A salt inside `node_modules/dsh-connect-workbuddy` would be destroyed by
+    // A salt inside `node_modules/dsh-workbuddy-account` would be destroyed by
     // the next npm install, and the account would silently change devices.
     expect(deviceSaltPath()).toContain(DEVICE_SALT_FILE_NAME)
     expect(deviceSaltPath()).not.toContain('node_modules')

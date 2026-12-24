@@ -10,7 +10,7 @@
  * was re-signed-in yesterday and an empty one on an account signed in a month
  * ago, which is exactly backwards.
  *
- * @module dsh-connect-workbuddy/client/credential-validity
+ * @module dsh-workbuddy-account/client/credential-validity
  */
 
 import type { Translate } from './searched-paths.ts'

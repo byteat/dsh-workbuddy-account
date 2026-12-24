@@ -15,7 +15,7 @@
  *   客户端连不上的端口启动。四重校验、常量时间比对、body 上限、
  *   错误分类均未改动。
  *
- * @module dsh-connect-workbuddy/shim
+ * @module dsh-workbuddy-account/shim
  */
 
 import { randomBytes, timingSafeEqual } from 'node:crypto'
@@ -787,7 +787,7 @@ class RecoveryStream {
     } catch (error: unknown) {
       // The old pass-through logged the same way and let the response end with
       // a synthesized terminator; that behaviour is preserved by `finish()`.
-      this.logger?.warn('dsh-connect-workbuddy: upstream stream failed mid-flight', error)
+      this.logger?.warn('dsh-workbuddy-account: upstream stream failed mid-flight', error)
     }
     const tail = this.carry
     this.carry = ''
@@ -896,7 +896,7 @@ class RecoveryStream {
       this.onUsage(usage)
     } catch (error: unknown) {
       // A diagnostic must never fail a chat request.
-      this.logger?.warn('dsh-connect-workbuddy: usage report failed', error)
+      this.logger?.warn('dsh-workbuddy-account: usage report failed', error)
     }
   }
 
@@ -910,7 +910,7 @@ class RecoveryStream {
         chars: this.responseReasoningChars,
       })
     } catch (error: unknown) {
-      this.logger?.warn('dsh-connect-workbuddy: stream summary report failed', error)
+      this.logger?.warn('dsh-workbuddy-account: stream summary report failed', error)
     }
   }
 
@@ -1095,7 +1095,7 @@ class RecoveryStream {
       // No frame was ever seen, so there is nothing to build a delta from. That
       // cannot happen for a bare block (it needs content to exist at all), and
       // inventing a frame here would be worse than reporting nothing.
-      this.logger?.warn('dsh-connect-workbuddy: recovered a call with no frame template to send it in')
+      this.logger?.warn('dsh-workbuddy-account: recovered a call with no frame template to send it in')
       return
     }
     this.flushNotice()
@@ -1487,7 +1487,7 @@ const CHANNEL_EVIDENCE_LIMIT = 4
  * here was the one line of the reply a Chinese reader had to decode.
  */
 function failoverNoticeText(from: string, reason: string): string {
-  return `\n\n> [dsh-connect-workbuddy] 「${from}」${reason}，已改用池中另一个账号回答\n\n`
+  return `\n\n> [dsh-workbuddy-account] 「${from}」${reason}，已改用池中另一个账号回答\n\n`
 }
 
 /** One frame carrying replacement text for a frame whose content was consumed. */
@@ -1658,11 +1658,11 @@ export async function listenOnClientReachablePort(options: {
     if (port === undefined || !(await clientRefuses(port))) return
     if (attempt >= PORT_ROLL_LIMIT) {
       logger?.warn(
-        `dsh-connect-workbuddy: port ${port} is on the HTTP client's refused list and ${PORT_ROLL_LIMIT} rolls did not avoid one; serving on it anyway`,
+        `dsh-workbuddy-account: port ${port} is on the HTTP client's refused list and ${PORT_ROLL_LIMIT} rolls did not avoid one; serving on it anyway`,
       )
       return
     }
-    logger?.warn(`dsh-connect-workbuddy: port ${port} is refused by the HTTP client; re-rolling (attempt ${attempt})`)
+    logger?.warn(`dsh-workbuddy-account: port ${port} is refused by the HTTP client; re-rolling (attempt ${attempt})`)
     await closeOnce(server)
   }
 }
@@ -1800,7 +1800,7 @@ export function createWorkBuddyShim(options: WorkBuddyShimOptions): WorkBuddyShi
   // binding, `ready` already carries the error out through the rejection below,
   // and logging here as well would print the same stack for one failure.
   server.on('error', (error: Error) => {
-    if (server.listening) logger?.error('dsh-connect-workbuddy: loopback listener error', error)
+    if (server.listening) logger?.error('dsh-workbuddy-account: loopback listener error', error)
   })
 
   /**
@@ -1820,7 +1820,7 @@ export function createWorkBuddyShim(options: WorkBuddyShimOptions): WorkBuddyShi
     // Re-rolled into the same contract the old `once('error', reject)` had, but
     // logged first: `index.ts` awaits these in a `Promise.all` with no catch of
     // its own, so a bare rejection would be easy to miss in the console.
-    logger?.error('dsh-connect-workbuddy: loopback listener failed to start', error)
+    logger?.error('dsh-workbuddy-account: loopback listener failed to start', error)
     throw error
   })
 
@@ -1960,7 +1960,7 @@ export function createWorkBuddyShim(options: WorkBuddyShimOptions): WorkBuddyShi
     // to whatever the store already had, which is the user's own account — the
     // same behaviour as a plugin with no pool at all.
     await prepareAccount?.(controller.signal).catch(error => {
-      logger?.warn('dsh-connect-workbuddy: pool account selection failed', error)
+      logger?.warn('dsh-workbuddy-account: pool account selection failed', error)
     })
     if (controller.signal.aborted) return
 
@@ -1995,7 +1995,7 @@ export function createWorkBuddyShim(options: WorkBuddyShimOptions): WorkBuddyShi
         onRequestModel(requestModelId)
       } catch (error: unknown) {
         // Bookkeeping must never fail a chat request.
-        logger?.warn('dsh-connect-workbuddy: request-model report failed', error)
+        logger?.warn('dsh-workbuddy-account: request-model report failed', error)
       }
     }
     // Retry the SAME prepared body against the pool's other usable accounts,
@@ -2042,7 +2042,7 @@ export function createWorkBuddyShim(options: WorkBuddyShimOptions): WorkBuddyShi
         onRequestBody(preferred, raw)
       } catch (error: unknown) {
         // A diagnostic must never fail a chat request.
-        logger?.warn('dsh-connect-workbuddy: body report failed', error)
+        logger?.warn('dsh-workbuddy-account: body report failed', error)
       }
     }
     let result = await client.chatStream(credential, preferred, controller.signal, sessionConversationId)
@@ -2052,7 +2052,7 @@ export function createWorkBuddyShim(options: WorkBuddyShimOptions): WorkBuddyShi
     // head-forcing every prompt forever. Mirrors the perturbation self-reset.
     if (channelNeedsSystemHead && !result.ok && result.kind === 'channel_reject') {
       channelNeedsSystemHead = false
-      logger?.warn('dsh-connect-workbuddy: a system-forced body was refused too; clearing the learned head preference and retrying from the plain form')
+      logger?.warn('dsh-workbuddy-account: a system-forced body was refused too; clearing the learned head preference and retrying from the plain form')
       result = await client.chatStream(credential, prepared, controller.signal, sessionConversationId)
     }
     // A refused PERTURBED body means the rule changed under us: fall back to the
@@ -2061,7 +2061,7 @@ export function createWorkBuddyShim(options: WorkBuddyShimOptions): WorkBuddyShi
     // user's explicit choice, so it is not cleared by one refusal.
     if (channelNeedsPerturbation && !result.ok && result.kind === 'channel_reject') {
       channelNeedsPerturbation = false
-      logger?.warn('dsh-connect-workbuddy: a perturbed body was refused too; clearing the learned preference and retrying from the plain form')
+      logger?.warn('dsh-workbuddy-account: a perturbed body was refused too; clearing the learned preference and retrying from the plain form')
       result = await client.chatStream(credential, prepared, controller.signal, sessionConversationId)
     }
 
@@ -2137,7 +2137,7 @@ export function createWorkBuddyShim(options: WorkBuddyShimOptions): WorkBuddyShi
       // model copies into future replies and the host persists).
       const forced = forceSystemHead(prepared)
       if (forced !== undefined) {
-        logger?.warn('dsh-connect-workbuddy: the channel gate refused the body; retrying once with the neutral head on the system opening only')
+        logger?.warn('dsh-workbuddy-account: the channel gate refused the body; retrying once with the neutral head on the system opening only')
         current = await client.chatStream(credential, forced, controller.signal, sessionConversationId)
         // ISSUE #322: record "the gate refused THIS transform", not merely
         // "a request was spent". If this rung answers 429/success the ladder
@@ -2156,7 +2156,7 @@ export function createWorkBuddyShim(options: WorkBuddyShimOptions): WorkBuddyShi
       if (!current.ok && current.kind === 'channel_reject' && !controller.signal.aborted) {
         const rescued = perturbChannelFingerprints(forced ?? prepared)
         if (rescued !== undefined) {
-          logger?.warn('dsh-connect-workbuddy: the channel gate refused the body again; retrying once with an invisible perturbation of the scanned text')
+          logger?.warn('dsh-workbuddy-account: the channel gate refused the body again; retrying once with an invisible perturbation of the scanned text')
           current = await client.chatStream(credential, rescued, controller.signal, sessionConversationId)
           retriedWithPerturbation = !current.ok && current.kind === 'channel_reject'
           // THE PERTURBATION IS WHAT WORKED, so remember it: the next request
@@ -2173,7 +2173,7 @@ export function createWorkBuddyShim(options: WorkBuddyShimOptions): WorkBuddyShi
       if (!current.ok && current.kind === 'channel_reject' && !controller.signal.aborted) {
         const dense = perturbChannelFingerprints(forced ?? prepared, true)
         if (dense !== undefined) {
-          logger?.warn('dsh-connect-workbuddy: the channel gate refused the sparse perturbation too; retrying once with a dense word-boundary perturbation')
+          logger?.warn('dsh-workbuddy-account: the channel gate refused the sparse perturbation too; retrying once with a dense word-boundary perturbation')
           current = await client.chatStream(credential, dense, controller.signal, sessionConversationId)
           retriedWithDensePerturbation = !current.ok && current.kind === 'channel_reject'
           // Dense is the strongest form; remembering it is safe only for the
@@ -2191,7 +2191,7 @@ export function createWorkBuddyShim(options: WorkBuddyShimOptions): WorkBuddyShi
       if (!current.ok && current.kind === 'channel_reject' && !controller.signal.aborted) {
         const blind = forceNeutralHead(forced ?? prepared)
         if (blind !== undefined) {
-          logger?.warn('dsh-connect-workbuddy: the system-only head and both perturbations were refused; retrying once with the neutral head forced in front of every opening (including assistant history)')
+          logger?.warn('dsh-workbuddy-account: the system-only head and both perturbations were refused; retrying once with the neutral head forced in front of every opening (including assistant history)')
           current = await client.chatStream(credential, blind, controller.signal, sessionConversationId)
           retriedWithBlindHead = !current.ok && current.kind === 'channel_reject'
         }
@@ -2201,7 +2201,7 @@ export function createWorkBuddyShim(options: WorkBuddyShimOptions): WorkBuddyShi
       // and "the rescue was skipped" are different facts to the reader.
       if (!current.ok && current.kind === 'channel_reject'
         && !retriedWithSystemHead && !retriedWithPerturbation && !retriedWithDensePerturbation && !retriedWithBlindHead) {
-        logger?.warn('dsh-connect-workbuddy: the channel gate refused the body, but no rescue transform could change it (every scanned opening already neutral); no retry was spent')
+        logger?.warn('dsh-workbuddy-account: the channel gate refused the body, but no rescue transform could change it (every scanned opening already neutral); no retry was spent')
       }
       return current
     }
@@ -2275,7 +2275,7 @@ export function createWorkBuddyShim(options: WorkBuddyShimOptions): WorkBuddyShi
           })
         } catch (error: unknown) {
           // Reporting is bookkeeping; it must never take down a request.
-          logger?.warn('dsh-connect-workbuddy: recording an account failure failed', error)
+          logger?.warn('dsh-workbuddy-account: recording an account failure failed', error)
         }
       }
     }
@@ -2309,7 +2309,7 @@ export function createWorkBuddyShim(options: WorkBuddyShimOptions): WorkBuddyShi
       })
       if (controller.signal.aborted) break
       logger?.warn(
-        `dsh-connect-workbuddy: retrying chat on another pool account after ${result.kind} (http ${result.status})`,
+        `dsh-workbuddy-account: retrying chat on another pool account after ${result.kind} (http ${result.status})`,
       )
       // Remember WHY the switch happened and FROM which account, so the answer
       // can carry one line saying so. Recorded here rather than only logged: the
@@ -2779,7 +2779,7 @@ export function createWorkBuddyShim(options: WorkBuddyShimOptions): WorkBuddyShi
     // because a turn that is still only markup is still being held. That is why
     // the hold exists, and why an ordinary answer never pays for it.
     if (gate !== undefined && !writer.delivered && writer.residueSeen && !controller.signal.aborted) {
-      logger?.warn('dsh-connect-workbuddy: the turn produced DSML markup only; retrying it once')
+      logger?.warn('dsh-workbuddy-account: the turn produced DSML markup only; retrying it once')
       const retryTried = [...triedAccountIds, workbuddyAccountId(credential)]
       let retryCredential = credential
       for (;;) {
@@ -2806,7 +2806,7 @@ export function createWorkBuddyShim(options: WorkBuddyShimOptions): WorkBuddyShi
       }
       // Nobody could be made to answer: fall back to showing what actually
       // arrived, which is the honest outcome and loses no text.
-      logger?.warn('dsh-connect-workbuddy: markup-only retry did not start; showing the original text')
+      logger?.warn('dsh-workbuddy-account: markup-only retry did not start; showing the original text')
     }
 
     writer.finish()

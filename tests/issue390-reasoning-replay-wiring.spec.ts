@@ -6,7 +6,7 @@
  * recovery call from `withLegacyContext.prepare` would otherwise leave every
  * isolated helper test green while production still dropped historical reasoning.
  *
- * @module dsh-connect-workbuddy/tests/issue390-reasoning-replay-wiring
+ * @module dsh-workbuddy-account/tests/issue390-reasoning-replay-wiring
  */
 
 import { describe, expect, it } from 'vitest'

@@ -20,7 +20,7 @@
  * defaults are bounded because a default that allows an unbounded spend is not a
  * default.
  *
- * @module dsh-connect-workbuddy/cli-bridge/gate
+ * @module dsh-workbuddy-account/cli-bridge/gate
  */
 
 /** Why a turn was not started. Named, so the refusal can say which limit. */

@@ -6,7 +6,7 @@
  * 后新增开关只加一行，政策要改也只改一处。各文件仍保留自己独有的断言（逐区隔离、
  * 写回只动一个字段等），这里只收「读的语义」。
  *
- * @module dsh-connect-workbuddy/tests/optin-policy
+ * @module dsh-workbuddy-account/tests/optin-policy
  */
 
 import { describe, expect, it } from 'vitest'

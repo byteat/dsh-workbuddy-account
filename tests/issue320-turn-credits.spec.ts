@@ -13,7 +13,7 @@
  *   - a Host that predates the field renders nothing, because "no data" and
  *     "cost nothing" must not look the same.
  *
- * @module dsh-connect-workbuddy/tests/issue320-turn-credits
+ * @module dsh-workbuddy-account/tests/issue320-turn-credits
  */
 import { describe, expect, it } from 'vitest'
 import { usageOfChunk } from '../src/body-report.ts'

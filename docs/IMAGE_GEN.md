@@ -717,7 +717,7 @@ GIF / WEBP / BMP，兜底 `image/png`）。
 ### 卡片：清单只读，模型可选（issue #241）
 
 清单本身仍是只读的——它回答「这区有哪些媒体模型、各带什么标签」，唯一可信来源是该区
-账号自己的产品配置（`POST /plugins/dsh-connect-workbuddy/media-models`，只读免费，
+账号自己的产品配置（`POST /plugins/dsh-workbuddy-account/media-models`，只读免费，
 宿主侧缓存 5 分钟，卡片上的「重新读取」带 `refresh=1` 跳过缓存）。视频那两个标签组各有
 2 个模型，那边按模式钉住，见 [VIDEO_GEN.md](./VIDEO_GEN.md) 的「卡片上按模式钉住模型」。
 

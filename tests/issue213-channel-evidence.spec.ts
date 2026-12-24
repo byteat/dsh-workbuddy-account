@@ -23,7 +23,7 @@
  * part a reporter quotes back at us. See docs/CHANNEL-FINGERPRINT-RESEARCH.md
  * §5, which had listed the same two misleading points before the report arrived.
  *
- * @module dsh-connect-workbuddy/tests/issue213-channel-evidence
+ * @module dsh-workbuddy-account/tests/issue213-channel-evidence
  */
 import { afterEach, describe, expect, it } from 'vitest'
 import { WorkBuddyCatalog } from '../src/catalog.ts'

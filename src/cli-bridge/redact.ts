@@ -17,7 +17,7 @@
  * second net for tokens this process never held (a nested service's token, an
  * `Authorization` header copied into an error).
  *
- * @module dsh-connect-workbuddy/cli-bridge/redact
+ * @module dsh-workbuddy-account/cli-bridge/redact
  */
 
 /** Longest a redacted block may stay before it is treated as one blob. */

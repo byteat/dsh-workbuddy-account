@@ -90,11 +90,11 @@ react                     18.3.1  OK  (^18.2.0)
 
 | 槽位 | kind | 本机占用者（本插件部分） |
 |---|---|---|
-| `conversation.input.right` | list | `dsh-connect-workbuddy-composer-credits` order 4，`active: true` |
+| `conversation.input.right` | list | `dsh-workbuddy-account-composer-credits` order 4，`active: true` |
 | `conversation.input.model.label` | **single** | 本插件 `priority -105`，`active: true`（对端宿主仍声明 `single`） |
 | `conversation.composer.dock` | list | stats-credits order 10、cli-live order 11，均 active |
 | `shell.quota-notice` | chain | 宿主一条 + 本插件一条，均 active |
-| `plugins.bundle.config` | keyed | `dsh-connect-workbuddy`、`include:dsh-connect-workbuddy` 两个 key |
+| `plugins.bundle.config` | keyed | `dsh-workbuddy-account`、`include:dsh-workbuddy-account` 两个 key |
 | `plugins.row.config` | keyed | 同上两个 key |
 
 `sidebar.panellist` / `main` 因 `sidebarPanelEnabled: false` 未注册，与设计一致。
@@ -104,9 +104,9 @@ rc.2 新增的 `hoc` 槽种没有被任何本插件用到的槽采用，`declare
 
 | 路由 | 结果 |
 |---|---|
-| `GET /plugins/dsh-connect-workbuddy/usage?region=cn` | `200`，`status: signed-in`，带 `contextBudgets` |
-| `GET /plugins/dsh-connect-workbuddy/account-credits?region=cn` | `200`，返回账号列表 |
-| `GET /plugins/dsh-connect-workbuddy/pool?region=cn` | `405`（该方法门本就只接受 POST，属预期） |
+| `GET /plugins/dsh-workbuddy-account/usage?region=cn` | `200`，`status: signed-in`，带 `contextBudgets` |
+| `GET /plugins/dsh-workbuddy-account/account-credits?region=cn` | `200`，返回账号列表 |
+| `GET /plugins/dsh-workbuddy-account/pool?region=cn` | `405`（该方法门本就只接受 POST，属预期） |
 
 ### 3.4 LLM 适配器面
 

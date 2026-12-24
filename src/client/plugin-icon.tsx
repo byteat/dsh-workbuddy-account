@@ -3,7 +3,7 @@ import type { CSSProperties, JSX } from 'react'
 import { WORKBUDDY_PLUGIN_ICON } from './icon.ts'
 
 export type IconStyle = 'claude' | 'original'
-const storageKey = 'dsh-connect-workbuddy.icon-style'
+const storageKey = 'dsh-workbuddy-account.icon-style'
 const changeEvent = storageKey + '.changed'
 
 /**

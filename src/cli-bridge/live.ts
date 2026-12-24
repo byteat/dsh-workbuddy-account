@@ -34,7 +34,7 @@
  * the same reason: it answers "is it producing anything" without shipping the
  * text.
  *
- * @module dsh-connect-workbuddy/cli-bridge/live
+ * @module dsh-workbuddy-account/cli-bridge/live
  */
 
 /** Which entrance started the turn. Only ever used to label the readout. */

@@ -13,7 +13,7 @@
  * 改动：模型描述符补上 upstream 给出的多模态与推理档位信息（若有），
  *   供 DSH 的能力判断使用；工厂参数化 provider id，支持双区域实例。
  *
- * @module dsh-connect-workbuddy/adapter
+ * @module dsh-workbuddy-account/adapter
  */
 
 import { createAssistantMessageEventStream, createProvider, isContextOverflow } from '@earendil-works/pi-ai'
@@ -279,7 +279,7 @@ const INERT_AUTH: { credentials: CredentialStore; authContext: AuthContext } = {
     async read() { return undefined },
     async list() { return [] },
     async modify() {
-      throw new Error('dsh-connect-workbuddy: the workbuddy route has no pi-ai credential lifecycle')
+      throw new Error('dsh-workbuddy-account: the workbuddy route has no pi-ai credential lifecycle')
     },
     async delete() {},
   },
@@ -1898,7 +1898,7 @@ export function createWorkBuddyAdapter(options: WorkBuddyAdapterOptions): WorkBu
     provider: key,
     displayName: providerName,
     streamIdleTimeoutMs: WORKBUDDY_STREAM_IDLE_TIMEOUT_MS,
-    retryPolicy: resolveRetryPolicy(undefined, 'dsh-connect-workbuddy retryPolicy'),
+    retryPolicy: resolveRetryPolicy(undefined, 'dsh-workbuddy-account retryPolicy'),
     configuredMaxTokens: new Map(),
     // Per-model failures gate every request: `modelOf` throws INVALID_CONFIG
     // for any id present here. The workbuddy catalog is built from live reads,

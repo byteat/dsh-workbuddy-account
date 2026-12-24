@@ -86,10 +86,10 @@
 
 ```sh
 # 1) 装精确版本号（不要用 ^ 或 latest，理由见 §1）
-dsh plugin --profile desktop add dsh-connect-workbuddy@5.18.3
+dsh plugin --profile desktop add dsh-workbuddy-account@5.18.3
 
 # 2) 确认真的装上去了（见 §4，别凭感觉）
-dsh plugin --profile desktop exec dsh-connect-workbuddy doctor
+dsh plugin --profile desktop exec dsh-workbuddy-account doctor
 ```
 
 **如果命令报 `ERR_PNPM_NO_MATURE_MATCHING_VERSION`**：那是 pnpm 的等待期在拦，不是包装坏了。两条路，选一条：
@@ -100,7 +100,7 @@ dsh plugin --profile desktop exec dsh-connect-workbuddy doctor
 
 # B) 现在就装：告诉 pnpm 这个包不必等（写进 profile 的 pnpm-workspace.yaml）
 minimumReleaseAgeExclude:
-  - dsh-connect-workbuddy
+  - dsh-workbuddy-account
 ```
 
 **如果市场里显示「新版等待中」**：同上，②的 24 小时判断，等窗口过去，或直接用 §2 的命令装。
@@ -112,13 +112,13 @@ minimumReleaseAgeExclude:
 在 DSH 里新开一句话，把下面这段**整段**发给 AI：
 
 ```text
-把 dsh-connect-workbuddy 更新到 npm 上的最新版，按下面的步骤来，不要跳步：
-1) 先跑 `npm view dsh-connect-workbuddy version` 确认当前 latest 是多少；
-2) 用精确版本号安装：`dsh plugin --profile desktop add dsh-connect-workbuddy@<上一步得到的版本>`；
+把 dsh-workbuddy-account 更新到 npm 上的最新版，按下面的步骤来，不要跳步：
+1) 先跑 `npm view dsh-workbuddy-account version` 确认当前 latest 是多少；
+2) 用精确版本号安装：`dsh plugin --profile desktop add dsh-workbuddy-account@<上一步得到的版本>`；
 3) 如果报 ERR_PNPM_NO_MATURE_MATCHING_VERSION，不要改用浮动范围硬装（那会静默装回旧版），
    告诉我这个版本还要等多久，或者问我是否要在 profile 的 pnpm-workspace.yaml 里加
-   minimumReleaseAgeExclude: dsh-connect-workbuddy；
-4) 装完跑 `dsh plugin --profile desktop exec dsh-connect-workbuddy doctor`，
+   minimumReleaseAgeExclude: dsh-workbuddy-account；
+4) 装完跑 `dsh plugin --profile desktop exec dsh-workbuddy-account doctor`，
    把第一行的版本号念给我听；
 5) 提醒我重启/重载 DSH（bundle 的 host 半边在启动时加载）。
 我的 profile 是 desktop。
@@ -131,10 +131,10 @@ minimumReleaseAgeExclude:
 
 ```sh
 # 第一行就是版本：WorkBuddy Connect 5.18.3 on vX.Y.Z
-dsh plugin --profile desktop exec dsh-connect-workbuddy doctor
+dsh plugin --profile desktop exec dsh-workbuddy-account doctor
 
 # 或者看 JSON 顶层的 version 字段
-dsh plugin --profile desktop exec dsh-connect-workbuddy status --json
+dsh plugin --profile desktop exec dsh-workbuddy-account status --json
 ```
 
 > ⚠️ **两条以前置顶帖里写过的自查方式并不存在，以此处为准**：
@@ -161,4 +161,4 @@ dsh plugin --profile desktop exec dsh-connect-workbuddy status --json
 
 ---
 
-**一句话收尾**：市场里显示几就是几，那是快照；`npm view dsh-connect-workbuddy version` 与 [Releases](https://github.com/dingminhua/dsh-connect-workbuddy/releases) 才是准的。升的时候**写精确版本号**，升完**用 `doctor` 第一行核对**，然后**重启或重载**。不想记这些，就把 §3 那段话丢给 AI。
+**一句话收尾**：市场里显示几就是几，那是快照；`npm view dsh-workbuddy-account version` 与 [Releases](https://github.com/dingminhua/dsh-connect-workbuddy/releases) 才是准的。升的时候**写精确版本号**，升完**用 `doctor` 第一行核对**，然后**重启或重载**。不想记这些，就把 §3 那段话丢给 AI。

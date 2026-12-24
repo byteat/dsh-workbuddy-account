@@ -7,7 +7,7 @@
  * those tests for exactly that reason, and each is asserted here against the
  * real `apply()` + real routes + real config object.
  *
- * @module dsh-connect-workbuddy/tests/pool-e2e
+ * @module dsh-workbuddy-account/tests/pool-e2e
  */
 
 import { mkdtemp, mkdir, writeFile } from 'node:fs/promises'
@@ -58,7 +58,7 @@ const FakeSettings = {
     const state: Record<string, unknown> = {}
     ctx.provide('settings', {
       describe: () => [{
-        ns: 'dsh-connect-workbuddy',
+        ns: 'dsh-workbuddy-account',
         value: { regions: { cn: { ...(state['regions'] as object ?? {}) } }, ...state },
       }],
       mutate: async (_ns: string, ops: { path: string[], value: unknown }[]) => {
@@ -688,17 +688,17 @@ describe('the mounted plugin: defects found by driving the real code (now fixed)
     await mount({ authFile, regions: { cn: { enabled: true } } })
     const fetcher = vi.spyOn(globalThis, 'fetch')
     try {
-      const probe = await call('/plugins/dsh-connect-workbuddy/probe', {
+      const probe = await call('/plugins/dsh-workbuddy-account/probe', {
         method: 'POST',
-        url: '/plugins/dsh-connect-workbuddy/probe?region=cn',
+        url: '/plugins/dsh-workbuddy-account/probe?region=cn',
         body: { modelIds: ['hy4flash-free'] },
       })
       expect(probe.status, JSON.stringify(probe.body)).toBe(200)
       expect(probe.body['results']).toEqual([expect.objectContaining({ outcome: 'skipped', status: 0 })])
 
-      const tps = await call('/plugins/dsh-connect-workbuddy/tps', {
+      const tps = await call('/plugins/dsh-workbuddy-account/tps', {
         method: 'POST',
-        url: '/plugins/dsh-connect-workbuddy/tps?region=cn',
+        url: '/plugins/dsh-workbuddy-account/tps?region=cn',
         body: { modelIds: ['hy4flash-free'] },
       })
       expect(tps.status).toBe(200)
@@ -1137,7 +1137,7 @@ async function waitFor(done: () => Promise<boolean>, label: string): Promise<voi
 }
 
 describe('the refresh interval is a real, validated setting', () => {
-  const SAVE_PATH = '/plugins/dsh-connect-workbuddy/__save'
+  const SAVE_PATH = '/plugins/dsh-workbuddy-account/__save'
 
   /** POST a save, the way the card's dropdown does. */
   async function save(field: string, value: unknown): Promise<{ status: number, body: Record<string, unknown> }> {

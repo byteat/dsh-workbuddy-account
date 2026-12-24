@@ -14,7 +14,7 @@
  * is wrong is that ticks keep happening at all, so the only honest check is "did
  * another timer appear after the work was done".
  *
- * @module dsh-connect-workbuddy/tests/multiplier-schedule-spin
+ * @module dsh-workbuddy-account/tests/multiplier-schedule-spin
  */
 
 import { mkdtemp, mkdir, writeFile } from 'node:fs/promises'

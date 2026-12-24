@@ -5,7 +5,7 @@
  * printed its reset instant three times (label, body, and now the relative form)
  * followed by a `requestId` nobody reads. These pin what replaced it.
  *
- * @module dsh-connect-workbuddy/tests/probe-reason
+ * @module dsh-workbuddy-account/tests/probe-reason
  */
 import { describe, expect, it } from 'vitest'
 import { inlineProbeReason } from '../src/client/probe-reason.ts'

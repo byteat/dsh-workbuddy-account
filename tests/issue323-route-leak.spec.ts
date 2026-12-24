@@ -21,7 +21,7 @@
  * green when the body was wrapped in a `try/catch`, which keeps the fiber alive
  * and reproduces the leak exactly. Hence a behavioural test.
  *
- * @module dsh-connect-workbuddy/tests/issue323-route-leak
+ * @module dsh-workbuddy-account/tests/issue323-route-leak
  */
 import { describe, expect, it } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'

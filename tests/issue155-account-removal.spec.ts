@@ -41,7 +41,7 @@
  * function outright ("found a function at $.ops[0].value.get"), which is the
  * documented failure of the card's own save path.
  *
- * @module dsh-connect-workbuddy/tests/issue155-account-removal
+ * @module dsh-workbuddy-account/tests/issue155-account-removal
  */
 
 import { describe, expect, it } from 'vitest'

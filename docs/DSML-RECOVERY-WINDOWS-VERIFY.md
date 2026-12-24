@@ -45,7 +45,7 @@ gh run view 36884544307 --json jobs --jq '.jobs[] | "\(.name): \(.conclusion)"'
 ```powershell
 cd C:\src   # 换成你的工作目录
 git clone https://github.com/dingminhua/dsh-connect-workbuddy.git   # 或 git pull
-cd dsh-connect-workbuddy
+cd dsh-workbuddy-account
 git log --oneline -3      # 期望看到 99cff6d / 5c7200d / 13da588
 pnpm install
 pnpm run check            # typecheck + 测试 + 构建，期望全绿
@@ -85,10 +85,10 @@ git checkout main && pnpm install && pnpm run build
 ```powershell
 $profileRoot = "$env:USERPROFILE\.dsh\profiles"
 Get-ChildItem $profileRoot -Directory | ForEach-Object {
-  $p = Join-Path $_.FullName 'node_modules\dsh-connect-workbuddy'
+  $p = Join-Path $_.FullName 'node_modules\dsh-workbuddy-account'
   if (Test-Path $p) { "profile=$($_.Name)  link=$p" }
 }
-$link = "$env:USERPROFILE\.dsh\profiles\<PROFILE>\node_modules\dsh-connect-workbuddy"
+$link = "$env:USERPROFILE\.dsh\profiles\<PROFILE>\node_modules\dsh-workbuddy-account"
 $real = (node -e "console.log(require('fs').realpathSync(process.argv[1]))" $link).Trim()
 "REAL = $real"
 ```
@@ -102,7 +102,7 @@ robocopy $real "$env:USERPROFILE\wb-backup-dsml" /MIR /NFL /NDL /NJH /NJS
 ### C3. 覆盖 `lib/`
 
 ```powershell
-robocopy C:\src\dsh-connect-workbuddy\lib "$real\lib" /MIR /NFL /NDL /NJH /NJS
+robocopy C:\src\dsh-workbuddy-account\lib "$real\lib" /MIR /NFL /NDL /NJH /NJS
 ```
 
 **判据 C3**：新代码确实就位——这三样都能查到。

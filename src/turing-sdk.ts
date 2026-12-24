@@ -45,7 +45,7 @@
  * 这个模块的任何日志、任何返回给浏览器的状态里都只有掩码与长度。完整值只经
  * {@link TuringTokenSource.reveal} 在用户显式点击时给一次。
  *
- * @module dsh-connect-workbuddy/turing-sdk
+ * @module dsh-workbuddy-account/turing-sdk
  */
 
 import { spawn } from 'node:child_process'

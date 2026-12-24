@@ -12,7 +12,7 @@
  * These are deliberately MINIMAL: a field the bridge does not read is not
  * declared, so nothing here can drift into a promise the Host never made.
  *
- * @module dsh-connect-workbuddy/cli-bridge/services
+ * @module dsh-workbuddy-account/cli-bridge/services
  */
 
 /** The per-call context the Host hands to a tool's `execute`. */

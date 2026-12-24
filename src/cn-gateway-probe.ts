@@ -34,7 +34,7 @@
  * that request already failed with a gateway-auth rejection — a healthy
  * `status` pays zero extra requests.
  *
- * @module dsh-connect-workbuddy/cn-gateway-probe
+ * @module dsh-workbuddy-account/cn-gateway-probe
  */
 
 import type { WorkBuddyCredential } from './auth.ts'

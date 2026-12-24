@@ -22,7 +22,7 @@
  *   3. **`rate-limited` 只是暂时出池。** 它恰恰是本功能最想利用的状态
  *      （模型本身没问题），若当成永久不可用剔除，就等于把好账号扔了。
  *
- * @module dsh-connect-workbuddy/account-pool
+ * @module dsh-workbuddy-account/account-pool
  */
 
 import type { WorkBuddyModelInfo } from './catalog.ts'

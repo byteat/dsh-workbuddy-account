@@ -12,7 +12,7 @@ import { WORKBUDDY_SETTINGS_NAMESPACE_CANDIDATES } from '../src/status-paths.ts'
  *    that moment `view` is usually still absent; the old code read the absence
  *    as "the declared name must be right", bound `forms.get('workbuddy')`, and
  *    never looked again. But the settings namespace is the Host's Loader ENTRY
- *    ID (`dsh-connect-workbuddy`), and `ConfigFormController.derive()` matches
+ *    ID (`dsh-workbuddy-account`), and `ConfigFormController.derive()` matches
  *    it EXACTLY — so the guessed form stayed `unavailable` forever, and the
  *    composer gate read every value as `undefined`.
  *
@@ -126,7 +126,7 @@ function applyBinding(ctx: any): {
     // The Settings section stands in for all of them: it is the seat whose
     // `inject` result the shell caches by entry identity, which is exactly why
     // a late namespace has to produce a FRESH registration.
-    ctx.slots.register('settings.section', 'dsh-connect-workbuddy', () => settingsScope === undefined ? {} : { settingsScope })
+    ctx.slots.register('settings.section', 'dsh-workbuddy-account', () => settingsScope === undefined ? {} : { settingsScope })
     registrations.push({ slot: 'settings.section', scope: settingsScope })
     return [() => { registrations.push({ slot: 'disposed', scope: settingsScope }) }]
   }
@@ -148,7 +148,7 @@ function applyBinding(ctx: any): {
           liveDisposers = []
         }
       },
-    ), 'dsh-connect-workbuddy: settings namespace binding'))
+    ), 'dsh-workbuddy-account: settings namespace binding'))
   }
 
   void namespace
@@ -191,17 +191,17 @@ describe('issue #46: the settings namespace is followed, not guessed', () => {
     // Loader entry id, kept purely as a last-resort probe.
     expect(WORKBUDDY_SETTINGS_NAMESPACE_CANDIDATES[WORKBUDDY_SETTINGS_NAMESPACE_CANDIDATES.length - 1])
       .toBe('workbuddy')
-    expect(WORKBUDDY_SETTINGS_NAMESPACE_CANDIDATES).toContain('dsh-connect-workbuddy')
-    expect(WORKBUDDY_SETTINGS_NAMESPACE_CANDIDATES).toContain('include:dsh-connect-workbuddy')
+    expect(WORKBUDDY_SETTINGS_NAMESPACE_CANDIDATES).toContain('dsh-workbuddy-account')
+    expect(WORKBUDDY_SETTINGS_NAMESPACE_CANDIDATES).toContain('include:dsh-workbuddy-account')
   })
 
   it('binds the ENTRY ID, not the declared name, when the mirror is already populated', () => {
-    const stub = formsStub({ served: ['dsh-connect-workbuddy', 'other-plugin'] })
+    const stub = formsStub({ served: ['dsh-workbuddy-account', 'other-plugin'] })
     const ctx = contextWith(stub.forms)
     const { registrations } = applyBinding(ctx)
 
     // The form the plugin actually bound must be the one the Host serves.
-    expect(stub.minted).toEqual(['dsh-connect-workbuddy'])
+    expect(stub.minted).toEqual(['dsh-workbuddy-account'])
     expect(registrations[0]?.scope?.getSnapshot().status).toBe('ready')
   })
 
@@ -220,12 +220,12 @@ describe('issue #46: the settings namespace is followed, not guessed', () => {
     expect(stub.watches).toBe(1)
 
     // ...the mirror arrives...
-    stub.land(['dsh-connect-workbuddy'])
+    stub.land(['dsh-workbuddy-account'])
 
     // ...and the plugin must now be bound to it, with the slots registered.
     // NOTHING was registered before, which is the whole point of the fix: the
     // old code registered against the guessed name and never revisited it.
-    expect(stub.minted).toEqual(['dsh-connect-workbuddy'])
+    expect(stub.minted).toEqual(['dsh-workbuddy-account'])
     expect(registrations.map(r => r.slot)).toEqual(['settings.section'])
     expect((registrations.at(-1) as any).scope.getSnapshot().status).toBe('ready')
   })
@@ -236,29 +236,29 @@ describe('issue #46: the settings namespace is followed, not guessed', () => {
     // watched spelling may be present. The CANDIDATE ORDER is what picks the
     // real entry id — the declared name is last on purpose, because binding it
     // is the 4.3.0 defect.
-    const stub = formsStub({ served: ['workbuddy', 'dsh-connect-workbuddy'] })
+    const stub = formsStub({ served: ['workbuddy', 'dsh-workbuddy-account'] })
     const ctx = contextWith(stub.forms)
     applyBinding(ctx)
-    expect(stub.minted).toEqual(['dsh-connect-workbuddy'])
+    expect(stub.minted).toEqual(['dsh-workbuddy-account'])
     expect(stub.minted).not.toContain('workbuddy')
   })
 
   it('prefers the include:-wrapped id the live Desktop host uses', () => {
-    const stub = formsStub({ served: ['workbuddy', 'include:dsh-connect-workbuddy'] })
+    const stub = formsStub({ served: ['workbuddy', 'include:dsh-workbuddy-account'] })
     applyBinding(contextWith(stub.forms))
-    // `dsh-connect-workbuddy` is not served, so the include: form wins — not
+    // `dsh-workbuddy-account` is not served, so the include: form wins — not
     // the bare declared name that happens to also be present.
-    expect(stub.minted).toEqual(['include:dsh-connect-workbuddy'])
+    expect(stub.minted).toEqual(['include:dsh-workbuddy-account'])
   })
 
   it('does not re-register on every mirror notification (no loop)', () => {
     // The real `whileServed` only calls `register` on the edge. This pins that
     // the plugin does not add its own churn on top of a re-fired sync.
-    const stub = formsStub({ served: ['dsh-connect-workbuddy'] })
+    const stub = formsStub({ served: ['dsh-workbuddy-account'] })
     applyBinding(contextWith(stub.forms))
     const before = stub.minted.length
-    stub.land(['dsh-connect-workbuddy'])
-    stub.land(['dsh-connect-workbuddy'])
+    stub.land(['dsh-workbuddy-account'])
+    stub.land(['dsh-workbuddy-account'])
     expect(stub.minted.length).toBe(before)
   })
 
@@ -266,10 +266,10 @@ describe('issue #46: the settings namespace is followed, not guessed', () => {
     // The defect in one line: `forms.get('workbuddy')` created a form nobody
     // serves, whose reads are permanently `undefined` — and the opt-out rule
     // then reads "shown" forever, which is why the tick did nothing.
-    const stub = formsStub({ served: ['include:dsh-connect-workbuddy'] })
+    const stub = formsStub({ served: ['include:dsh-workbuddy-account'] })
     applyBinding(contextWith(stub.forms))
     expect(stub.minted).not.toContain('workbuddy')
-    expect(stub.minted).toEqual(['include:dsh-connect-workbuddy'])
+    expect(stub.minted).toEqual(['include:dsh-workbuddy-account'])
   })
 
   it('falls back to a single declared-name bind when configForms has no whileServed', () => {
@@ -288,7 +288,7 @@ describe('issue #46: the settings namespace is followed, not guessed', () => {
   })
 
   it('withdraws the binding if the Host stops serving the namespace', () => {
-    const stub = formsStub({ served: ['dsh-connect-workbuddy'] })
+    const stub = formsStub({ served: ['dsh-workbuddy-account'] })
     const ctx = contextWith(stub.forms)
     const { registrations, dispose } = applyBinding(ctx)
     expect(registrations.some(r => r.slot === 'settings.section')).toBe(true)
@@ -303,11 +303,11 @@ describe('issue #46: the settings namespace is followed, not guessed', () => {
   })
 
   it('opens exactly ONE watch, so the page does not re-register in a loop', () => {
-    const stub = formsStub({ served: ['dsh-connect-workbuddy'] })
+    const stub = formsStub({ served: ['dsh-workbuddy-account'] })
     const ctx = contextWith(stub.forms)
     applyBinding(ctx)
-    stub.land(['dsh-connect-workbuddy'])
-    stub.land(['dsh-connect-workbuddy'])
+    stub.land(['dsh-workbuddy-account'])
+    stub.land(['dsh-workbuddy-account'])
     expect(stub.watches).toBe(1)
   })
 })
@@ -315,7 +315,7 @@ describe('issue #46: the settings namespace is followed, not guessed', () => {
 describe('issue #46: the composer gate must not read a dead scope as "shown"', () => {
   it('reproduces the symptom: an unserved scope reads as shown', async () => {
     const { regionCreditsShownOf } = await import('../src/status-paths.ts')
-    // `forms.get('workbuddy')` on a host serving `dsh-connect-workbuddy`
+    // `forms.get('workbuddy')` on a host serving `dsh-workbuddy-account`
     // resolves to a form that never reaches `ready`, so its value is undefined.
     // Opt-out semantics then answer "shown" — the readout stays.
     expect(regionCreditsShownOf(undefined, 'cn')).toBe(true)

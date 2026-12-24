@@ -152,7 +152,7 @@ async function main() {
     credential = await store.resolve()
   } catch (error) {
     process.stdout.write('no signed-in credential: ' + String(error) + '\n')
-    process.stdout.write('Sign in to the WorkBuddy desktop app first, or run `dsh-connect-workbuddy doctor`.\n')
+    process.stdout.write('Sign in to the WorkBuddy desktop app first, or run `dsh-workbuddy-account doctor`.\n')
     process.exitCode = 1
     return
   }

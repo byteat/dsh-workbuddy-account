@@ -18,7 +18,7 @@
  * status document — so a refactor that keeps the rules but stops feeding them
  * fails here.
  *
- * @module dsh-connect-workbuddy/tests/multiplier-refresh-robust
+ * @module dsh-workbuddy-account/tests/multiplier-refresh-robust
  */
 
 import { mkdtemp, mkdir, writeFile } from 'node:fs/promises'

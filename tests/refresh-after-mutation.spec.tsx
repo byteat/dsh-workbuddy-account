@@ -25,8 +25,8 @@ import { accountOf, fakeScope, mount, poolOf, stubFetch, t } from './pool-render
 
 afterEach(() => { vi.unstubAllGlobals() })
 
-const POOL_PATH = '/plugins/dsh-connect-workbuddy/pool'
-const TRANSFER_PATH = '/plugins/dsh-connect-workbuddy/transfer'
+const POOL_PATH = '/plugins/dsh-workbuddy-account/pool'
+const TRANSFER_PATH = '/plugins/dsh-workbuddy-account/transfer'
 
 function poolProps(overrides: Record<string, unknown> = {}): Record<string, unknown> {
   return {

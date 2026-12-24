@@ -29,7 +29,7 @@
  * quota, rate limit, transport — because reacting to those spends a request to be
  * told the same thing again.
  *
- * @module dsh-connect-workbuddy/tests/channel-continue
+ * @module dsh-workbuddy-account/tests/channel-continue
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {

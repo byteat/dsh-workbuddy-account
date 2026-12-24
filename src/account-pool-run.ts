@@ -16,7 +16,7 @@
  *
  * 本模块不持有定时器、不写盘：编排是纯的（依赖注入），因此可被单测直接驱动。
  *
- * @module dsh-connect-workbuddy/account-pool-run
+ * @module dsh-workbuddy-account/account-pool-run
  */
 
 import { credentialOwnerOf, type WorkBuddyCredential } from './auth.ts'

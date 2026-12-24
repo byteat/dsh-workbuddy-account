@@ -17,7 +17,7 @@
  *   3. **签到只在有它的区域出现。** 海外区域没有签到，按钮与那一列都不渲染；
  *      Host 侧同样拒绝该动作，免得留下一个界面看不见、接口却还能打的死角。
  *
- * @module dsh-connect-workbuddy/client/AccountPool
+ * @module dsh-workbuddy-account/client/AccountPool
  */
 
 import { resolveRequestUrl } from './request-url.ts'

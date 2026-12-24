@@ -915,44 +915,44 @@ describe('registerWorkBuddyStatusRoute', () => {
   it('mounts the usage, account, check-in, benefit, model, probe, speed, pool, save, oauth, and transfer routes', async () => {
     const captured = await mountRoutes()
     expect(captured.map(entry => entry.path)).toEqual([
-      '/plugins/dsh-connect-workbuddy/usage',
+      '/plugins/dsh-workbuddy-account/usage',
       // Read-only local credit ledger for the statistics tab. Registered beside
       // usage because usage is the route that writes one snapshot per local day.
-      '/plugins/dsh-connect-workbuddy/ledger',
+      '/plugins/dsh-workbuddy-account/ledger',
       // Per-account balances for the composer panel; registered beside the usage
       // route because it is the same read surface, fetched only on demand.
-      '/plugins/dsh-connect-workbuddy/account-credits',
-      '/plugins/dsh-connect-workbuddy/accounts/refresh',
-      '/plugins/dsh-connect-workbuddy/checkin',
+      '/plugins/dsh-workbuddy-account/account-credits',
+      '/plugins/dsh-workbuddy-account/accounts/refresh',
+      '/plugins/dsh-workbuddy-account/checkin',
       // The one claim route (issue #79): POST + loopback, one account per call.
-      '/plugins/dsh-connect-workbuddy/benefit/claim',
-      '/plugins/dsh-connect-workbuddy/models/refresh',
+      '/plugins/dsh-workbuddy-account/benefit/claim',
+      '/plugins/dsh-workbuddy-account/models/refresh',
       // The PRICE refresh: same upstream document, different promise. It
       // reprices the models already saved and never changes availability, which
       // is what makes it safe to run on a timer — see `withLiveMultipliers`.
-      '/plugins/dsh-connect-workbuddy/models/multipliers',
+      '/plugins/dsh-workbuddy-account/models/multipliers',
       // The read-only media roster (image/video models) the capability panel
       // shows. Separate from models/refresh because that route answers with the
       // CHAT catalog, from which the adapter has already dropped every media
       // entry — the roster is the opposite selection, not a wider one.
-      '/plugins/dsh-connect-workbuddy/media-models',
-      '/plugins/dsh-connect-workbuddy/probe',
+      '/plugins/dsh-workbuddy-account/media-models',
+      '/plugins/dsh-workbuddy-account/probe',
       // Output-speed measurement (issue #92). Its own route because it asks the
       // opposite question with the opposite request shape: tiny input, long
       // output, and a fraction of a probe's cost.
-      '/plugins/dsh-connect-workbuddy/tps',
-      '/plugins/dsh-connect-workbuddy/pool',
-      '/plugins/dsh-connect-workbuddy/__save',
-      '/plugins/dsh-connect-workbuddy/oauth',
-      '/plugins/dsh-connect-workbuddy/transfer',
+      '/plugins/dsh-workbuddy-account/tps',
+      '/plugins/dsh-workbuddy-account/pool',
+      '/plugins/dsh-workbuddy-account/__save',
+      '/plugins/dsh-workbuddy-account/oauth',
+      '/plugins/dsh-workbuddy-account/transfer',
       // The live board the composer pill polls (CLI route only). Read-only, and
       // registered unconditionally so the pill can tell "no turn" from "no
       // route" without the client having to know the switch's state.
-      '/plugins/dsh-connect-workbuddy/cli-live',
+      '/plugins/dsh-workbuddy-account/cli-live',
       // 设备头的档位与逐账号覆盖值（P2.5）。GET 读设置，POST 写——写要过 loopback。
-      '/plugins/dsh-connect-workbuddy/device-profile',
+      '/plugins/dsh-workbuddy-account/device-profile',
       // 本机安装的桌面端 SDK 的连接状态与真实取值（P3）。GET 只有掩码；完整值要 POST。
-      '/plugins/dsh-connect-workbuddy/device-sdk',
+      '/plugins/dsh-workbuddy-account/device-sdk',
     ])
   })
 
@@ -978,7 +978,7 @@ describe('registerWorkBuddyStatusRoute', () => {
       },
     })
     const checkin = captured.find(entry => entry.path === WORKBUDDY_CHECKIN_PATH)!
-    const benefit = captured.find(entry => entry.path === '/plugins/dsh-connect-workbuddy/benefit/claim')!
+    const benefit = captured.find(entry => entry.path === '/plugins/dsh-workbuddy-account/benefit/claim')!
 
     const checkinRes = response()
     await checkin.handler(request('POST', undefined, WORKBUDDY_CHECKIN_PATH), checkinRes.res)
@@ -986,7 +986,7 @@ describe('registerWorkBuddyStatusRoute', () => {
 
     const benefitRes = response()
     await benefit.handler(request('POST', undefined,
-      '/plugins/dsh-connect-workbuddy/benefit/claim?accountId=aaa&kind=gift'), benefitRes.res)
+      '/plugins/dsh-workbuddy-account/benefit/claim?accountId=aaa&kind=gift'), benefitRes.res)
     expect(benefitRes.status()).toBe(409)
     expect(fetchCheckinStatus).not.toHaveBeenCalled()
     expect(claimDailyCheckin).not.toHaveBeenCalled()
@@ -1084,7 +1084,7 @@ describe('registerWorkBuddyStatusRoute', () => {
     options: Partial<WorkBuddyStatusRouteOptions> = {},
   ): Promise<CapturedEntry['handler']> {
     const captured = await mountRoutes(options)
-    const transfer = captured.find(entry => entry.path === '/plugins/dsh-connect-workbuddy/transfer')
+    const transfer = captured.find(entry => entry.path === '/plugins/dsh-workbuddy-account/transfer')
     if (transfer === undefined) throw new Error('transfer route was not registered')
     return transfer.handler
   }
@@ -1168,7 +1168,7 @@ describe('registerWorkBuddyStatusRoute', () => {
     const req = streamingReq(
       JSON.stringify({ text: 'x'.repeat(110_000) }),
       16 * 1024,
-      '/plugins/dsh-connect-workbuddy/transfer?region=cn&action=preview',
+      '/plugins/dsh-workbuddy-account/transfer?region=cn&action=preview',
     )
     const { res, status } = response()
     await handler(req as never, res)
@@ -1190,7 +1190,7 @@ describe('registerWorkBuddyStatusRoute', () => {
       },
     })
     const body = JSON.stringify({ text: 'x'.repeat(65 * 1024 * 1024) })
-    const req = streamingReq(body, 1024 * 1024, '/plugins/dsh-connect-workbuddy/transfer?region=cn&action=preview')
+    const req = streamingReq(body, 1024 * 1024, '/plugins/dsh-workbuddy-account/transfer?region=cn&action=preview')
     const { res, status, body: bodyOf } = response()
     await handler(req as never, res)
     expect(status()).toBe(413)
@@ -1205,7 +1205,7 @@ describe('registerWorkBuddyStatusRoute', () => {
   it('refuses a GET on the transfer route with 405 before reading anything', async () => {
     const handler = await mountTransferHandler()
     const { res, status } = response()
-    await handler(request('GET', undefined, '/plugins/dsh-connect-workbuddy/transfer?region=cn&action=export'), res)
+    await handler(request('GET', undefined, '/plugins/dsh-workbuddy-account/transfer?region=cn&action=export'), res)
     expect(status()).toBe(405)
   })
 
@@ -1222,12 +1222,12 @@ describe('registerWorkBuddyStatusRoute', () => {
       },
     })
     const ok = response()
-    await handler(transferReq({ accountIds: ['a', 'b'] }, '/plugins/dsh-connect-workbuddy/transfer?region=global&action=export'), ok.res)
+    await handler(transferReq({ accountIds: ['a', 'b'] }, '/plugins/dsh-workbuddy-account/transfer?region=global&action=export'), ok.res)
     expect(ok.status()).toBe(200)
     expect(ok.body()).toMatchObject({ accounts: [{ access_token: 'at-a' }] })
     expect(asked).toEqual([{ region: 'global', ids: ['a', 'b'] }])
     const empty = response()
-    await handler(transferReq({}, '/plugins/dsh-connect-workbuddy/transfer?region=cn&action=export'), empty.res)
+    await handler(transferReq({}, '/plugins/dsh-workbuddy-account/transfer?region=cn&action=export'), empty.res)
     expect(empty.status()).toBe(400)
   })
 
@@ -1244,11 +1244,11 @@ describe('registerWorkBuddyStatusRoute', () => {
       },
     })
     const preview = response()
-    await handler(transferReq({ text: '[{"access_token":"t"}]' }, '/plugins/dsh-connect-workbuddy/transfer?region=cn&action=preview'), preview.res)
+    await handler(transferReq({ text: '[{"access_token":"t"}]' }, '/plugins/dsh-workbuddy-account/transfer?region=cn&action=preview'), preview.res)
     expect(preview.status()).toBe(200)
     expect(preview.body()).toMatchObject({ total: 1, accounts: [{ index: 0, hasToken: true }] })
     const imported = response()
-    await handler(transferReq({ text: '[{"access_token":"t"}]', indexes: [0, 3] }, '/plugins/dsh-connect-workbuddy/transfer?region=cn&action=import'), imported.res)
+    await handler(transferReq({ text: '[{"access_token":"t"}]', indexes: [0, 3] }, '/plugins/dsh-workbuddy-account/transfer?region=cn&action=import'), imported.res)
     expect(imported.status()).toBe(200)
     expect(imported.body()).toMatchObject({ imported: 1, skipped: 2 })
     expect(seenIndexes).toEqual([[0, 3]])
@@ -1257,7 +1257,7 @@ describe('registerWorkBuddyStatusRoute', () => {
   it('answers 503 when the build carries no transfer deps', async () => {
     const handler = await mountTransferHandler()
     const { res, status } = response()
-    await handler(request('POST', undefined, '/plugins/dsh-connect-workbuddy/transfer?region=cn&action=preview'), res)
+    await handler(request('POST', undefined, '/plugins/dsh-workbuddy-account/transfer?region=cn&action=preview'), res)
     expect(status()).toBe(503)
   })
 
@@ -1825,24 +1825,24 @@ describe('registerWorkBuddyStatusRoute', () => {
   describe('requireLoopback covers every registered route', () => {
     /** The 17 paths this build registers; a new route must be added here. */
     const ROUTES: ReadonlyArray<readonly [label: string, path: string, method: string]> = [
-      ['usage', '/plugins/dsh-connect-workbuddy/usage', 'GET'],
-      ['ledger', '/plugins/dsh-connect-workbuddy/ledger', 'GET'],
-      ['account-credits', '/plugins/dsh-connect-workbuddy/account-credits', 'GET'],
-      ['cli-live', '/plugins/dsh-connect-workbuddy/cli-live', 'GET'],
-      ['accounts/refresh', '/plugins/dsh-connect-workbuddy/accounts/refresh', 'POST'],
-      ['checkin', '/plugins/dsh-connect-workbuddy/checkin', 'POST'],
-      ['benefit/claim', '/plugins/dsh-connect-workbuddy/benefit/claim', 'POST'],
-      ['models/refresh', '/plugins/dsh-connect-workbuddy/models/refresh', 'POST'],
-      ['models/multipliers', '/plugins/dsh-connect-workbuddy/models/multipliers', 'POST'],
-      ['media-models', '/plugins/dsh-connect-workbuddy/media-models', 'POST'],
-      ['probe', '/plugins/dsh-connect-workbuddy/probe', 'POST'],
-      ['tps', '/plugins/dsh-connect-workbuddy/tps', 'POST'],
-      ['pool', '/plugins/dsh-connect-workbuddy/pool', 'POST'],
-      ['__save', '/plugins/dsh-connect-workbuddy/__save', 'POST'],
-      ['oauth', '/plugins/dsh-connect-workbuddy/oauth', 'POST'],
-      ['transfer', '/plugins/dsh-connect-workbuddy/transfer', 'POST'],
-      ['device-profile', '/plugins/dsh-connect-workbuddy/device-profile', 'POST'],
-      ['device-sdk', '/plugins/dsh-connect-workbuddy/device-sdk', 'GET'],
+      ['usage', '/plugins/dsh-workbuddy-account/usage', 'GET'],
+      ['ledger', '/plugins/dsh-workbuddy-account/ledger', 'GET'],
+      ['account-credits', '/plugins/dsh-workbuddy-account/account-credits', 'GET'],
+      ['cli-live', '/plugins/dsh-workbuddy-account/cli-live', 'GET'],
+      ['accounts/refresh', '/plugins/dsh-workbuddy-account/accounts/refresh', 'POST'],
+      ['checkin', '/plugins/dsh-workbuddy-account/checkin', 'POST'],
+      ['benefit/claim', '/plugins/dsh-workbuddy-account/benefit/claim', 'POST'],
+      ['models/refresh', '/plugins/dsh-workbuddy-account/models/refresh', 'POST'],
+      ['models/multipliers', '/plugins/dsh-workbuddy-account/models/multipliers', 'POST'],
+      ['media-models', '/plugins/dsh-workbuddy-account/media-models', 'POST'],
+      ['probe', '/plugins/dsh-workbuddy-account/probe', 'POST'],
+      ['tps', '/plugins/dsh-workbuddy-account/tps', 'POST'],
+      ['pool', '/plugins/dsh-workbuddy-account/pool', 'POST'],
+      ['__save', '/plugins/dsh-workbuddy-account/__save', 'POST'],
+      ['oauth', '/plugins/dsh-workbuddy-account/oauth', 'POST'],
+      ['transfer', '/plugins/dsh-workbuddy-account/transfer', 'POST'],
+      ['device-profile', '/plugins/dsh-workbuddy-account/device-profile', 'POST'],
+      ['device-sdk', '/plugins/dsh-workbuddy-account/device-sdk', 'GET'],
     ]
 
     it('registers exactly the routes this table lists', async () => {
@@ -2208,7 +2208,7 @@ describe('registerWorkBuddyStatusRoute __save with a live-reference config', () 
     const chunks = [Buffer.from(JSON.stringify(payload))]
     return {
       method: 'POST',
-      url: '/plugins/dsh-connect-workbuddy/__save',
+      url: '/plugins/dsh-workbuddy-account/__save',
       // Real requests always carry Host; the route refuses a missing one.
       headers: { origin: 'http://127.0.0.1', host: '127.0.0.1:62283' },
       on: (ev: string, cb: (c: Buffer) => void) => {
@@ -2619,7 +2619,7 @@ describe('registerWorkBuddyStatusRoute probe route', () => {
   }
 
   /** A request double carrying a JSON body, mimicking the node IncomingMessage. */
-  function probeReq(payload: unknown, url = '/plugins/dsh-connect-workbuddy/probe') {
+  function probeReq(payload: unknown, url = '/plugins/dsh-workbuddy-account/probe') {
     const chunks = [Buffer.from(JSON.stringify(payload))]
     return {
       method: 'POST',
@@ -2688,7 +2688,7 @@ describe('registerWorkBuddyStatusRoute probe route', () => {
       ...options,
     }))
     await ctx.fiber.dispose()
-    const probe = captured.find(entry => entry.path === '/plugins/dsh-connect-workbuddy/probe')
+    const probe = captured.find(entry => entry.path === '/plugins/dsh-workbuddy-account/probe')
     if (probe === undefined) throw new Error('probe route was not registered')
     return { handler: probe.handler, seen }
   }
@@ -2706,7 +2706,7 @@ describe('registerWorkBuddyStatusRoute probe route', () => {
   it('routes the region query to that region', async () => {
     const { handler, seen } = await mount({})
     const { res } = probeResponse()
-    await handler(probeReq({ modelIds: ['glm-5.3'] }, '/plugins/dsh-connect-workbuddy/probe?region=global'), res)
+    await handler(probeReq({ modelIds: ['glm-5.3'] }, '/plugins/dsh-workbuddy-account/probe?region=global'), res)
     expect(seen[0]?.region).toBe('global')
   })
 
@@ -2758,7 +2758,7 @@ describe('registerWorkBuddyStatusRoute probe route', () => {
     const { res, status } = probeResponse()
     await handler({
       method: 'POST',
-      url: '/plugins/dsh-connect-workbuddy/probe',
+      url: '/plugins/dsh-workbuddy-account/probe',
       // `host` must be present and loopback, or the Host guard rejects first and
       // this test would silently stop exercising the ORIGIN guard. Verified by
       // mutation: with no host here, deleting the Origin check entirely left
@@ -2772,14 +2772,14 @@ describe('registerWorkBuddyStatusRoute probe route', () => {
   it('refuses a non-POST method', async () => {
     const { handler } = await mount({})
     const { res, status } = probeResponse()
-    await handler({ method: 'GET', url: '/plugins/dsh-connect-workbuddy/probe', headers: {}, on: () => {} }, res)
+    await handler({ method: 'GET', url: '/plugins/dsh-workbuddy-account/probe', headers: {}, on: () => {} }, res)
     expect(status()).toBe(405)
   })
 
   it('refuses an unknown region rather than guessing', async () => {
     const { handler } = await mount({})
     const { res, status } = probeResponse()
-    await handler(probeReq({ modelIds: ['glm-5.3'] }, '/plugins/dsh-connect-workbuddy/probe?region=mars'), res)
+    await handler(probeReq({ modelIds: ['glm-5.3'] }, '/plugins/dsh-workbuddy-account/probe?region=mars'), res)
     expect(status()).toBe(400)
   })
 

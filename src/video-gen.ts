@@ -38,7 +38,7 @@
  * 两边目录完全不重叠，所以"以哪个区为准"由工具的 `videoToolRegionOf` 决定
  * （默认国内区优先，与 image 工具一致）。
  *
- * @module dsh-connect-workbuddy/video-gen
+ * @module dsh-workbuddy-account/video-gen
  */
 
 /** 产品配置里「文生视频」模型的标签。 */

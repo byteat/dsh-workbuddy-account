@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Standalone status/diagnostics CLI for the dsh-connect-workbuddy bundle.
+ * Standalone status/diagnostics CLI for the dsh-workbuddy-account bundle.
  *
  * 参考：corrinehu/dsh-workbuddy-connect（MIT，Copyright (c) 2026 Corrine Hu）
  *   — 三个子命令（`doctor` / `status` / `logout`）、`--json` 输出、
@@ -13,7 +13,7 @@
  *     区域（cn | global）分别报告各自的账号与登录态，logout 清除
  *     所有插件自有凭据副本（两个区域文件 + 旧单文件）。
  *
- * @module dsh-connect-workbuddy/bin
+ * @module dsh-workbuddy-account/bin
  */
 
 import { realpathSync } from 'node:fs'
@@ -44,13 +44,14 @@ import { cnGatewayProbeLines, probeCnGateways } from './cn-gateway-probe.ts'
 import type { CnGatewayProbeEntry } from './cn-gateway-probe.ts'
 import type { WorkBuddyRegion, WorkBuddyWireIdentity } from './upstream.ts'
 import { FALLBACK_WORKBUDDY_MODELS, FALLBACK_WORKBUDDY_MODELS_GLOBAL } from './catalog.ts'
-import { WORKBUDDY_CONNECT_VERSION } from './version.ts'
+import { WORKBUDDY_ACCOUNT_VERSION } from './version.ts'
 import { isHeartbeatProcessAlive, readHostHeartbeat, workbuddyHostHeartbeatPath } from './host-heartbeat.ts'
 import { piAiRuntimeInfo } from './pi-ai-runtime.ts'
 import { hostPeersInfo, resolveDshHome } from './host-peers.ts'
 import { describeRosterSeenPayload, isKnownRosterSeenVersion, rosterSeenPath } from './roster-seen-store.ts'
 import { inspectCredentialDirectory, protectCredentialDirectory } from './windows-acl.ts'
 import type { CredentialAclReport } from './windows-acl.ts'
+import { createGlobalCheckinEngine } from './global-checkin.ts'
 
 /**
  * One region's entry in `doctor`'s `credentialAcl` block (issue #183).
@@ -76,7 +77,7 @@ interface CredentialAclEntry {
   protectSkipped?: string
 }
 
-type Action = 'doctor' | 'logout' | 'status'
+type Action = 'doctor' | 'logout' | 'status' | 'checkin'
 
 /**
  * Version of the `doctor --json` document.
@@ -222,10 +223,11 @@ function safeMessage(error: unknown): string {
 
 function printHelp(): void {
   process.stdout.write([
-    'Usage: dsh-connect-workbuddy <doctor|status|logout> [--json]',
+    'Usage: dsh-workbuddy-account <doctor|status|checkin|logout> [--json]',
     '',
     '  doctor   secret-free sign-in and environment diagnostics',
     '  status   per-region sign-in state, remaining credit, and host-bundle health',
+    '  checkin  international daily check-in status/claim (--status, --account <id>)',
     '  logout   remove every plugin-owned credential copy (the desktop app keeps its sign-in)',
     '  --json   emit one secret-free JSON document (doctor/status only)',
     '',
@@ -285,6 +287,17 @@ function makeAnyStore(): WorkBuddyCredentialStore {
     refresh: credential => client.refreshToken(credential),
     earlyRefreshEnabled: () => false,
   })
+}
+
+/** Read-only credential store + upstream client for the international check-in CLI. */
+function makeGlobalCheckinCli() {
+  const client = new WorkBuddyUpstreamClient(undefined, {}, { cnBase: cliCnBase })
+  const store = new WorkBuddyCredentialStore({
+    region: 'global',
+    refresh: credential => client.refreshToken(credential),
+    earlyRefreshEnabled: () => false,
+  })
+  return createGlobalCheckinEngine({ store, client, version: WORKBUDDY_ACCOUNT_VERSION })
 }
 
 /** One region's first-sighting history, as `doctor` reports it. */
@@ -498,8 +511,8 @@ async function doctor(jsonOutput: boolean): Promise<number> {
     : undefined
   const report = {
     schemaVersion: JSON_SCHEMA_VERSION,
-    package: 'dsh-connect-workbuddy',
-    version: WORKBUDDY_CONNECT_VERSION,
+    package: 'dsh-workbuddy-account',
+    version: WORKBUDDY_ACCOUNT_VERSION,
     node: process.version,
     piAiRuntime: {
       generation: piAi.generation,
@@ -656,7 +669,7 @@ async function doctor(jsonOutput: boolean): Promise<number> {
     printJson(report)
   } else {
     process.stdout.write([
-      `WorkBuddy Connect ${WORKBUDDY_CONNECT_VERSION} on ${process.version}`,
+      `WorkBuddy Connect ${WORKBUDDY_ACCOUNT_VERSION} on ${process.version}`,
       ...piAi.resolvedLocally
         ? [`pi-ai runtime: ${piAi.generation}${piAi.version === undefined ? '' : ` ${piAi.version}`} (${piAi.resolvedFrom}) — ${report.piAiRuntime.adapterBehaviour}`]
         : [`pi-ai runtime: ${piAi.generation}, host-provided (no local copy; DSH 0.2.0+ ships 0.87.1) — passes provider contexts through unchanged`],
@@ -782,8 +795,8 @@ async function status(jsonOutput: boolean): Promise<number> {
   if (jsonOutput) {
     printJson({
       schemaVersion: JSON_SCHEMA_VERSION,
-      package: 'dsh-connect-workbuddy',
-      version: WORKBUDDY_CONNECT_VERSION,
+      package: 'dsh-workbuddy-account',
+      version: WORKBUDDY_ACCOUNT_VERSION,
       // Top-level fields mirror the CN region for pre-dual-provider readers.
       status: cn?.status === 'signed-in' ? 'signed-in' : 'signed-out',
       ...cn?.status === 'signed-in' ? {
@@ -820,22 +833,72 @@ async function status(jsonOutput: boolean): Promise<number> {
 }
 
 /** Execute one boot-free command. */
+/** International daily check-in read / claim from the CLI. */
+async function globalCheckinCli(options: {
+  jsonOutput: boolean
+  statusOnly: boolean
+  accountId?: string | undefined
+}): Promise<number> {
+  const engine = makeGlobalCheckinCli()
+  const result = options.statusOnly
+    ? await engine.refreshStatuses({ accountId: options.accountId })
+    : await engine.runCheckin({ accountId: options.accountId, trigger: 'cli' })
+  if (!result.ok) {
+    process.stderr.write(`dsh-workbuddy-account: checkin failed: ${result.error ?? 'unknown error'}\n`)
+    return 1
+  }
+  const state = await engine.getState()
+  if (options.jsonOutput) {
+    printJson({
+      schemaVersion: JSON_SCHEMA_VERSION,
+      package: 'dsh-workbuddy-account',
+      version: WORKBUDDY_ACCOUNT_VERSION,
+      action: options.statusOnly ? 'status' : 'checkin',
+      run: result.run,
+      state,
+    })
+  } else {
+    const s = result.run?.summary ?? { claimed: 0, already: 0, failed: 0, creditsGained: 0 }
+    const lines = [
+      `WorkBuddy Ai签到 (${options.statusOnly ? 'status' : 'checkin'})`,
+      `  Accounts: ${state.summary.total}, checked in today: ${state.summary.checkedIn}, pending: ${state.summary.pending}, issues: ${state.summary.failed}`,
+      `  Today credits: ${state.summary.todayCredits}, available credits: ${state.summary.availableCredits} (${state.summary.availableCreditsKnown}/${state.summary.total} read)`,
+      `  Next auto run: ${state.scheduler.nextRunAtMs === null ? 'off' : new Date(state.scheduler.nextRunAtMs).toLocaleString()}`,
+      ...result.run?.rows.map(row => `  - ${row.accountName}: ${row.status}${row.message ? ` (${row.message})` : ''}`) ?? [],
+      `  State: ${engine.getStatePath()}`,
+      '',
+    ]
+    if (!options.statusOnly) {
+      lines.splice(1, 0, `  Claimed: ${s.claimed ?? 0}, already: ${s.already ?? 0}, failed: ${s.failed ?? 0}, gained: ${s.creditsGained ?? 0}`)
+    }
+    process.stdout.write(lines.join('\n'))
+  }
+  return 0
+}
+
 export async function run(argv: readonly string[]): Promise<number> {
   if (argv.length === 0 || argv[0] === '--help' || argv[0] === '-h') {
     printHelp()
     return 0
   }
   const [rawAction, ...flags] = argv
-  const actions: readonly Action[] = ['doctor', 'logout', 'status']
+  const actions: readonly Action[] = ['doctor', 'logout', 'status', 'checkin']
   if (!actions.includes(rawAction as Action)) {
-    process.stderr.write(`dsh-connect-workbuddy: expected doctor, logout, or status; got ${JSON.stringify(rawAction)}\n`)
+    process.stderr.write(`dsh-workbuddy-account: expected doctor, status, checkin, or logout; got ${JSON.stringify(rawAction)}\n`)
     return 1
   }
   const action = rawAction as Action
   const jsonOutput = flags.includes('--json')
-  const unknown = flags.filter(flag => flag !== '--json')
+  const statusOnly = flags.includes('--status')
+  const accountFlag = flags.indexOf('--account')
+  const accountId = accountFlag >= 0 ? flags[accountFlag + 1] : undefined
+  const allowed = action === 'checkin'
+    ? (flag: string, index: number) => flag === '--json' || flag === '--status'
+      || flag === '--account' && index === accountFlag && typeof accountId === 'string'
+    : (flag: string) => flag === '--json'
+  const unknown = flags.filter((flag, index) => !allowed(flag, index))
   if (unknown.length > 0 || (jsonOutput && action === 'logout')) {
-    process.stderr.write(`dsh-connect-workbuddy: invalid options for ${action}: ${flags.join(' ')}\n`)
+    process.stderr.write(`dsh-workbuddy-account: invalid options for ${action}: ${flags.join(' ')}\n`)
     return 1
   }
   try {
@@ -844,6 +907,8 @@ export async function run(argv: readonly string[]): Promise<number> {
         return await doctor(jsonOutput)
       case 'status':
         return await status(jsonOutput)
+      case 'checkin':
+        return await globalCheckinCli({ jsonOutput, statusOnly, accountId })
       case 'logout': {
         // The unscoped store's logout removes every plugin-owned copy:
         // both per-region files and the legacy single file.
@@ -854,7 +919,7 @@ export async function run(argv: readonly string[]): Promise<number> {
       }
     }
   } catch (error: unknown) {
-    process.stderr.write(`dsh-connect-workbuddy: ${action} failed: ${safeMessage(error)}\n`)
+    process.stderr.write(`dsh-workbuddy-account: ${action} failed: ${safeMessage(error)}\n`)
     return 1
   }
 }

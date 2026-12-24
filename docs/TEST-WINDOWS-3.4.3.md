@@ -47,12 +47,12 @@ via registry        → 才证明「回退能工作」
 
 ```powershell
 # 1) 装包（在本文件所在目录，或把 tgz 拷到 Windows 后 cd 进去）
-dsh plugin --profile desktop add .\dsh-connect-workbuddy-3.4.3.tgz
+dsh plugin --profile desktop add .\dsh-workbuddy-account-3.4.3.tgz
 
 # 2) 重启 DSH 进程（bundle 换版后必须重启）
 
 # 3) 确认版本与健康度
-dsh-connect-workbuddy doctor
+dsh-workbuddy-account doctor
 ```
 
 `doctor` 第一行应是 `WorkBuddy Connect 3.4.3 on ...`。
@@ -88,7 +88,7 @@ echo $env:WORKBUDDY_APP_EXECUTABLE      # 必须为空
 然后：
 
 ```powershell
-dsh-connect-workbuddy doctor
+dsh-workbuddy-account doctor
 ```
 
 **要看到的结果**：
@@ -103,7 +103,7 @@ Encrypted-credential support: available (<你的实际路径>\WorkBuddy.exe, via
 `--json` 形式：
 
 ```powershell
-dsh-connect-workbuddy doctor --json | ConvertFrom-Json | Select-Object -ExpandProperty atRestDecryption
+dsh-workbuddy-account doctor --json | ConvertFrom-Json | Select-Object -ExpandProperty atRestDecryption
 ```
 
 应得到 `appExecutable` / `appExecutableSource: registry` / `available: true`。
@@ -111,7 +111,7 @@ dsh-connect-workbuddy doctor --json | ConvertFrom-Json | Select-Object -ExpandPr
 **再确认账号真的读出来了**（这才是用户看到的结果）：
 
 ```powershell
-dsh-connect-workbuddy status
+dsh-workbuddy-account status
 ```
 
 应列出你**当前登录**的账号，且**不是**旧账号、不是一串 uin 数字。
@@ -123,7 +123,7 @@ dsh-connect-workbuddy status
 App 装在默认位置时，**不应**去查注册表（零开销）：
 
 ```powershell
-dsh-connect-workbuddy doctor --json | ConvertFrom-Json | Select-Object -ExpandProperty atRestDecryption
+dsh-workbuddy-account doctor --json | ConvertFrom-Json | Select-Object -ExpandProperty atRestDecryption
 ```
 
 **要看到** `appExecutableSource: "default-layout"`（**不是** `registry`）。这条证明回退确实只在前面四个候选全落空时才触发。
@@ -144,7 +144,7 @@ dsh-connect-workbuddy doctor --json | ConvertFrom-Json | Select-Object -ExpandPr
 
 ```powershell
 # 正常请求应当正常返回（这一条是「没改坏」的确认）
-dsh-connect-workbuddy status        # 账号与模型正常列出
+dsh-workbuddy-account status        # 账号与模型正常列出
 ```
 
 然后在 DSH 里**正常发一条消息**，确认能拿到回复。
@@ -160,7 +160,7 @@ dsh-connect-workbuddy status        # 账号与模型正常列出
 另外确认账号池没有因此变红：
 
 ```powershell
-dsh-connect-workbuddy status        # 账号不应被标成「不可用」
+dsh-workbuddy-account status        # 账号不应被标成「不可用」
 ```
 
 （修之前 `policy-rejected` 会把账号**永久**踢出池子，这是本轮顺带修掉的连带问题。）

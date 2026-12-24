@@ -975,8 +975,8 @@ describe('settings-service shape (0.1.7 configure path)', () => {
  */
 describe('settingsNamespaceOf', () => {
   it('uses the Loader entry id when the host provides one', () => {
-    expect(WorkBuddy.settingsNamespaceOf({ fiber: { entry: { options: { id: 'include:dsh-connect-workbuddy' } } } }))
-      .toBe('include:dsh-connect-workbuddy')
+    expect(WorkBuddy.settingsNamespaceOf({ fiber: { entry: { options: { id: 'include:dsh-workbuddy-account' } } } }))
+      .toBe('include:dsh-workbuddy-account')
   })
 
   it('falls back to the declared namespace when there is no Loader entry', () => {

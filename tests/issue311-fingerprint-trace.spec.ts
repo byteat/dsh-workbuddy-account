@@ -7,7 +7,7 @@
  * rewrite self-check — never a byte of message text — so it is safe to paste
  * into a public issue.
  *
- * @module dsh-connect-workbuddy/tests/issue311-fingerprint-trace
+ * @module dsh-workbuddy-account/tests/issue311-fingerprint-trace
  */
 import { describe, expect, it, afterEach } from 'vitest'
 import { channelFingerprintTrace, prepareChatBody } from '../src/upstream.ts'

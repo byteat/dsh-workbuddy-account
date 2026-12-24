@@ -14,7 +14,7 @@
  * 「显示」与「复制」各要一次点击，Host 也只为这两次点击返回完整值
  * （`POST ?action=reveal`，见 `src/status-paths.ts`）。
  *
- * @module dsh-connect-workbuddy/client/DeviceSdkPanel
+ * @module dsh-workbuddy-account/client/DeviceSdkPanel
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react'

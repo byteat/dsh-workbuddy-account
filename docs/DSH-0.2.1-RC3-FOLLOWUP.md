@@ -39,8 +39,8 @@ priority 0 (registered by Kb) — register at a different priority to shadow it
 
 ```
 Uncaught Error: single slot "conversation.input.model.label" already has a
-  registration at priority 0 (registered by dsh-connect-workbuddy-client)
-[dsh-connect-workbuddy] model label slot failed to register (host provider unaffected): Error: …
+  registration at priority 0 (registered by dsh-workbuddy-account-client)
+[dsh-workbuddy-account] model label slot failed to register (host provider unaffected): Error: …
 ```
 
 ### 2.2 为什么一直没被发现

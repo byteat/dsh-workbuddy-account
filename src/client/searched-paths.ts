@@ -16,7 +16,7 @@
  * load in the Node test environment (there is no jsdom or react-dom here); the
  * rules below are exactly the part that must not go untested.
  *
- * @module dsh-connect-workbuddy/client/searched-paths
+ * @module dsh-workbuddy-account/client/searched-paths
  */
 
 import type { WorkBuddyWebSearchPath } from '../status-paths.ts'

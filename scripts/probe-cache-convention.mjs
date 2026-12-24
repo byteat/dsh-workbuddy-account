@@ -5,7 +5,7 @@
  *
  * Background: dsh-connect-trae issue #10 ("一直0缓存") turned out to be the
  * PLUGIN dropping the upstream's cache fields while re-encoding the stream.
- * dsh-connect-workbuddy has no such re-encoding layer: since 3.3.0 `shim.ts`
+ * dsh-workbuddy-account has no such re-encoding layer: since 3.3.0 `shim.ts`
  * rewrites the SSE stream frame by frame (DSML recovery), but it is an IN-PLACE
  * edit of `delta.content` only — frames are not rebuilt and no field is
  * re-interpreted — so the upstream's `usage` fields still arrive verbatim and
@@ -151,7 +151,7 @@ async function main() {
     credential = await store.resolve()
   } catch (error) {
     process.stdout.write(`no signed-in credential: ${String(error)}\n`)
-    process.stdout.write('Sign in to the WorkBuddy desktop app first, or run `dsh-connect-workbuddy doctor`.\n')
+    process.stdout.write('Sign in to the WorkBuddy desktop app first, or run `dsh-workbuddy-account doctor`.\n')
     process.exitCode = 1
     return
   }

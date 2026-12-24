@@ -14,7 +14,7 @@
  * None of the three fails loudly when it drifts. A missing locale resource is
  * swallowed by the host as "no localized metadata": the title then falls back to
  * the bare package name (`displayName` is never read) and the description to
- * `package.json`. A card can therefore read "dsh-connect-workbuddy" with a
+ * `package.json`. A card can therefore read "dsh-workbuddy-account" with a
  * Chinese description inside an English UI and still look like a working
  * plugin — which is exactly what this repository looked like before this
  * directory existed.
@@ -146,7 +146,7 @@ describe('locale metadata', () => {
     // The title is the PACKAGE NAME on purpose. `displayName` is not part of the
     // host's read chain (the fallback is `manifest.name`), so a localized title
     // can only ever REPLACE the name on the card — and the maintainer wants the
-    // card to say `dsh-connect-workbuddy`, which is what the repository, the npm
+    // card to say `dsh-workbuddy-account`, which is what the repository, the npm
     // page and every issue refer to.
     //
     // Written out in both files rather than omitted: an absent `meta.title` also

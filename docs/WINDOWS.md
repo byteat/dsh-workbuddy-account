@@ -1,6 +1,6 @@
 # Windows 支持登记与约束（Windows Support Register）
 
-> 本文件是 `dsh-connect-workbuddy` **平台相关约束的登记处**。README 的「平台支持」一节是面向使用者的摘要，本文件是面向维护者的完整登记。
+> 本文件是 `dsh-workbuddy-account` **平台相关约束的登记处**。README 的「平台支持」一节是面向使用者的摘要，本文件是面向维护者的完整登记。
 >
 > **维护约定：任何改动 Windows 行为的提交，必须同时更新本文件；README 的「平台支持」表若随之变化，两份 README（`README.md` / `README.en.md`）必须一起改，且与本文件保持一致。** 这是本项目的长期口径：**Windows 是一等目标平台，每次改动的默认考量面包含 Windows。**
 
@@ -289,7 +289,7 @@ WMI 服务（`Win32_Process.Create`）创建的进程与 Electron 宿主同为�
 ### 7.1 先跑 `doctor`（一次拿全四项证据）
 
 ```powershell
-dsh plugin --profile desktop exec dsh-connect-workbuddy doctor --json
+dsh plugin --profile desktop exec dsh-workbuddy-account doctor --json
 ```
 
 JSON 里有四个字段直接对应 §1 的分支，对照下表读：
@@ -379,7 +379,7 @@ $fs.Close()
 ### 7.5 回报时请附（便于把结论升到 A 档）
 
 ```powershell
-dsh plugin --profile desktop exec dsh-connect-workbuddy doctor --json
+dsh plugin --profile desktop exec dsh-workbuddy-account doctor --json
 node -v
 $PSVersionTable.PSVersion
 ```

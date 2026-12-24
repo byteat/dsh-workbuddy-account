@@ -33,11 +33,11 @@ CLI 路线用 `CODEBUDDY_AUTH_TOKEN` 把本插件 vault 里的**同一批账号*
 只影响此次，如 `/codebuddy --edit 修一下这个空指针`；单独用 = 评审并顺手修）。
 
 结论默认**回注给会话模型**（`injectResult` 默认开）：空闲时直接唤醒一轮，正在跑就排进下一步——这一步真的花 DSH token；设 `false` 才是完全不碰模型，结论只显示给你看。
-回注文本以 `[dsh-connect-workbuddy · 由 /codebuddy 自动回注，不是用户输入]` 开头，避免被当成用户输入。
+回注文本以 `[dsh-workbuddy-account · 由 /codebuddy 自动回注，不是用户输入]` 开头，避免被当成用户输入。
 
 ### 实时胶囊
 
-输入框下方（`conversation.composer.dock`，与额度胶囊同排）挂一颗胶囊 `CodeBuddy · 7 tools · 42s · last: Bash`，由只读路由 `/plugins/dsh-connect-workbuddy/cli-live` 把宿主 live board（`src/cli-bridge/live.ts`）
+输入框下方（`conversation.composer.dock`，与额度胶囊同排）挂一颗胶囊 `CodeBuddy · 7 tools · 42s · last: Bash`，由只读路由 `/plugins/dsh-workbuddy-account/cli-live` 把宿主 live board（`src/cli-bridge/live.ts`）
 序列化供数。它让「还在干活」和「已经卡死」一眼可分。
 
 - **只在真有回合时出现**：没回合时渲染 `null`，那一行一个像素都不变。路由无条件注册（开关关着也在），客户端才能区分「没有回合」与「没有这条路由」。

@@ -1,6 +1,6 @@
 # 模型选择器里的胶囊：同族插件共用的一套做法
 
-> 可整篇转发给同族插件作者照做（`dsh-connect-workbuddy` / `dsh-connect-trae` /
+> 可整篇转发给同族插件作者照做（`dsh-workbuddy-account` / `dsh-connect-trae` /
 > `dsh-connect-qoder` 及后来者）。步骤与包名无关。
 > 适用宿主：DSH **0.2.2 及以上**（`LlmModelInfo.badge` 从这一版起存在）。
 > 0.1.x 上本文全部步骤都是**无害的空转**，不需要探测版本，见「版本门槛与降级」。

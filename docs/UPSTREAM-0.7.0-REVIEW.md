@@ -2,7 +2,7 @@
 
 > 评估日期：本会话
 > 上游基线：`dsh-workbuddy-connect` v0.7.0（`dd01375`），v0.2.3（`d91d804`）之后的 **162 个提交**
-> 本仓库基线：`dsh-connect-workbuddy` v3.0.2
+> 本仓库基线：`dsh-workbuddy-account` v3.0.2
 
 ## 0. 拉取状态
 

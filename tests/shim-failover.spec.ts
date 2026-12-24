@@ -915,12 +915,12 @@ describe('a failover says so in the answer', () => {
     // The notice is there, names the account left behind (this fixture publishes
     // no display name, so the `uin` is the last resort — see the issue-#234 case
     // below for the labelled form) and gives the reason a person can act on.
-    expect(text).toContain('dsh-connect-workbuddy')
+    expect(text).toContain('dsh-workbuddy-account')
     expect(text).toContain('selected')
     expect(text).toContain('被限流')
     // And it comes FIRST: an answer that opened with the model's prose and then
     // mentioned the switch would read as the model talking about itself.
-    expect(text.indexOf('dsh-connect-workbuddy')).toBeLessThan(text.indexOf('Hello from the fallback.'))
+    expect(text.indexOf('dsh-workbuddy-account')).toBeLessThan(text.indexOf('Hello from the fallback.'))
   })
 
   it('names an exhausted account as out of credits, not as merely rate limited', async () => {

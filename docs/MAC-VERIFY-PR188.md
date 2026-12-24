@@ -96,7 +96,7 @@ mac 只认一条路径（没有 env 变量可回退）：
 ```
 
 - [ ] 卡片能读到本机已登录账号
-- [ ] 如果读不到，跑 `dsh-connect-workbuddy doctor` 看它报的候选路径
+- [ ] 如果读不到，跑 `dsh-workbuddy-account doctor` 看它报的候选路径
 
 另外 5.16.0 给 Windows 加了 `icacls` 加固（issue #183）。mac 上走的是
 POSIX 权限那条分支——**这条我只在 Windows 上验过**，如果 Mac 上出现

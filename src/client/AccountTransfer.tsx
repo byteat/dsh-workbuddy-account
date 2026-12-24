@@ -12,7 +12,7 @@
  * 导出用 <a download> Blob：卡片运行在设置页 iframe 里，无宿主保存对话框
  *   可用；a[download] 同源下载是沙箱内最可靠的方式。
  *
- * @module dsh-connect-workbuddy/client/AccountTransfer
+ * @module dsh-workbuddy-account/client/AccountTransfer
  */
 
 import { resolveRequestUrl } from './request-url.ts'

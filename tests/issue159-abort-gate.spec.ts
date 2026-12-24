@@ -37,7 +37,7 @@
  * make several real rescue attempts on an open connection. What this file adds is
  * the OTHER half — that a hang-up must not rewrite the diagnosis.
  *
- * @module dsh-connect-workbuddy/tests/issue159-abort-gate
+ * @module dsh-workbuddy-account/tests/issue159-abort-gate
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { WorkBuddyCatalog } from '../src/catalog.ts'

@@ -49,9 +49,9 @@ describe('statistics panel resolves the ledger route against the page base (#448
     expect(urls.length).toBeGreaterThan(0)
     for (const url of urls) {
       // The panel must hand fetch() the RESOLVED url, not the bare logical path.
-      // If it fetched '/plugins/dsh-connect-workbuddy/ledger?region=cn' directly,
+      // If it fetched '/plugins/dsh-workbuddy-account/ledger?region=cn' directly,
       // this would fail: the sub-path prefix would be missing.
-      const logical = '/plugins/dsh-connect-workbuddy/ledger?region=cn'
+      const logical = '/plugins/dsh-workbuddy-account/ledger?region=cn'
       expect(url).toBe(resolveRequestUrl(logical, base))
       expect(url.startsWith('/app/dsh/plugins/')).toBe(true)
     }
@@ -61,7 +61,7 @@ describe('statistics panel resolves the ledger route against the page base (#448
     const urls = await panelFetchUrls('http://127.0.0.1:28000/')
     expect(urls.length).toBeGreaterThan(0)
     for (const url of urls) {
-      expect(url).toBe('/plugins/dsh-connect-workbuddy/ledger?region=cn')
+      expect(url).toBe('/plugins/dsh-workbuddy-account/ledger?region=cn')
     }
   })
 })

@@ -5,7 +5,7 @@
  * skills 注册成功时把完整规则注册成 runtime skill，工具 schema 只留精简入口；
  * 开关关闭、服务缺席或注册失败时由调用方保留完整 description。
  *
- * @module dsh-connect-workbuddy/video-skill
+ * @module dsh-workbuddy-account/video-skill
  */
 
 import { WORKBUDDY_VIDEO_SKILL_NAME, workBuddyVideoGuide } from './video-tool.ts'

@@ -36,7 +36,7 @@
  * changes its mind without changing its major — which is exactly the change
  * that produced this file.
  *
- * @module dsh-connect-workbuddy/tests/foreign-thinking-helpers
+ * @module dsh-workbuddy-account/tests/foreign-thinking-helpers
  */
 
 import { transformMessages } from '@earendil-works/pi-ai/api/transform-messages'

@@ -8,7 +8,7 @@ import { defineConfig } from 'vitest/config'
  * a credential copy under `$DSH_HOME`, and polluting a developer's real
  * profile (or being blocked by the sandbox) would make results meaningless.
  */
-const isolatedHome = mkdtempSync(join(tmpdir(), 'dsh-connect-workbuddy-test-'))
+const isolatedHome = mkdtempSync(join(tmpdir(), 'dsh-workbuddy-account-test-'))
 
 /**
  * The home-derived paths must be isolated too, not just `DSH_HOME`.

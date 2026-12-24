@@ -52,7 +52,7 @@ message['content'] = `${WORKBUDDY_FALLBACK_SYSTEM_PROMPT}\n\n${content}`
 报错现在只列 4 条、每条只给首行 + 尾行 + 字数，剩下 4 条你我都看不到——这是 #213 里唯一还没解决的一条（§6.3 里记成待决定项）。要继续定位，最少需要其中之一：
 
 1. **那次失败的完整请求体**（脱敏：可以只留 `messages[].role` + 每条前 200 / 后 200 字 + 总长），或者
-2. 用 `dsh-connect-workbuddy` 的 doctor / 日志把 `channel_reject` 那次 body 落盘（我可以加一个 opt-in 的「把被拒请求写进 `$DSH_HOME` 下的临时文件」开关，默认关、只保留最近一次），或者
+2. 用 `dsh-workbuddy-account` 的 doctor / 日志把 `channel_reject` 那次 body 落盘（我可以加一个 opt-in 的「把被拒请求写进 `$DSH_HOME` 下的临时文件」开关，默认关、只保留最近一次），或者
 3. 你把 `.dsh` 会话日志里那 4 条未列出的开头贴出来（你已经有比对办法）。
 
 有了完整 body，我可以拿它做两件事：确定命中的是不是中段（逐句试），以及验证「剥 reasoning」是否能让它 200——后者如果成立，我就按开关实现。

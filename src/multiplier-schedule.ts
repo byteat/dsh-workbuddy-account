@@ -21,7 +21,7 @@
  * poll. The offered set IS the validation, and the card's dropdown offers
  * exactly these, so the control cannot produce a value the Host refuses.
  *
- * @module dsh-connect-workbuddy/multiplier-schedule
+ * @module dsh-workbuddy-account/multiplier-schedule
  */
 
 /**

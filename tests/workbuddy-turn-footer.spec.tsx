@@ -77,7 +77,7 @@ it('registers a single contribution in the finalized assistant actions slot', as
     apply(ctx)
     const entries = registry.entries(name)
     expect(entries).toHaveLength(1)
-    expect(entries[0]?.options.id).toBe('dsh-connect-workbuddy-turn-credits')
+    expect(entries[0]?.options.id).toBe('dsh-workbuddy-account-turn-credits')
     expect(entries[0]?.component).toBe(WorkBuddyTurnCredits)
   } finally {
     for (const release of dispose) release()

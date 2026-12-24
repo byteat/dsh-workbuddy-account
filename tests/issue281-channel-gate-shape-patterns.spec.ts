@@ -22,7 +22,7 @@
  * All phrases below are invented from the reported SHAPES; none is a capture
  * of a real account, device or session.
  *
- * @module dsh-connect-workbuddy/tests/issue281-channel-gate-shape-patterns
+ * @module dsh-workbuddy-account/tests/issue281-channel-gate-shape-patterns
  */
 
 import { describe, expect, it } from 'vitest'

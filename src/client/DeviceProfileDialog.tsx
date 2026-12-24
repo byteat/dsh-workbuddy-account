@@ -18,7 +18,7 @@
  * 但入口要预留：用户在看到「真实值（P3）」这个选项时，需要在这个弹窗里看到
  * "它将来的位置在哪"。禁用 + 一句说明，比一个将来突然冒出来的输入框诚实。
  *
- * @module dsh-connect-workbuddy/client/DeviceProfileDialog
+ * @module dsh-workbuddy-account/client/DeviceProfileDialog
  */
 
 import { useEffect, useRef, useState } from 'react'

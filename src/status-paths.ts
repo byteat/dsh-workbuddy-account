@@ -9,7 +9,7 @@
  * 改动：路由路径改用本插件 id；类型字段按 WorkBuddy 上游实际给出的能力
  *   （积分倍率、多模态、推理档位）调整，不保留 trae 的 1M 变体字段。
  *
- * @module dsh-connect-workbuddy/status-paths
+ * @module dsh-workbuddy-account/status-paths
  */
 
 import type { WorkBuddyBusyLevel } from './busy.ts'
@@ -19,7 +19,7 @@ import { parseUpstreamResetAt, redactUpstreamText } from './probe.ts'
 import type { WorkBuddyCatalogDegradation } from './upstream.ts'
 
 /** Plugin-owned usage endpoint consumed by its browser half. */
-export const WORKBUDDY_USAGE_PATH = '/plugins/dsh-connect-workbuddy/usage'
+export const WORKBUDDY_USAGE_PATH = '/plugins/dsh-workbuddy-account/usage'
 /**
  * Per-account credit balances for one region, read ONLY while the composer
  * panel is open.
@@ -31,7 +31,7 @@ export const WORKBUDDY_USAGE_PATH = '/plugins/dsh-connect-workbuddy/usage'
  * is fetched on demand instead — the same principle the pool applies to its
  * per-account figures.
  */
-export const WORKBUDDY_ACCOUNT_CREDITS_PATH = '/plugins/dsh-connect-workbuddy/account-credits'
+export const WORKBUDDY_ACCOUNT_CREDITS_PATH = '/plugins/dsh-workbuddy-account/account-credits'
 /**
  * The project's public repository.
  *
@@ -40,7 +40,7 @@ export const WORKBUDDY_ACCOUNT_CREDITS_PATH = '/plugins/dsh-connect-workbuddy/ac
  * a second thing to forget when it moves. Node-free and side-effect free, so it
  * costs nothing on the Host side either.
  */
-export const WORKBUDDY_GITHUB_URL = 'https://github.com/dingminhua/dsh-connect-workbuddy'
+export const WORKBUDDY_GITHUB_URL = 'https://github.com/byteat/dsh-workbuddy-account'
 /**
  * The page where a human claims a benefit: 「套餐与积分」.
  *
@@ -57,9 +57,9 @@ export const WORKBUDDY_PLAN_URL = 'https://www.workbuddy.cn/profile/plans-usage'
  * did not pick. There is deliberately no batch action here — see
  * `claimBenefit` and the route handler.
  */
-export const WORKBUDDY_BENEFIT_CLAIM_PATH = '/plugins/dsh-connect-workbuddy/benefit/claim'
+export const WORKBUDDY_BENEFIT_CLAIM_PATH = '/plugins/dsh-workbuddy-account/benefit/claim'
 /** Plugin-owned live model refresh endpoint. */
-export const WORKBUDDY_MODELS_REFRESH_PATH = '/plugins/dsh-connect-workbuddy/models/refresh'
+export const WORKBUDDY_MODELS_REFRESH_PATH = '/plugins/dsh-workbuddy-account/models/refresh'
 /**
  * Plugin-owned PRICE refresh endpoint: re-reads the upstream's multipliers and
  * promotion badges for the models the saved directory already has.
@@ -75,7 +75,7 @@ export const WORKBUDDY_MODELS_REFRESH_PATH = '/plugins/dsh-connect-workbuddy/mod
  * The scheduled runner calls the same Host function; this route exists for the
  * card's "refresh now" button and for a person testing the feature.
  */
-export const WORKBUDDY_MULTIPLIERS_REFRESH_PATH = '/plugins/dsh-connect-workbuddy/models/multipliers'
+export const WORKBUDDY_MULTIPLIERS_REFRESH_PATH = '/plugins/dsh-workbuddy-account/models/multipliers'
 /**
  * Plugin-owned MEDIA model list endpoint (image + video, read from the region's
  * `/v3/config`).
@@ -87,11 +87,11 @@ export const WORKBUDDY_MULTIPLIERS_REFRESH_PATH = '/plugins/dsh-connect-workbudd
  * `text-to-video`/`image-to-video` rows the card lists. Read-only and free —
  * it is the same GET the image tool already performs.
  */
-export const WORKBUDDY_MEDIA_MODELS_PATH = '/plugins/dsh-connect-workbuddy/media-models'
+export const WORKBUDDY_MEDIA_MODELS_PATH = '/plugins/dsh-workbuddy-account/media-models'
 /** Plugin-owned local account rescan endpoint. */
-export const WORKBUDDY_ACCOUNTS_REFRESH_PATH = '/plugins/dsh-connect-workbuddy/accounts/refresh'
+export const WORKBUDDY_ACCOUNTS_REFRESH_PATH = '/plugins/dsh-workbuddy-account/accounts/refresh'
 /** Plugin-owned daily check-in action endpoint. */
-export const WORKBUDDY_CHECKIN_PATH = '/plugins/dsh-connect-workbuddy/checkin'
+export const WORKBUDDY_CHECKIN_PATH = '/plugins/dsh-workbuddy-account/checkin'
 /**
  * Plugin-owned model probe endpoint.
  *
@@ -100,7 +100,7 @@ export const WORKBUDDY_CHECKIN_PATH = '/plugins/dsh-connect-workbuddy/checkin'
  * again?". Lives on the Host because the credential must never reach the
  * browser half.
  */
-export const WORKBUDDY_PROBE_PATH = '/plugins/dsh-connect-workbuddy/probe'
+export const WORKBUDDY_PROBE_PATH = '/plugins/dsh-workbuddy-account/probe'
 
 /**
  * Plugin-owned OUTPUT-SPEED measurement endpoint (issue #92).
@@ -112,7 +112,7 @@ export const WORKBUDDY_PROBE_PATH = '/plugins/dsh-connect-workbuddy/probe'
  * Sharing the route would mean sharing its one-model-per-request cap and its
  * cost wording, and the two would then be wrong for each other.
  */
-export const WORKBUDDY_TPS_PATH = '/plugins/dsh-connect-workbuddy/tps'
+export const WORKBUDDY_TPS_PATH = '/plugins/dsh-workbuddy-account/tps'
 
 /**
  * Plugin-owned account-pool endpoint: one batch action per call.
@@ -126,7 +126,7 @@ export const WORKBUDDY_TPS_PATH = '/plugins/dsh-connect-workbuddy/tps'
  * guard (method, origin, region, pool-enabled) and differ only in the work, so
  * splitting them would duplicate the guards and invite them to drift apart.
  */
-export const WORKBUDDY_POOL_PATH = '/plugins/dsh-connect-workbuddy/pool'
+export const WORKBUDDY_POOL_PATH = '/plugins/dsh-workbuddy-account/pool'
 
 /**
  * Plugin-owned OAuth sign-in endpoint: one session step per call.
@@ -138,7 +138,7 @@ export const WORKBUDDY_POOL_PATH = '/plugins/dsh-connect-workbuddy/pool'
  * binding, and the Host-side session state must not be settable by another
  * origin.
  */
-export const WORKBUDDY_OAUTH_PATH = '/plugins/dsh-connect-workbuddy/oauth'
+export const WORKBUDDY_OAUTH_PATH = '/plugins/dsh-workbuddy-account/oauth'
 
 /** Query parameter selecting which pool batch action a request means. */
 export const WORKBUDDY_POOL_ACTION_PARAM = 'action'
@@ -155,7 +155,7 @@ export const WORKBUDDY_POOL_ACTION_PARAM = 'action'
  * 之所以不挂在账号池的 `/pool` 下面：那份草稿是"点保存才生效"的偏好，而这里的
  * 两个动作都是即时生效，混在一条路由里会让"保存"按钮的语义变得说不清。
  */
-export const WORKBUDDY_DEVICE_PROFILE_PATH = '/plugins/dsh-connect-workbuddy/device-profile'
+export const WORKBUDDY_DEVICE_PROFILE_PATH = '/plugins/dsh-workbuddy-account/device-profile'
 
 /**
  * 真实设备参数（本机安装的桌面端 Turing Shield SDK）的状态与取值。
@@ -169,7 +169,7 @@ export const WORKBUDDY_DEVICE_PROFILE_PATH = '/plugins/dsh-connect-workbuddy/dev
  * 为什么把"完整值"单独做成一个动作：这是一枚能代表这台机器的凭据，卡片是
  * 一个会被截图、被贴进 issue 的界面。默认只给掩码，复制/查看各要一次显式动作。
  */
-export const WORKBUDDY_DEVICE_SDK_PATH = '/plugins/dsh-connect-workbuddy/device-sdk'
+export const WORKBUDDY_DEVICE_SDK_PATH = '/plugins/dsh-workbuddy-account/device-sdk'
 
 /** Query parameter selecting the POST action. */
 export const WORKBUDDY_DEVICE_SDK_ACTION_PARAM = 'action'
@@ -242,7 +242,7 @@ export const WORKBUDDY_POOL_ACCOUNT_PARAM = 'accountId'
  * vault. POST + loopback-only like every other mutation: the file content is
  * arbitrary user data and export carries token material.
  */
-export const WORKBUDDY_TRANSFER_PATH = '/plugins/dsh-connect-workbuddy/transfer'
+export const WORKBUDDY_TRANSFER_PATH = '/plugins/dsh-workbuddy-account/transfer'
 
 /**
  * The CLI route's live turns, for the composer readout.
@@ -256,7 +256,7 @@ export const WORKBUDDY_TRANSFER_PATH = '/plugins/dsh-connect-workbuddy/transfer'
  * is the host's clock at serialization so the browser can derive an age from
  * `startedAt` without trusting the two clocks to agree.
  */
-export const WORKBUDDY_CLI_LIVE_PATH = '/plugins/dsh-connect-workbuddy/cli-live'
+export const WORKBUDDY_CLI_LIVE_PATH = '/plugins/dsh-workbuddy-account/cli-live'
 
 /**
  * Plugin-owned read-only endpoint for the local credit ledger.
@@ -266,7 +266,7 @@ export const WORKBUDDY_CLI_LIVE_PATH = '/plugins/dsh-connect-workbuddy/cli-live'
  * touches the upstream and never writes — a panel poll must not cost a request
  * or grow the ledger.
  */
-export const WORKBUDDY_LEDGER_PATH = '/plugins/dsh-connect-workbuddy/ledger'
+export const WORKBUDDY_LEDGER_PATH = '/plugins/dsh-workbuddy-account/ledger'
 
 /**
  * One day's credit snapshot as the browser half renders it.
@@ -2840,7 +2840,7 @@ export function unwrapVolatileDeep<T>(value: T): T {
  * (`describe()` returns `ns: entry.options.id`), and the harness resolves a
  * provider's namespace by EXACT match. The entry id is chosen by the profile
  * patch, so a plugin cannot know it in advance — the live Desktop host mounts
- * this one as `include:dsh-connect-workbuddy`.
+ * this one as `include:dsh-workbuddy-account`.
  *
  * Lives here, not in the Host entry, because the browser half needs the same
  * fallback and must not import Node-only host code.
@@ -2860,8 +2860,8 @@ export const WORKBUDDY_SETTINGS_NS = 'workbuddy' as const
  * 4.3.0 readout defect, issue #46).
  */
 export const WORKBUDDY_SETTINGS_NAMESPACE_CANDIDATES: readonly string[] = [
-  'dsh-connect-workbuddy',
-  'include:dsh-connect-workbuddy',
+  'dsh-workbuddy-account',
+  'include:dsh-workbuddy-account',
   WORKBUDDY_SETTINGS_NS,
 ]
 
@@ -2894,7 +2894,7 @@ export const WORKBUDDY_SETTINGS_NAMESPACE_CANDIDATES: readonly string[] = [
  * the Host happens to serve, while this id is ours and must be stable across
  * deployments.
  */
-export const WORKBUDDY_SETTINGS_SECTION_ID = 'dsh-connect-workbuddy'
+export const WORKBUDDY_SETTINGS_SECTION_ID = 'dsh-workbuddy-account'
 
 /**
  * Nav position of this section.

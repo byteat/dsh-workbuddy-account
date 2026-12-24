@@ -61,7 +61,7 @@
  * summary, and `src/bin.ts` reports a corrupt / unknown-version file from it
  * rather than silently answering "no new models".
  *
- * @module dsh-connect-workbuddy/roster-seen-store
+ * @module dsh-workbuddy-account/roster-seen-store
  */
 
 import { readFile } from 'node:fs/promises'

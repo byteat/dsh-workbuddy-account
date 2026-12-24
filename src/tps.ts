@@ -30,7 +30,7 @@
  * that lost samples reports the ones it kept rather than pretending to be
  * complete.
  *
- * @module dsh-connect-workbuddy/tps
+ * @module dsh-workbuddy-account/tps
  */
 
 /** Output tokens each speed run asks for. */

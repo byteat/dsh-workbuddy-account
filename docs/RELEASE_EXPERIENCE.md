@@ -1,6 +1,6 @@
 # 发布经验备忘（Release Experience）
 
-> 本文档是 `dsh-connect-workbuddy` 的发布**实操坑**备忘，与根目录 [`RELEASING.md`](../RELEASING.md) 配套：
+> 本文档是 `dsh-workbuddy-account` 的发布**实操坑**备忘，与根目录 [`RELEASING.md`](../RELEASING.md) 配套：
 > `RELEASING.md` 是**唯一权威流程**（每步做什么、核对清单），本文档记「**为什么这么做 + 别踩的坑 + 实测数据**」。
 >
 > **与既有文档的分工**：`RELEASING.md` 已经写得很全（TTY 遮蔽、两种 409、代理缓存误判、`npm stage` 版本要求、
@@ -109,11 +109,11 @@ grep -c 'SANITIZE_BARE_STATUS' node_modules/<pkg>/lib/index.js   # 换成你要�
 
 # ② 最可靠：真装一次并跑它（与 RELEASING.md 第 8 步配套）
 cd /tmp && rm -rf verify && mkdir verify && cd verify
-npm install dsh-connect-workbuddy@X.Y.Z --no-save --registry https://registry.npmjs.org/
-node -e 'import("dsh-connect-workbuddy").then(m => console.log(m.WORKBUDDY_CONNECT_VERSION))'
+npm install dsh-workbuddy-account@X.Y.Z --no-save --registry https://registry.npmjs.org/
+node -e 'import("dsh-workbuddy-account").then(m => console.log(m.WORKBUDDY_ACCOUNT_VERSION))'
 ```
 
-> **本仓库自己的同类形态**：`WORKBUDDY_CONNECT_VERSION` 是**构建期注入**的
+> **本仓库自己的同类形态**：`WORKBUDDY_ACCOUNT_VERSION` 是**构建期注入**的
 > （`tsdown.config.ts` 的 `__DSH_WORKBUDDY_VERSION__`，见 `src/version.ts`）。所以：
 > 判据是**运行时导出的那个值**，不是 `grep`；产物里出现旧版本号字面量**不一定**有问题
 > （代码注释可能引用历史版本）；而「改完 `package.json` 要重新 build」由 `prepack` 自动兜住。
@@ -150,6 +150,6 @@ node -e 'import("dsh-connect-workbuddy").then(m => console.log(m.WORKBUDDY_CONNE
 
 ---
 
-*来源：`dsh-connect-workbuddy` 维护过程中关于发布的实测记录（2026-10-13，配套 `dsh-connect-qoder` 0.4.3 发布），
+*来源：`dsh-workbuddy-account` 维护过程中关于发布的实测记录（2026-10-13，配套 `dsh-connect-qoder` 0.4.3 发布），
 以及同族 [`dsh-connect-trae/docs/RELEASE_EXPERIENCE.md`](https://github.com/dingminhua/dsh-connect-trae)
 （MIT，Copyright (c) 2026 LaoDing）。新增经验请继续追加，并保持与根目录 `RELEASING.md` 的权威流程一致。*

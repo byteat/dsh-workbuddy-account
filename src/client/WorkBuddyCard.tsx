@@ -20,7 +20,7 @@
  *      是一个独立供应商（workbuddy / workbuddy-global），账号、积分、
  *      模型目录与草稿完全按区域隔离，切 tab 不丢另一侧未保存的草稿。
  *
- * @module dsh-connect-workbuddy/client/WorkBuddyCard
+ * @module dsh-workbuddy-account/client/WorkBuddyCard
  */
 
 import { resolveRequestUrl } from './request-url.ts'
@@ -378,13 +378,13 @@ interface WorkBuddyDraft {
 
 /** Inject or refresh the shared card CSS for the current client bundle. */
 if (typeof document !== 'undefined') {
-  const cssId = 'dsh-connect-workbuddy/client.css'
+  const cssId = 'dsh-workbuddy-account/client.css'
   const existing = document.querySelector<HTMLStyleElement>(`style[data-plugin-css="${cssId}"]`)
   if (existing !== null) {
     existing.textContent = WORKBUDDY_CARD_CSS
   } else {
     const styleTag = document.createElement('style')
-    styleTag.dataset.plugin = 'dsh-connect-workbuddy'
+    styleTag.dataset.plugin = 'dsh-workbuddy-account'
     styleTag.dataset.pluginCss = cssId
     styleTag.textContent = WORKBUDDY_CARD_CSS
     document.head.appendChild(styleTag)
@@ -689,7 +689,7 @@ class CardBodyBoundary extends Component<
 
   componentDidCatch(error: unknown, info: ErrorInfo): void {
     try {
-      console.error('[dsh-connect-workbuddy] configuration area failed to render:', error, info.componentStack)
+      console.error('[dsh-workbuddy-account] configuration area failed to render:', error, info.componentStack)
     } catch { /* a host without console must still draw the face */ }
   }
 

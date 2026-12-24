@@ -33,14 +33,14 @@
 > 升级命令（**写精确版本号**，原因见「怎么升级」）：
 >
 > ```sh
-> dsh plugin --profile desktop add dsh-connect-workbuddy@5.20.2
+> dsh plugin --profile desktop add dsh-workbuddy-account@5.20.2
 > ```
 
 ## 现在的状态
 
 | 渠道 | 值 | 说明 |
 | --- | --- | --- |
-| npm `dsh-connect-workbuddy` | **5.20.2** | `latest`，发布于 2026-11-06 08:37 UTC（北京时间 16:37）；shasum 已直连核对一致 |
+| npm `dsh-workbuddy-account` | **5.20.2** | `latest`，发布于 2026-11-06 08:37 UTC（北京时间 16:37）；shasum 已直连核对一致 |
 | npm 上的前一版 | **5.20.0** | 5.20.1 **从未发布**，所以 npm 的序列是 5.20.0 → 5.20.2 |
 | GitHub Releases | v5.20.2 | 与本版同时创建 |
 | git tag `v5.20.2` | `f3ea34c` | 与 npm 上的包同源（shasum `c53abbbc…` 已核对一致） |
@@ -104,7 +104,7 @@
 
 ```sh
 WORKBUDDY_CN_BASE=https://wb.tencentbuddy.com \
-  dsh plugin --profile desktop exec dsh-connect-workbuddy doctor
+  dsh plugin --profile desktop exec dsh-workbuddy-account doctor
 ```
 
 完整实测与设计依据见 [`CN_GATEWAY_FALLBACK.md`](CN_GATEWAY_FALLBACK.md)。
@@ -245,11 +245,11 @@ WORKBUDDY_CN_BASE=https://wb.tencentbuddy.com \
 ## 怎么升级
 
 ```sh
-dsh plugin --profile desktop remove dsh-connect-workbuddy   # 之前自己编译 / link 装过的先移除
-dsh plugin --profile desktop add dsh-connect-workbuddy@5.20.2
+dsh plugin --profile desktop remove dsh-workbuddy-account   # 之前自己编译 / link 装过的先移除
+dsh plugin --profile desktop add dsh-workbuddy-account@5.20.2
 ```
 
-**写精确版本号，别用 `^` 或 `latest`**：如果你的 profile 配了 pnpm 的 `minimumReleaseAge`（新版本等待期），浮动范围会被**静默压回旧版**，症状恰好是「升级命令跑完了、版本没变」；写死精确版本号则会明确报 `ERR_PNPM_NO_MATURE_MATCHING_VERSION`，反而好判断。要立刻装就在 profile 的 `pnpm-workspace.yaml` 里加 `minimumReleaseAgeExclude: [dsh-connect-workbuddy]`。
+**写精确版本号，别用 `^` 或 `latest`**：如果你的 profile 配了 pnpm 的 `minimumReleaseAge`（新版本等待期），浮动范围会被**静默压回旧版**，症状恰好是「升级命令跑完了、版本没变」；写死精确版本号则会明确报 `ERR_PNPM_NO_MATURE_MATCHING_VERSION`，反而好判断。要立刻装就在 profile 的 `pnpm-workspace.yaml` 里加 `minimumReleaseAgeExclude: [dsh-workbuddy-account]`。
 
 一直用 npm 版、没自己编译过的，**不需要 `remove`**，直接 `add` 即可（`add` 到已存在的包名就是升级）。
 
@@ -258,7 +258,7 @@ dsh plugin --profile desktop add dsh-connect-workbuddy@5.20.2
 ## 怎么确认自己到底是哪个版本
 
 ```sh
-dsh plugin --profile desktop exec dsh-connect-workbuddy doctor
+dsh plugin --profile desktop exec dsh-workbuddy-account doctor
 # 第一行：WorkBuddy Connect <版本号> on v<node 版本>
 ```
 
@@ -286,7 +286,7 @@ dsh plugin --profile desktop exec dsh-connect-workbuddy doctor
 只作为历史参照点。它对应的代码已经在 `5.18.1` 里，**不要**再按旧文档从那个 tag 自己编译——那时还缺 #199 / #198 / #213 等一批修复。
 
 **Q：为什么不在插件市场里更新？**
-市场索引是一份会滞后的快照，桌面宿主还会把发布 24 小时内的版本标成「新版等待中」。判断标准永远只有 `npm view dsh-connect-workbuddy version` 与 [Releases](https://github.com/dingminhua/dsh-connect-workbuddy/releases)。
+市场索引是一份会滞后的快照，桌面宿主还会把发布 24 小时内的版本标成「新版等待中」。判断标准永远只有 `npm view dsh-workbuddy-account version` 与 [Releases](https://github.com/dingminhua/dsh-connect-workbuddy/releases)。
 
 **Q：我在鸿蒙上，账号池是空的。**
 升到 5.19.0（修复自 5.18.1 起就有）。临时绕过（不升级时）：设环境变量 `WORKBUDDY_AUTH_FILE`（或 `WORKBUDDY_USER_HOME`）指向你机器上真实的那份 `workbuddy-desktop.info`。
@@ -313,7 +313,7 @@ The 5.18.2 **breaking change** still applies: `workbuddy_draw_image` requires `s
 Install with an exact version (a floating range can be silently pinned back by pnpm's `minimumReleaseAge`):
 
 ```sh
-dsh plugin --profile desktop add dsh-connect-workbuddy@5.20.2
+dsh plugin --profile desktop add dsh-workbuddy-account@5.20.2
 ```
 
 Restart or reload DSH afterwards (the host loads the plugin's bundles at start-up), and update any script or prompt template that calls `workbuddy_draw_image` (the 5.18.2 contract).

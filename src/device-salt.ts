@@ -25,7 +25,7 @@
  * `$DSH_HOME/.workbuddy-device.json`，与 `roster-seen` 同一层。**不放在插件安装
  * 目录**：npm 重装/升级会换掉那个目录，盐跟着没了，设备也就跟着变了。
  *
- * @module dsh-connect-workbuddy/device-salt
+ * @module dsh-workbuddy-account/device-salt
  */
 
 import { randomBytes } from 'node:crypto'

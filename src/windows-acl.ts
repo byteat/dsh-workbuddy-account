@@ -105,7 +105,7 @@
  * that outcome so a machine where hardening silently failed is visible rather
  * than assumed safe.
  *
- * @module dsh-connect-workbuddy/windows-acl
+ * @module dsh-workbuddy-account/windows-acl
  */
 
 import { execFile } from 'node:child_process'

@@ -10,7 +10,7 @@
  *   移除 trae 特有的 1M 变体样式，新增按套餐聚合的积分行样式；
  *   双 provider 化后新增国内版/国际版 tab 栏样式。
  *
- * @module dsh-connect-workbuddy/client/styles
+ * @module dsh-workbuddy-account/client/styles
  */
 
 import { seriesLayoutCss } from './series-layout.ts'

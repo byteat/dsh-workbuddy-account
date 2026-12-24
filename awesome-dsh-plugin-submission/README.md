@@ -4,8 +4,8 @@
 
 ## 当前状态
 
-- **条目已收录**：PR [#3812](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/pull/3812) 已于 **2026-08-30 合并**（merge commit `c079c705`），线上文件是 `data/plugins/dingminhua__dsh-connect-workbuddy.yml`。
-- **正在更新**：PR [#10281](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/pull/10281) —— 把条目描述从 **2.0.15 时期的版本**更新到当前能力，并补 `icon:` 字段。**这条更新暴露的问题值得记住**：条目合并后就不会自己更新，插件加了新功能而描述没跟上，注册表上挂的就是过期声明；而注册表评审明确「描述必须属实、会对着代码核」，所以**每次有大的能力变化时，条目也要跟着提一次 PR**。
+- **待提交**：本 fork（`byteat/dsh-workbuddy-account`，v1.0.0）的收录条目为 `byteat__dsh-workbuddy-account.yml`；fork 仓库需创建满 1 天后才能通过注册表的年龄门禁（fork 创建于 2026-12-24）。
+- **说明**：上游 `dingminhua/dsh-connect-workbuddy` 的条目由上游维护者提交；本 fork 不复用旧 `byteat/workbuddy-global-checkin` 条目，合并后只提交这一个新条目。
 - **截图**：声明在**本项目自己仓库**的 [`screenshots.json`](../screenshots.json)，未修改注册表 `data/screenshots.json`（该文件是旧约定回退，禁止再加新键）。
 
 ## 收录目录规范（依据 [contributing.md](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/blob/main/contributing.md)）
@@ -17,7 +17,7 @@
   - `category`：有效值之一（本项目为 `model`）
   - `description.en`：必填，一行，以句号结尾；含 `: ` 必须加引号
   - `description.zh`：可选，维护者会补
-  - `icon`：可选，**必须 GitHub 托管的位图**（png/jpg/jpeg/webp），SVG 与第三方图床会被拒；本项目指向 `icons/dsh-connect-workbuddy-128.png`
+  - `icon`：可选，**必须 GitHub 托管的位图**（png/jpg/jpeg/webp），SVG 与第三方图床会被拒；本项目指向 `icons/dsh-workbuddy-account-128.png`
   - `tarball`：可选，本项目已发布 npm，用不到
 - 前置要求：
   - 仓库 `package.json` 声明 `dsh.bundle` manifest（本项目 `dsh.bundle.patch: ./cordis.patch.yml`）；**只声明 `dsh.client` 是最常见的被拒原因**
@@ -41,9 +41,9 @@
 
 ## 更新步骤（改条目内容时）
 
-1. 修改本目录的 `dingminhua__dsh-connect-workbuddy.yml` 镜像
-2. 从**同步过 upstream main 的** fork 分支上改 `data/plugins/dingminhua__dsh-connect-workbuddy.yml`（只改这一个文件）
+1. 修改本目录的 `dingminhua__dsh-workbuddy-account.yml` 镜像
+2. 从**同步过 upstream main 的** fork 分支上改 `data/plugins/dingminhua__dsh-workbuddy-account.yml`（只改这一个文件）
 3. 推送并开 PR；CI 自动跑，**不要手工编辑两个 README**
 4. 若 CI 红在 `READMEs match data/plugins`，那是分支快照落后，维护者合并时会重新生成，**不归我们修**
 
-> 分支名按事项取即可（本次更新用的是 `update-workbuddy-market-description`，与首次提交的 `add-dsh-connect-workbuddy` 不是同一条）。
+> 分支名按事项取即可（本次更新用的是 `update-workbuddy-market-description`，与首次提交的 `add-dsh-workbuddy-account` 不是同一条）。

@@ -9,7 +9,7 @@
  * reasonable bug report and was exactly the one filed. These tests keep the
  * explanation on the screen.
  *
- * @module dsh-connect-workbuddy/tests/probe-age
+ * @module dsh-workbuddy-account/tests/probe-age
  */
 import { describe, expect, it } from 'vitest'
 import { probeAgeText, probeSourceText } from '../src/client/probe-age.ts'

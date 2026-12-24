@@ -7,7 +7,7 @@ import { resolveRequestUrl } from './request-url.ts'
  * Host 的 `$DSH_HOME/.workbuddy-device-profiles.json`，浏览器内存里存一份副本
  * 只为了让弹窗有内容可编辑。
  *
- * @module dsh-connect-workbuddy/client/device-profile
+ * @module dsh-workbuddy-account/client/device-profile
  */
 
 /** 设备头档位。「真实值」目前只是占位（P3），不改变出站字节。 */

@@ -13,7 +13,7 @@
  *
  *     single slot "conversation.input.model.label" already has a
  *     registration at priority 0 (registered by Kb)
- *     [dsh-connect-workbuddy] model label slot failed to register …
+ *     [dsh-workbuddy-account] model label slot failed to register …
  *
  * Nothing surfaced it because the failure is a `console.error` inside a
  * try/catch whose whole point is to keep the host usable — the page looked fine.

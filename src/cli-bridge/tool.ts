@@ -21,7 +21,7 @@
  * file-editing agent at. A model that asks for `C:\Users\...\.ssh` gets a
  * refusal that says why, not a turn.
  *
- * @module dsh-connect-workbuddy/cli-bridge/tool
+ * @module dsh-workbuddy-account/cli-bridge/tool
  */
 import { existsSync, mkdtempSync, realpathSync, rmSync, statSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -681,7 +681,7 @@ async function runAskTurn(
     const omitted = reply.length - options.maxReplyChars
     reply =
       `${reply.slice(0, options.maxReplyChars)}\n\n` +
-      `[truncated by dsh-connect-workbuddy: ${String(omitted)} more characters. ` +
+      `[truncated by dsh-workbuddy-account: ${String(omitted)} more characters. ` +
       'Have CodeBuddy write the full text to a file and read it back.]'
     truncated = true
   }

@@ -143,7 +143,7 @@ describe('writeCliBridgeEnabled', () => {
     }
     await writeCliBridgeEnabled(scope as never, true)
     expect(calls).toHaveLength(1)
-    expect(calls[0]?.url).toContain('/plugins/dsh-connect-workbuddy/__save')
+    expect(calls[0]?.url).toContain('/plugins/dsh-workbuddy-account/__save')
     // No region wrapper: this field is global, so the posted value is itself.
     expect(calls[0]?.body).toEqual({ field: 'cliBridge', value: { enabled: true } })
     // The mirror is refreshed with the HOST's block, not a client-side re-merge.

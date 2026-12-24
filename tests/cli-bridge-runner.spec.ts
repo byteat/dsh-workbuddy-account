@@ -485,7 +485,7 @@ describe('isSyntheticDenyReason', () => {
     expect(isSyntheticDenyReason('Cancelled by user')).toBe(true)
     expect(isSyntheticDenyReason('timeout waiting for user response')).toBe(true)
     expect(isSyntheticDenyReason('This is an unattended automated session.')).toBe(true)
-    expect(isSyntheticDenyReason('dsh-connect-workbuddy runs this turn unattended')).toBe(false)
+    expect(isSyntheticDenyReason('dsh-workbuddy-account runs this turn unattended')).toBe(false)
   })
 })
 

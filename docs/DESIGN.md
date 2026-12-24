@@ -1,4 +1,4 @@
-# 设计方案：dsh-connect-workbuddy
+# 设计方案：dsh-workbuddy-account
 
 > **目标**：连接 WorkBuddy 的 DSH 插件。
 > **表现形式**：与 `dsh-connect-trae` 一致（插件家族统一外观）。
@@ -318,7 +318,7 @@ Config:
 
 **积分耗尽的恢复**：`exclusionOf` 是排名、面板和错误说明的统一判定。余额为零不等于免费模型不可用，因此 `rankPool` 不按余额旁路排除。已记录的 `out-of-credit` 不随时间自动解除；`reconcilePoolCredits` 在锁内重读，仅以后发查询取得的有限正余额清除旧失败，保留查询期间的新失败及其他失败类型。手动/自动签到与卡片查询会核对余额；请求入口还会对耗尽成员执行独立核对，同一区域至多每分钟一次，并发请求共享查询，因而不依赖卡片是否打开。已有可用成员时，查询在后台执行；全池无可用成员时，请求等待共享查询，客户端断开会解除该请求的等待。恢复读数同步更新已有选号余额缓存，不延长其他读数的有效期，也不覆盖查询开始后完成的整池余额读取。零值、无效读数及查询失败保持排除。恢复后删除最近失败记录，界面显示「未测试」，不保留此前测试历史，也不伪造成功。手动测试可以写入成功结论，普通聊天成功不写 probe。账号行按有效签到状态提示恢复条件；缺少账号签到证据的模型测试行显示等待积分补充，均不显示月度等待倒计时。
 
-**架构**：探测在 Host 侧发起（`src/probe.ts` 构造与解读 → `WorkBuddyUpstreamClient.probeChat` 传输 → `/plugins/dsh-connect-workbuddy/probe` 路由）。浏览器只发模型 id、只收回结论，**凭据绝不跨到页面**。
+**架构**：探测在 Host 侧发起（`src/probe.ts` 构造与解读 → `WorkBuddyUpstreamClient.probeChat` 传输 → `/plugins/dsh-workbuddy-account/probe` 路由）。浏览器只发模型 id、只收回结论，**凭据绝不跨到页面**。
 
 **路由逐模型串行**：并发扇出正是制造限流最直接的办法，那样测出来的是插件自己的负载而非上游的限制。批次上限 64，空列表 / 非数组一律 400（空成功会让卡片把「没跑」渲染成「全绿」）。
 
@@ -413,7 +413,7 @@ uin <B> (<账号乙>): catalog HTTP 200, 28 models, 16 cli, credits total=0
 ### 3.4 其他体验点
 
 - **积分展示**：原版只显示 `total` + 每个包的进度条；实测有 20~29 个包，其中 19 个同名「运营裂变包」各 100 积分 —— 需要**按包名聚合**，否则卡片被刷屏。同时区分**月度周期套餐**（按周期刷新、看周期剩余）与**一次性礼包**（看到期时间）；月度包不显示到期时间、展示下次刷新点
-- **每日签到**：`/plugins/dsh-connect-workbuddy/checkin`（POST）提供一键签到，查询状态与领取均走该路由，回环来源校验 + 领取前二次确认，不重复领取
+- **每日签到**：`/plugins/dsh-workbuddy-account/checkin`（POST）提供一键签到，查询状态与领取均走该路由，回环来源校验 + 领取前二次确认，不重复领取
 - **卡片外观**：从 workbuddy 的 inline style 换成 trae 的 `dsm-*` CSS 类 + `--dsw-alias-*` 主题变量 + LD 图标
 - **错误呈现**：上游错误分类映射到人话（额度不足 / 需重新登录 / 限流），而不是抛 HTTP 状态码
 
@@ -452,10 +452,10 @@ uin <B> (<账号乙>): catalog HTTP 200, 28 models, 16 cli, credits total=0
 ## 四、目标结构
 
 ```
-dsh-connect-workbuddy/
+dsh-workbuddy-account/
 ├── package.json            # trae 的元数据形态 + workbuddy 的 bin 字段
 ├── locale/                 # 市场卡面文案：en.json（锚点）/ zh.json（宿主读，不经本插件）
-├── cordis.patch.yml        # - insert: [{ id: dsh-connect-workbuddy, name: dsh-connect-workbuddy }]
+├── cordis.patch.yml        # - insert: [{ id: dsh-workbuddy-account, name: dsh-workbuddy-account }]
 ├── tsdown.config.ts        # 双入口（node ESM + browser CJS） + version define
 ├── tsconfig.json / .client.json
 ├── vitest.config.ts
@@ -517,7 +517,7 @@ dsh-subagent-default-model (MIT) ──► dsh-connect-trae (MIT, LaoDing)      
  * 参考：<项目名>（<许可证>）— <具体借鉴了什么>
  * 改动：<本项目相对参考实现做了什么不同的事，为什么>
  *
- * @module dsh-connect-workbuddy/xxx
+ * @module dsh-workbuddy-account/xxx
  */
 ```
 
@@ -564,8 +564,8 @@ dsh-subagent-default-model (MIT) ──► dsh-connect-trae (MIT, LaoDing)      
 
 1. **`locale/en.json` 是锚点**：读取端遍历的是「英文资源所在目录」，没有 `en.json` 就不会去读 `zh.json`——中文永不生效，而且**不报错**。
 2. **缺 `exports` 里的 `"./locale/*.json"` 通配 = 静默失败**：解析抛 `ERR_PACKAGE_PATH_NOT_EXPORTED`，读取端把它连同 `ENOENT` / `ERR_MODULE_NOT_FOUND` 一起当「没有本地化元数据」**直接吞掉**——只显示英文，没有任何告警。
-3. **`displayName` 不在这条链上**：标题的回退是**裸包名**（`manifest.name`），不是 `package.json` 的 `displayName`。没有 `meta.title` 时，卡上写的就是 `dsh-connect-workbuddy`。
-4. **本仓库的 `meta.title` 就写成包名**：两处 `locale/*.json` 的 `title` 都是 `dsh-connect-workbuddy`。不是「懒得起名」，而是刻意与仓库名、npm 包名、issue 里的叫法一致——这个插件的身份就是那个包名。写出来而不是留空，是因为留空也会经 `localizedText` 的 `fallback` 渲染出同样的字，但文件里就没有任何地方记录「这是决定」，下一次「给它起个好听点的名字」看起来就会像免费改进。
+3. **`displayName` 不在这条链上**：标题的回退是**裸包名**（`manifest.name`），不是 `package.json` 的 `displayName`。没有 `meta.title` 时，卡上写的就是 `dsh-workbuddy-account`。
+4. **本仓库的 `meta.title` 就写成包名**：两处 `locale/*.json` 的 `title` 都是 `dsh-workbuddy-account`。不是「懒得起名」，而是刻意与仓库名、npm 包名、issue 里的叫法一致——这个插件的身份就是那个包名。写出来而不是留空，是因为留空也会经 `localizedText` 的 `fallback` 渲染出同样的字，但文件里就没有任何地方记录「这是决定」，下一次「给它起个好听点的名字」看起来就会像免费改进。
 
 简介的回退是 `package.json` 的 `description`（**只认字符串**，非字符串即丢）。本仓库这一处是**中文**：它同时出现在 npm 包页面和 GitHub 的仓库简介上，而这两处的读者就是中文用户；英文文案住在 `locale/en.json`，而 `localizedText` 会把字典里的词**覆盖**在 fallback 之上（`{ en: fallback, ...entries }`），所以英文界面读到的仍是英文，中文只用于「locale 读不到」的降级与商品页。同一句话因此共有三处副本：
 
@@ -573,7 +573,7 @@ dsh-subagent-default-model (MIT) ──► dsh-connect-trae (MIT, LaoDing)      
 |---|---|---|
 | 卡面字典 | `locale/en.json` / `locale/zh.json` | 宿主读到的真正文案（中文界面读 zh，英文界面读 en） |
 | 英文兜底 | `package.json.description` | 没有 `locale/` 时的兜底，也是 npm 页面上的描述 |
-| 市场条目草稿 | `awesome-dsh-plugin-submission/dingminhua__dsh-connect-workbuddy.yml` 的 `description.en` / `description.zh` | 市场页面的收录文案 |
+| 市场条目草稿 | `awesome-dsh-plugin-submission/dingminhua__dsh-workbuddy-account.yml` 的 `description.en` / `description.zh` | 市场页面的收录文案 |
 
 三处由 `tests/locale-meta.spec.ts` 钉死：**改一处就要同改三处**。`files` 里写**裸目录名** `locale`（整个目录随包分发），`exports` 里写通配 `"./locale/*.json": "./locale/*.json"`（宿主按**子路径**解析资源，缺了就静默跳过）。
 

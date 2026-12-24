@@ -72,7 +72,7 @@
  * which is why a CN account sees the same badges here as in the WorkBuddy
  * app, without a second upstream request.
  *
- * @module dsh-connect-workbuddy/promo
+ * @module dsh-workbuddy-account/promo
  */
 
 /** How the upstream wants the badge to appear. */
@@ -391,7 +391,7 @@ function parseDaily(value: unknown, label: string): WorkBuddyPromoWindow[] | und
     if (start === undefined || end === undefined || minutesOfClock(start) === undefined || minutesOfClock(end) === undefined) {
       try {
         console.warn(
-          `[dsh-connect-workbuddy] promotion "${label}": dropped an unreadable daily window `
+          `[dsh-workbuddy-account] promotion "${label}": dropped an unreadable daily window `
           + `(start: ${shapeOf(raw['start'])}, end: ${shapeOf(raw['end'])}); `
           + 'the upstream may have changed the time format',
         )

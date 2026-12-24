@@ -20,7 +20,7 @@
  * `IDENTITY_CLAUSE` breaks the clause internally, which defeats the
  * anywhere-substring gate without adding a line anyone can copy.
  *
- * @module dsh-connect-workbuddy/tests/issue321-rewrite-keeps-break
+ * @module dsh-workbuddy-account/tests/issue321-rewrite-keeps-break
  */
 import { describe, expect, it } from 'vitest'
 import { prepareChatBody } from '../src/upstream.ts'

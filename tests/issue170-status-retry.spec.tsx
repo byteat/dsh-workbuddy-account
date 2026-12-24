@@ -52,7 +52,7 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-const USAGE_PATH = '/plugins/dsh-connect-workbuddy/usage'
+const USAGE_PATH = '/plugins/dsh-workbuddy-account/usage'
 
 /** A minimal but real signed-in body: enough to render the panel body. */
 function usageOf(overrides: Record<string, unknown> = {}): Record<string, unknown> {

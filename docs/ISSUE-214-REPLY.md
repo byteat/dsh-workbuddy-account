@@ -80,8 +80,8 @@ id / 名称 / 窗口（这些老化得慢，而且是「首帧 provider 不为�
 如果你方便，升级后可以这样确认一次（两条应当逐字一致）：
 
 ```
-POST /plugins/dsh-connect-workbuddy/models/refresh?region=global
-GET  /plugins/dsh-connect-workbuddy/usage?region=global
+POST /plugins/dsh-workbuddy-account/models/refresh?region=global
+GET  /plugins/dsh-workbuddy-account/usage?region=global
 ```
 
 以及 `cordis.patch.yml` 的 `regions.global.lastCatalog`：这次三个来源应当一致。

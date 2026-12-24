@@ -1,6 +1,6 @@
 # 隐私与脱敏（Privacy）
 
-> 本文档是 `dsh-connect-workbuddy` 的**唯一权威隐私规则**。改截图、写文档、写 issue 回复、发布新版本前都读一遍。
+> 本文档是 `dsh-workbuddy-account` 的**唯一权威隐私规则**。改截图、写文档、写 issue 回复、发布新版本前都读一遍。
 >
 > **不违反它比修一个新 bug 更重要**：代码缺陷可以打补丁再发一版；一张没打码的截图一旦推上 GitHub 或被 `npm publish` 打包，
 > 就再也收不回来了（npm 的旧 tarball 永久可下载，git 历史可被任何人 clone）。

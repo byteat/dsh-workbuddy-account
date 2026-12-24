@@ -23,7 +23,7 @@
  * including brand-new models — is `unknown` and MUST stay unclassified rather
  * than inheriting a neighbour's answer or the platform flag.
  *
- * @module dsh-connect-workbuddy/native-modality
+ * @module dsh-workbuddy-account/native-modality
  */
 
 /** Documented native input modality for one exact model id. */

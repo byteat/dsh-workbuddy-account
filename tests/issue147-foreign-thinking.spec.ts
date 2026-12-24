@@ -37,7 +37,7 @@
  *   5. text and tool calls are never touched;
  *   6. detection reports only what would actually surface.
  *
- * @module dsh-connect-workbuddy/tests/issue147-foreign-thinking
+ * @module dsh-workbuddy-account/tests/issue147-foreign-thinking
  */
 
 import { describe, expect, it } from 'vitest'

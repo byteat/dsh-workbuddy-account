@@ -26,7 +26,7 @@ function settings(overrides: Partial<WebSettingsService> = {}): WebSettingsServi
 
 describe('takeoverPlan', () => {
   it('pins the host to our provider id', () => {
-    expect(takeoverPlan('dsh-connect-workbuddy-search')).toEqual({ kind: 'set', value: 'dsh-connect-workbuddy-search' })
+    expect(takeoverPlan('dsh-workbuddy-account-search')).toEqual({ kind: 'set', value: 'dsh-workbuddy-account-search' })
   })
 })
 
@@ -60,7 +60,7 @@ describe('restorePlan', () => {
     // After a restart, describe() reports LAST RUN's takeover as the saved user
     // value. Restoring that would set the host right back to our now-unregistered
     // id and break web_search for every route with CONFIGURED_MISSING.
-    const own = 'dsh-connect-workbuddy-search'
+    const own = 'dsh-workbuddy-account-search'
     expect(restorePlan({ user: { searchProvider: own }, base: {} }, own)).toEqual({ kind: 'unset' })
     expect(restorePlan({ user: {}, base: { searchProvider: own } }, own)).toEqual({ kind: 'unset' })
     // A genuinely different user choice must still be restored.
@@ -92,11 +92,11 @@ describe('applyProviderSetting', () => {
   it('writes with the current revision for conflict protection', async () => {
     const mutate = vi.fn(async () => {})
     const svc = settings({ mutate })
-    const applied = await applyProviderSetting(svc, takeoverPlan('dsh-connect-workbuddy-search'))
+    const applied = await applyProviderSetting(svc, takeoverPlan('dsh-workbuddy-account-search'))
     expect(applied).toBe(true)
     expect(mutate).toHaveBeenCalledWith(
       WEB_SETTINGS_NS,
-      [{ op: 'set', path: ['searchProvider'], value: 'dsh-connect-workbuddy-search' }],
+      [{ op: 'set', path: ['searchProvider'], value: 'dsh-workbuddy-account-search' }],
       3,
     )
   })
@@ -118,7 +118,7 @@ describe('applyProviderSetting', () => {
 
 
 describe('takeover ownership decisions (#394)', () => {
-  const own = 'dsh-connect-workbuddy-search'
+  const own = 'dsh-workbuddy-account-search'
 
   it('does not claim an existing own-id: it may be a manual pin', () => {
     expect(providerTakeoverDecision({ user: { searchProvider: own }, base: {} }, own))

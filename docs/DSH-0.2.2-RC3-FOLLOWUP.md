@@ -89,7 +89,7 @@ react                     18.3.1  OK  (^18.2.0)
 
 | 槽位 | kind | 本插件占用者 | 状态 |
 |---|---|---|---|
-| `conversation.input.right` | list | `dsh-connect-workbuddy-composer-credits` order 4 | `active: true` |
+| `conversation.input.right` | list | `dsh-workbuddy-account-composer-credits` order 4 | `active: true` |
 | `conversation.input.model.label` | **single** | 本插件 `priority -105`（压过 trae `-102` / qoder `-101`，两者 `active: false`） | `active: true` |
 | `conversation.composer.dock` | list | `stats-credits` order 10、`cli-live` order 11 | 均 `active: true` |
 | `shell.quota-notice` | chain | 宿主一条 + 本插件一条 | 均 `active: true` |
