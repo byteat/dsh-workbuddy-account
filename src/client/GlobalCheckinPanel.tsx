@@ -65,7 +65,7 @@ const zh = {
   "accounts.count": "{count} 个",
   "accounts.loading": "正在读取账号…",
   "accounts.empty": "没有找到国际版账号",
-  "accounts.emptyHint": "请先在「设置 → WorkBuddy」中登录 WorkBuddy 国际版账号。登录成功后，本插件会自动读取账号列表。",
+  "accounts.emptyHint": "请先在「模型与账号」分区登录 WorkBuddy 国际版账号。登录成功后，本插件会自动读取账号列表。",
   "status.checked": "今日已签 +{credit}",
   "status.pending": "今日待签",
   "status.auth": "登录态失效",
@@ -116,7 +116,7 @@ const zh = {
   "time.tomorrow": "明天 {time}",
   "time.off": "已关闭",
   "time.now": "即将执行",
-  "footer.note": "本插件只负责国际版签到：不切换账号、不写入登录态。若账号登录失效，请到 WorkBuddy 插件中重新登录。",
+  "footer.note": "本插件只负责国际版签到：不切换账号、不写入登录态。若账号登录失效，请到「模型与账号」分区重新登录。",
 };
 
 const en = {
@@ -149,7 +149,7 @@ const en = {
   "accounts.count": "{count} accounts",
   "accounts.loading": "Loading accounts…",
   "accounts.empty": "No international accounts found",
-  "accounts.emptyHint": "Sign in to a WorkBuddy international account in Settings → WorkBuddy first. This plugin will pick up the account list automatically.",
+  "accounts.emptyHint": "Sign in to a WorkBuddy international account in the Models & accounts tab first. This plugin will pick up the account list automatically.",
   "status.checked": "Checked in +{credit}",
   "status.pending": "Pending today",
   "status.auth": "Session expired",
@@ -200,7 +200,7 @@ const en = {
   "time.tomorrow": "Tomorrow {time}",
   "time.off": "Off",
   "time.now": "Due now",
-  "footer.note": "This plugin only does international check-in: it never switches accounts or writes login state. If a session expires, sign in again in the WorkBuddy plugin.",
+  "footer.note": "This plugin only does international check-in: it never switches accounts or writes login state. If a session expires, sign in again in the Models & accounts tab.",
 };
 
 function resolveUrl(path) {

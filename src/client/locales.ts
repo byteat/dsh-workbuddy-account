@@ -12,6 +12,9 @@
 
 export const en = {
   'nav.panel': 'WorkBuddy',
+  'unified.tabsAria': 'WorkBuddy sections',
+  'unified.tabCheckin': 'WorkBuddy AI Check-in',
+  'unified.tabWorkBuddy': 'Models & accounts',
   'row.iconStyleLead': 'Appearance — what the plugin looks like, not what it may do.',
   'row.iconStyleLabel': 'Icon style',
   'row.iconStyleHint': 'Takes effect on the click in the sidebar, the page header and the panel. The default is this plugin\'s own icon; the alternative skin follows the theme\'s text colour. The choice is stored in this browser only.',
@@ -987,6 +990,9 @@ export type WorkBuddySettingsKey = keyof typeof en
 
 export const zh: Record<WorkBuddySettingsKey, string> = {
   'nav.panel': 'WorkBuddy',
+  'unified.tabsAria': 'WorkBuddy 功能分区',
+  'unified.tabCheckin': 'WorkBuddy Ai签到',
+  'unified.tabWorkBuddy': '模型与账号',
   'row.iconStyleLead': '外观 —— 插件长什么样，不是它能做什么。',
   'row.iconStyleLabel': '图标样式',
   'row.iconStyleHint': '点一下立即应用到侧边栏、页头与面板。默认是本插件自己的图标；另一个皮肤跟随主题的文字颜色。选择只存在当前浏览器里。',

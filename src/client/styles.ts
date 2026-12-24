@@ -1799,6 +1799,26 @@ export const WORKBUDDY_CARD_CSS = `
   border:1px solid var(--dsw-alias-border-l2,#3a3d45);
 }
 
+/* ---- 单一设置入口的统一外观（签到风格）--------------------------------------
+   两个设置入口合并后，外壳采用国际版签到面板的 token：14px 圆角卡片、细描边、
+   10px 圆角按钮与分段切换。所有规则都限定在 .dswba-unified-* 下，避免改动
+   WorkBuddyCard 在插件页/侧边栏页的既有布局，也不动它内部的类名与结构。 */
+.dswba-unified-settings{display:flex;flex-direction:column;gap:12px;width:100%;box-sizing:border-box;color:inherit}
+.dswba-unified-tabs{display:flex;gap:6px;flex-wrap:wrap;padding:6px;border:1px solid var(--dsw-alias-border-l2,rgba(128,128,128,.22));border-radius:14px;background:var(--dsw-alias-bg-layer-2,rgba(128,128,128,.06))}
+.dswba-unified-tab{appearance:none;font:inherit;cursor:pointer;flex:1 1 180px;border:1px solid transparent;border-radius:10px;padding:8px 14px;font-size:13px;font-weight:550;line-height:1.2;color:var(--dsw-alias-label-secondary,rgba(128,128,128,.95));background:transparent;transition:background .15s,border-color .15s,color .15s;white-space:nowrap}
+.dswba-unified-tab:hover:not(.dswba-unified-tab-active){background:var(--dsw-alias-bg-layer-3,rgba(128,128,128,.1))}
+.dswba-unified-tab-active{border-color:rgba(47,124,246,.35);background:rgba(47,124,246,.12);color:var(--dsw-alias-brand-primary,#2F7CF6)}
+.dswba-unified-panel[hidden]{display:none}
+.dswba-unified-workbuddy{border:1px solid var(--dsw-alias-border-l2,rgba(128,128,128,.22));border-radius:14px;background:var(--dsw-alias-bg-layer-2,rgba(128,128,128,.06));padding:14px 16px}
+.dswba-unified-workbuddy .dsm-workbuddy-settings-head{display:flex;flex-direction:row;align-items:center;gap:12px;flex-wrap:wrap;border-radius:13px;padding:12px 14px;background:var(--dsw-alias-bg-layer-3,rgba(128,128,128,.1))}
+.dswba-unified-workbuddy .dsm-workbuddy-page-title{font-size:18px;font-weight:650;line-height:1.35}
+.dswba-unified-workbuddy .dsm-workbuddy-page-desc{font-size:13px;line-height:1.55;flex:1 1 260px;min-width:0;color:var(--dsw-alias-label-secondary,rgba(128,128,128,.95))}
+.dswba-unified-workbuddy .dsm-workbuddy-page-body .dsm-workbuddy-usage{--dsm-workbuddy-surface:var(--dsw-alias-bg-layer-2,rgba(128,128,128,.06));padding:12px 0 0;border:0;border-radius:0;background:transparent}
+.dswba-unified-workbuddy .dsm-workbuddy-tabs{gap:10px}
+.dswba-unified-workbuddy .dsm-workbuddy-tab-cell{border-radius:13px;padding:10px 12px;background:var(--dsw-alias-bg-layer-2,rgba(128,128,128,.06));border:1px solid var(--dsw-alias-border-l2,rgba(128,128,128,.22))}
+.dswba-unified-workbuddy .dsm-workbuddy-panels{margin:0;gap:6px;border:1px solid var(--dsw-alias-border-l2,rgba(128,128,128,.22));border-bottom:1px solid var(--dsw-alias-border-l2,rgba(128,128,128,.22));border-radius:10px;background:var(--dsw-alias-bg-layer-2,rgba(128,128,128,.06));padding:4px}
+.dswba-unified-workbuddy .dsm-workbuddy-panel-tab{border-radius:8px;padding:6px 12px;font-size:13px}
+.dswba-unified-workbuddy .dsm-btn{border-radius:10px;font-size:13px;font-weight:550}
 ` + seriesLayoutCss('workbuddy')
 /**
  * Composer credit readout styles, injected by the readout component itself.

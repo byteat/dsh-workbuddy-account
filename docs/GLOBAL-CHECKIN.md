@@ -9,7 +9,7 @@
 | 覆盖范围 | `$DSH_HOME/workbuddy-vault/global/*.json` 中全部国际版账号（`workbuddy.ai` / `codebuddy.ai`），通过上游 `WorkBuddyCredentialStore` 只读枚举；不切换账号，不刷新或轮换 token |
 | 自动时机 | 本地时间 `checkinHour:00` 为中心 ±30 分钟内按本地日期 + 设备盐确定性随机取一次；启动补签，失败每 `retryMinutes` 重试；当天已签即止 |
 | 已签即止 | 当天已确认签到只刷新可用积分（`fetchCredits`），不再请求签到状态或领取 |
-| 设置页 | 设置 →「WorkBuddy Ai签到」：今日已签 x/y、今日签到积分、可用积分合计、下次自动签到、账号卡片（状态/可用积分/连续天数/本月累计天数/登录态有效日期/失败原因）、行内签到、立即全部签到、刷新状态、签到设置、签到记录 |
+| 设置页 | 设置 →「WorkBuddy」→「WorkBuddy Ai签到」分区：今日已签 x/y、今日签到积分、可用积分合计、下次自动签到、账号卡片（状态/可用积分/连续天数/本月累计天数/登录态有效日期/失败原因）、行内签到、立即全部签到、刷新状态、签到设置、签到记录；同页「模型与账号」分区保留原 WorkBuddy 全部功能 |
 | 签到设置 | `autoCheckin`、`checkinHour`、`retryMinutes`、`minSpacingMs`、`includeAccountIds`、`excludeAccountIds`、`allowDesktopGlobalCheckin` |
 | Agent 工具 | `dsh_workbuddy_account`，`action=status|checkin`，可选 `accountId` |
 | CLI | `dsh-workbuddy-account checkin [--status] [--account <id>] [--json]`；`status` / `doctor` 同时输出凭据与设备诊断 |

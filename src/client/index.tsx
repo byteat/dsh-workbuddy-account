@@ -47,13 +47,11 @@ import { en, zh } from './locales.ts'
 import type { WorkBuddySettingsKey } from './locales.ts'
 import { PluginIcon } from './plugin-icon.tsx'
 import {
-  CheckGlyph,
-  CheckinPanel,
   NS as globalCheckinLocaleNs,
-  SECTION_ID as globalCheckinSectionId,
   en as globalCheckinEn,
   zh as globalCheckinZh,
 } from './GlobalCheckinPanel.tsx'
+import { UnifiedSettingsPanel } from './UnifiedSettingsPanel.tsx'
 import {
   setSidebarPanelWanted, sidebarPanelWanted, subscribeSidebarPanelWanted,
 } from './panel-switch.ts'
@@ -225,7 +223,8 @@ export function apply(ctx: WorkBuddyClientContext): void {
     const namespace = 'settings.workbuddy'
     ctx.effect(() => ctx.locale.register(namespace, { zh, en }), 'dsh-workbuddy-account: settings copy')
     const t = ctx.locale.bind(namespace) as WorkBuddyCardInjected['t']
-    // 「WorkBuddy Ai签到」独立设置页，沿用合并前签到插件的文案命名空间。
+    // 「WorkBuddy Ai签到」的文案仍由合并前签到插件的命名空间提供，
+    // 但不再单独注册导航入口：与 WorkBuddy 卡片共用一个设置页。
     ctx.effect(
       () => ctx.locale.register(globalCheckinLocaleNs, { zh: globalCheckinZh, en: globalCheckinEn }),
       'dsh-workbuddy-account: global check-in copy',
@@ -316,28 +315,12 @@ export function apply(ctx: WorkBuddyClientContext): void {
       try {
         return ctx.slots.inject('settings.section' as never, () => {
           const disposers: Array<() => void> = []
-          // 「WorkBuddy Ai签到」: same plugin bundle, own settings nav row.
-          disposers.push((ctx.slots as unknown as {
-            register(options: {
-              name: string
-              id: string
-              order: number
-              label: () => string
-              locale: string
-              inject: () => { t: (key: string) => string, surface: 'settings' }
-            }, component: unknown): () => void
-          }).register({
-            name: 'settings.section',
-            id: globalCheckinSectionId,
-            order: 36,
-            label: () => checkinT('nav.panel'),
-            locale: globalCheckinLocaleNs,
-            inject: () => ({ t: checkinT, surface: 'settings' }),
-          }, CheckinPanel))
-          const injected = (): WorkBuddyCardInjected & { surface: 'settings' } =>
+          // ONE section for both jobs: 国际版签到与 WorkBuddy 模型/账号共用
+          // `WORKBUDDY_SETTINGS_SECTION_ID`，页面内由 UnifiedSettingsPanel 分段切换。
+          const injected = (): WorkBuddyCardInjected & { checkinT: (key: string) => string; surface: 'settings' } =>
             settingsScope === undefined
-              ? { t, surface: 'settings' as const }
-              : { t, settingsScope, surface: 'settings' as const }
+              ? { t, checkinT, surface: 'settings' as const }
+              : { t, checkinT, settingsScope, surface: 'settings' as const }
 
           disposers.push((ctx.slots as unknown as {
             register(
@@ -347,7 +330,7 @@ export function apply(ctx: WorkBuddyClientContext): void {
                 order: number
                 label: () => string
                 locale: string
-                inject: () => WorkBuddyCardInjected & { surface: 'settings' }
+                inject: () => WorkBuddyCardInjected & { checkinT: (key: string) => string; surface: 'settings' }
               },
               component: unknown,
             ): () => void
@@ -358,7 +341,7 @@ export function apply(ctx: WorkBuddyClientContext): void {
             label: () => t('nav.panel'),
             locale: namespace,
             inject: injected,
-          }, WorkBuddyCard))
+          }, UnifiedSettingsPanel))
 
           // The glyph, addressed by the SAME id. A separate `inject` call is
           // correct here (its own slot, its own declaration); the pairing that
@@ -383,23 +366,6 @@ export function apply(ctx: WorkBuddyClientContext): void {
                 })
               })
               disposers.push(iconDisposer)
-              const checkinIconDisposer = (ctx.slots as unknown as {
-                register(options: { name: string; id: string; locale: string }, component: unknown): () => void
-              }).register({
-                name: 'settings.section.icon',
-                id: globalCheckinSectionId,
-                locale: globalCheckinLocaleNs,
-              }, (iconProps: { size?: number; active?: boolean } | undefined) => {
-                const edge = typeof iconProps?.size === 'number' ? iconProps.size : 16
-                return h('span', {
-                  style: {
-                    width: edge, height: edge, display: 'inline-flex',
-                    alignItems: 'center', justifyContent: 'center',
-                    opacity: iconProps?.active === false ? 0.72 : 1,
-                  },
-                }, h(CheckGlyph, { size: edge }))
-              })
-              disposers.push(checkinIconDisposer)
               return iconDisposer
             })
             if (typeof iconInject === 'function') disposers.push(iconInject)
