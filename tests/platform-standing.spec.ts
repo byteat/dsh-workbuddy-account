@@ -63,6 +63,8 @@ describe('platform standing', () => {
     // this section existed — scattered mentions were exactly the gap).
     expect(zh).toContain('一等目标平台')
     expect(en).toContain('first-class target')
+    expect(zh).toContain('macOS 是一等目标平台')
+    expect(en).toContain('macOS is a first-class target')
 
     // The cross-reference must survive: the READMEs defer the details to the
     // register, so a renamed register would otherwise leave a dead link.

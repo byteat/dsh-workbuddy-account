@@ -20,7 +20,7 @@ A [DeepSeek Harness (DSH)](https://github.com/deepseek-ai/deepseek-harness) bund
 
 ### Icon style
 
-At the bottom of the **Capabilities** tab in Settings, choose an icon style. The default is this plugin's own icon; the alternative skin follows the theme's text colour. The sidebar, page header and panel update immediately, and the choice is stored in the current browser — other browsers keep their own.
+At the bottom of the **Capabilities** tab in Settings, choose an icon style. The default is the Claude-style icon; the alternative is the plugin's original bitmap icon. The sidebar, page header and panel update immediately, and the choice is stored in the current browser — other browsers keep their own.
 
 
 ## Risk notice
@@ -329,7 +329,7 @@ DSH's shipped gate (`evaluatePluginCompatibility` in `packages/boot/app-boot/src
 
 > The upper bound is written `<0.4.0-0`, not `<0.4.0`: **every DSH tag to date is a prerelease** (`-alpha.N` / `-rc.N`), so `<0.4.0` alone would admit the entire unverified `0.4.0-alpha.1` / `0.4.0-rc.1` line, leaving the guardrail inert — exactly the defect shape 2.1.2 fixes. `tests/dsh-line.spec.ts` guards this contract, including the prerelease cliff.
 
-> 🪟 **Platform support: Windows, macOS, and Linux are supported side by side.** **Windows is a first-class target**, not an afterthought: CI runs the full suite on `windows-latest`, and four areas carry Windows-specific branches with their own tests — credential paths, process heartbeat, desktop-app executable lookup, and settings writes. **When fixing a defect that only reproduces on Windows, the Windows reporter's field evidence and an encryption vector captured from a real Windows install are what the fix is judged against** (see the 2.0.6 / 2.0.11 / 2.0.12 sections of [CHANGELOG](CHANGELOG.md)). See the [Platform support](#platform-support) section for the per-platform differences and known limitations.
+> 🪟 **Platform support: macOS is a first-class target**, with Windows and Linux supported side by side.** The plugin is built and verified on a real Mac for macOS; CI runs the full suite on `windows-latest` and `ubuntu-latest`, and four areas carry Windows-specific branches with their own tests — credential paths, process heartbeat, desktop-app executable lookup, and settings writes. **When fixing a defect that only reproduces on Windows, the Windows reporter's field evidence and an encryption vector captured from a real Windows install are what the fix is judged against** (see the 2.0.6 / 2.0.11 / 2.0.12 sections of [CHANGELOG](CHANGELOG.md)). See the [Platform support](#platform-support) section for the per-platform differences and known limitations.
 
 Prerequisite: the WorkBuddy desktop app is installed and signed in (the plugin reuses the app's sign-in state).
 
@@ -412,7 +412,7 @@ Details (how the market index and the pnpm window each stop you, and both ways t
 
 ## Platform support
 
-All three platforms are supported targets; the differences below are **implementation facts**, not polite ways of saying "not yet supported". To change this section, change [`docs/WINDOWS.md`](docs/WINDOWS.md) too — that file is where platform-related constraints are registered.
+**macOS is a first-class target**; all three platforms are supported targets, and the differences below are **implementation facts**, not polite ways of saying "not yet supported". To change this section, change [`docs/WINDOWS.md`](docs/WINDOWS.md) too — that file is where platform-related constraints are registered.
 
 | Aspect | Windows | macOS | Linux |
 | --- | --- | --- | --- |
@@ -422,7 +422,7 @@ All three platforms are supported targets; the differences below are **implement
 | Child-process window | **`windowsHide` is required**: the host itself has no console (it is a GUI process), so without it every probe flashes a visible black window on screen | Not applicable (the option only takes effect on Windows) | Not applicable |
 | Transient settings-file contention | **Does hit it**: an antivirus scanner / OneDrive / an editor locking the profile's `cordis.patch.yml` briefly makes the rename replace fail, and `@deepseek-ai/dsh-atomic-write`'s retries are enabled **only on `win32`** | Does not: POSIX rename replaces outright, so the same code never enters the retry branch | Same as macOS |
 | Credential vault file permissions | **`mode: 0o600` has no effect**, because permissions come from the inherited DACL → the plugin hardens the directory and file with `icacls` around each write (owner / SYSTEM / Administrators only). `doctor` reads it back and reports `protected` / `exposed` / `unverified` | Enforced by `mode 0600` | Enforced by `mode 0600` |
-| CI coverage | `windows-latest`, full suite | The developer's own Mac | `ubuntu-latest`, full suite |
+| CI / verification coverage | `windows-latest`, full suite | First-class target: developer's Mac, real-machine verification plus test suite | `ubuntu-latest`, full suite |
 
 **WSL — the "Linux process, Windows ecosystem" combination**: when DSH runs inside WSL and the WorkBuddy desktop app lives on the Windows host, the plugin resolves **execution platform** and **host environment** separately (`src/host-environment.ts`). Drive letters and mount points come from the drvfs entries in `/proc/mounts` (never a hard-coded `/mnt/c`, so a custom automount root and multiple drives both work); the credential directory, the desktop executable and the SDK directory are discovered on the Windows side; and the worker child process runs on the desktop app's own executable as a Windows Node runtime, with `WSLENV` carrying the variables across the interop boundary. Zero configuration is the goal; `WORKBUDDY_AUTH_FILE` / `WORKBUDDY_APP_EXECUTABLE` / `WORKBUDDY_TURING_SDK_DIR` remain as explicit overrides for the cases discovery cannot reach.
 

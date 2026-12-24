@@ -408,7 +408,7 @@ uin <B> (<账号乙>): catalog HTTP 200, 28 models, 16 cli, credits total=0
 - 卡片内可直接指定 `authFile` 路径，不必手改配置文件
 - `doctor` 命令输出每个候选路径的命中情况
 
-> **平台口径（长期）**：Windows、macOS、Linux **三者并列支持**，且 **Windows 是一等目标平台**——它有专属分支、专属静默故障，且这些故障在 macOS 开发机上**不可能复现**。因此平台相关约束的登记处是 [`WINDOWS.md`](WINDOWS.md)：任何改动 Windows 行为的提交必须同步更新该文件，README 的「平台支持」一节与两份 README 也随之保持一致。改动的默认考量面包含 Windows（检查清单见 `WINDOWS.md` §4）。
+> **平台口径（长期）**：Windows、macOS、Linux **三者并列支持**，且 **macOS 是一等目标平台**（Windows 保留专属分支并完整支持）、专属静默故障，且这些故障在 macOS 开发机上**不可能复现**。因此平台相关约束的登记处是 [`WINDOWS.md`](WINDOWS.md)：任何改动 Windows 行为的提交必须同步更新该文件，README 的「平台支持」一节与两份 README 也随之保持一致。改动的默认考量面包含 Windows（检查清单见 `WINDOWS.md` §4）。
 
 ### 3.4 其他体验点
 

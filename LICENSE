@@ -1,12 +1,18 @@
 MIT License
 
-Copyright (c) 2026 LaoDing
-Copyright (c) 2026 byteat (fork modifications: dsh-workbuddy-account)
+Copyright (c) 2026 LaoDing (original dsh-connect-workbuddy)
+Copyright (c) 2026 workbuddy-global-checkin contributors (workbuddy-global-checkin module)
+Copyright (c) 2026 byteat (fork modifications and dsh-workbuddy-account)
 
-This project is a fork of dingminhua/dsh-connect-workbuddy (v5.43.1), extended
-with the international all-accounts daily check-in merged from
-workbuddy-global-checkin (v1.3.1), unified check-in engine and settings surface
-for both regions, and renamed to dsh-workbuddy-account.
+Third-party copyright notices and attributions retained in this project:
+- Original dsh-connect-workbuddy (https://github.com/dingminhua/dsh-connect-workbuddy):
+  MIT License, Copyright (c) 2026 LaoDing.
+- Merged daily-check-in module from workbuddy-global-checkin (v1.3.1):
+  MIT License, Copyright (c) 2026 workbuddy-global-checkin contributors.
+- This repository (byteat/dsh-workbuddy-account) is a fork of
+  dingminhua/dsh-connect-workbuddy (v5.43.1) with that check-in module merged,
+  a unified check-in engine and settings surface for both regions, and renamed
+  to dsh-workbuddy-account. All fork modifications are licensed under MIT.
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal

@@ -92,7 +92,7 @@ dsh plugin --profile desktop exec dsh-workbuddy-account doctor   # 第一行确�
 
 更多能力（模型可用性测试、排队位次、福利领取、扫码登录、凭据导入导出、渠道校验兜底等）见[功能特性全文](docs/README/02-功能特性.md)。
 
-**图标样式**：在设置页「能力」tab 最下方选择，默认是本插件图标，另一个皮肤跟随主题文字颜色；选择立即应用到侧边栏、页头和面板，保存在当前浏览器（其他浏览器需单独设置）。
+**图标样式**：在设置页「能力」tab 最下方选择，默认是 Claude 风格图标，另一个选项是本插件原图标；选择立即应用到侧边栏、页头和面板，保存在当前浏览器（其他浏览器需单独设置）。
 
 ## 文档索引
 
@@ -129,12 +129,11 @@ dsh plugin --profile desktop exec dsh-workbuddy-account doctor   # 第一行确�
 - [隐私与脱敏](docs/README/14-隐私与脱敏.md) — 无遥测承诺与仓库脱敏规则
 - [致谢](docs/README/18-致谢.md) — 参照项目与许可证
 
-第三方依赖合规说明见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)，许可证见下方。
+第三方依赖合规说明见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。本项目采用 MIT 许可证（见 [LICENSE](LICENSE)），并保留上游 `dingminhua/dsh-connect-workbuddy`（LaoDing）与合并的 `workbuddy-global-checkin` 模块贡献者的原始版权声明；fork 修改版权归 byteat 所有。
 
 ## 平台支持
 
-Windows、macOS、Linux 都是受支持目标，**Windows 是一等目标平台**：CI 在 `windows-latest`
-跑完整套件，凭据路径、进程心跳、App 定位、设置写入四处都有 Windows 专属分支与测试。
+Windows、macOS、Linux 都是受支持目标，**macOS 是一等目标平台**：插件在本机 macOS 上真机运行与实测验证；Windows 与 Linux 由 CI 跑完整套件，凭据路径、进程心跳、App 定位、设置写入保留 Windows 专属分支与测试。
 各平台差异与已知限制见[平台支持](docs/README/09-平台支持.md)，平台约束登记处见
 [`docs/WINDOWS.md`](docs/WINDOWS.md)。
 

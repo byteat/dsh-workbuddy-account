@@ -7,23 +7,20 @@ const storageKey = 'dsh-workbuddy-account.icon-style'
 const changeEvent = storageKey + '.changed'
 
 /**
- * OUR OWN ICON IS THE DEFAULT.
+ * THE CLAUDE-STYLE ICON IS THE DEFAULT (user request, 1.0.3).
  *
- * The visitor who opens the card never asked for a different glyph: the LD mark is
- * what the sidebar, the page header and the panel drew before this preference
- * existed, and it is the shape this plugin is recognised by. An alternate skin is
- * a CHOICE, so it has to be chosen — shipping the alternate as the default would
- * repaint an identity the user never asked to change, which is the same mistake as
- * a plugin rewriting another plugin's label.
+ * A visitor who has never touched the icon preference gets the Claude-style
+ * starburst; the plugin's original LD bitmap is the opt-in alternative. The
+ * choice is still local to this browser and never touches account or provider
+ * settings.
  *
- * `'original'` is therefore also the fallback for a browser that stores nothing
- * (`getItem` throws behind a blocked-storage policy) and the value the server
- * snapshot reports, so the first paint and the hydrated paint agree.
+ * `'claude'` is also the fallback when storage is empty or blocked and the server
+ * snapshot value, so the first paint and the hydrated paint agree.
  */
-export const DEFAULT_ICON_STYLE: IconStyle = 'original'
+export const DEFAULT_ICON_STYLE: IconStyle = 'claude'
 
 /** The other one, derived so the default is stated exactly ONCE. */
-const ALTERNATE_ICON_STYLE: IconStyle = DEFAULT_ICON_STYLE === 'original' ? 'claude' : 'original'
+const ALTERNATE_ICON_STYLE: IconStyle = (DEFAULT_ICON_STYLE as IconStyle) === 'original' ? 'claude' : 'original'
 
 /**
  * Appearance is local to this browser; account and provider settings are untouched.

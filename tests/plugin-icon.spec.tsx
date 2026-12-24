@@ -51,34 +51,34 @@ describe('plugin icon preference', () => {
     return found
   }
 
-  it('starts on our own icon, and only an explicit choice switches to the other style', async () => {
+  it('starts on the Claude-style icon by default, and only an explicit choice switches to the original icon', async () => {
     const element = await mount()
-    expect(iconStyleSnapshot(), 'nothing stored means our own icon').toBe('original')
-    expect(element.querySelector('img.live-icon'), 'the default paints the LD mark').not.toBeNull()
-    expect(element.querySelector('svg.live-icon')).toBeNull()
-
-    await act(async () => { radio(element, 'claude').click() })
-    expect(iconStyleSnapshot()).toBe('claude')
-    expect(element.querySelector('svg.live-icon'), 'the alternate is an svg so it can inherit the skin').not.toBeNull()
+    expect(iconStyleSnapshot(), 'nothing stored means the Claude-style icon').toBe('claude')
+    expect(element.querySelector('svg.live-icon'), 'the default paints the Claude starburst').not.toBeNull()
     expect(element.querySelector('img.live-icon')).toBeNull()
 
-    const remounted = await mount()
-    expect(remounted.querySelector('svg.live-icon'), 'the choice survives a remount').not.toBeNull()
+    await act(async () => { radio(element, 'original').click() })
+    expect(iconStyleSnapshot()).toBe('original')
+    expect(element.querySelector('img.live-icon'), 'the original LD bitmap is an img').not.toBeNull()
+    expect(element.querySelector('svg.live-icon')).toBeNull()
 
-    await act(async () => { setIconStyle('original') })
-    expect(element.querySelector('img.live-icon')).not.toBeNull()
-    expect(remounted.querySelector('img.live-icon')).not.toBeNull()
+    const remounted = await mount()
+    expect(remounted.querySelector('img.live-icon'), 'the choice survives a remount').not.toBeNull()
+
+    await act(async () => { setIconStyle('claude') })
+    expect(element.querySelector('svg.live-icon')).not.toBeNull()
+    expect(remounted.querySelector('svg.live-icon')).not.toBeNull()
   })
 
   it('keeps the previous choice and reports a browser storage refusal', async () => {
     const element = await mount()
     vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('denied') })
-    await act(async () => { radio(element, 'claude').click() })
+    await act(async () => { radio(element, 'original').click() })
     expect(element.querySelector('[role="alert"]')?.textContent).toBe('row.iconStyleSaveFailed')
     // A refused write must leave BOTH halves alone: the value it reports and the
-    // glyph on screen stay on our own icon, so the card never claims a preference
+    // glyph on screen stay on the default Claude-style icon, so the card never claims a preference
     // it could not store.
-    expect(iconStyleSnapshot()).toBe('original')
-    expect(element.querySelector('img.live-icon')).not.toBeNull()
+    expect(iconStyleSnapshot()).toBe('claude')
+    expect(element.querySelector('svg.live-icon')).not.toBeNull()
   })
 })
