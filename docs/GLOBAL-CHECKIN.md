@@ -1,6 +1,6 @@
 # WorkBuddy Ai签到（国内版 / 国际版统一签到引擎）
 
-由 `workbuddy-global-checkin` 1.3.1 合并入本插件；v5.48.1 起签到引擎泛化为 `region: cn | global`，国内版与国际版使用同一套策略、同一套设置页与同一个写入者，不再保留第二套插件、定时器或旧 CN 账号池签到链路。
+国内版与国际版使用同一套签到引擎（`region: cn | global`）、同一套设置页与同一个写入者，不保留第二套插件、定时器或旧 CN 账号池签到链路。
 
 ## 功能
 
@@ -17,14 +17,14 @@
 | 状态 | `$DSH_HOME/dsh-workbuddy-account/cn-checkin.json` 与 `global-checkin.json`；国际版首次运行自动迁移旧 `workbuddy-global-checkin/state.json`（不删旧文件） |
 | 定时器 | 复用插件既有 `scheduleAutoCheckin` / `stopAutoCheckin` 单一定时框架，每区一个逻辑槽、各自独立 tick，不另起常驻 `setInterval`；旧 CN 账号池 `autoCheckin` 定时器与 `checkinAllAccounts` 批量链路已移除 |
 
-## 与上游 5.43.1 的写权限口径（一致）
+## 写权限口径
 
-上游 `dingminhua/dsh-connect-workbuddy` v5.43.1（#491 / #492 / PR #493）将所有写操作限制为 `owner=plugin`，`desktop` / `import` 凭据仅保留只读查询，以防桌面端被登出。
+仅 `owner=plugin` 的插件 OAuth 凭据可以执行写操作；`desktop` / `import` 凭据仅保留只读查询，以防桌面端被登出。
 
-本 fork 完全对齐这一门禁，不再保留桌面/导入凭据的签到例外：
+插件严格执行这一门禁，不保留桌面/导入凭据的签到例外：
 
 - **国内版与国际版的账号池候选只取 `owner=plugin`**：两区的账号列表、签到、测试、兑换、点亮均只列出插件 OAuth 登录保存的凭据；`desktop` / `import` 凭据不进入候选、不执行任何写操作。
-- **账号池「签到勾选的账号」与设置页按钮驱动同一引擎**：前者只签到池内有效成员（`accountIds` 限定），后者作用于当前区域全部插件账号；两者共享同一状态文件与同一把运行锁，不会重复领取。
+- **设置页「立即全部签到」与「兑换/点亮/测试所有账号」由同一引擎驱动**：签到作用于当前区域全部插件账号，批量按钮作用域通过 `scope=all` 覆盖当前区域全部 `owner=plugin` 账号；共享同一状态文件与同一把运行锁，不会重复领取。
 - **CN 侧统计与聊天 shim 的桌面凭据读取保持不变**：统计、模型目录与请求路由仍按既有口径工作。
 
 **如何获得插件态账号（两区相同的三步引导）**

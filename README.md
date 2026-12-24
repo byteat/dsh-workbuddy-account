@@ -28,13 +28,14 @@
 
 插件本身不提供账号、不共享凭据、不绕过计费：每次调用都消耗**你自己账号**的额度，按上游给出的倍率真实扣费，插件从不修改账号状态。
 
-## 5.48.3 合并变更
+## 1.0.0 首个正式版
 
-基于 `dingminhua/dsh-connect-workbuddy` v5.43.1，合并 `workbuddy-global-checkin` v1.3.1 并整体改名为 `dsh-workbuddy-account`。凭据库、设备盐、billing 请求头、调度框架与路由全部复用，不保留第二套插件、定时器或状态文件。详见[国际版全账号每日签到](docs/GLOBAL-CHECKIN.md)与 [RELEASE_NOTES.md](RELEASE_NOTES.md)。
+`dsh-workbuddy-account` 把本机登录的 WorkBuddy 模型（国内版与国际版）接入 DeepSeek Harness：单一设置入口、统一签到引擎、插件 OAuth 账号池、实时积分倍率与每日自动签到。凭据库、设备盐、billing 请求头与调度框架统一复用，不保留第二套插件、定时器或状态文件。详见[国际版全账号每日自动签到](docs/GLOBAL-CHECKIN.md)与 [RELEASE_NOTES.md](RELEASE_NOTES.md)。
 
-v5.45.0 起设置页两个入口合并为一个（「WorkBuddy」），整体按国际版签到风格统一。v5.48.1 起：国内版与国际版都只使用插件 OAuth 登录账号，并共用同一套签到引擎（各自状态文件、随机时刻、补签与重试，「已签即止」）；页头只保留独占一行的「每天自动签到」开关与说明，四张信息卡片合并两区数据并附分区明细，「刷新状态」一次刷新两区，签到时间/重试间隔等相同设置合并为页面靠下的「通用设置」一处生效；区域 tab 与六个子页签的选中态已修复。v5.46.0 修复上游 #501 的批量按钮静默跳过提示；v5.48.0 修复开关保存、底部保存栏裁切与已签账号重复签到。只读保护与写权限口径均不变。
-
-写权限与上游 5.43.1（#491 / #492 / PR #493）完全一致：仅 `owner=plugin` 的 OAuth 凭据可执行写操作。国内版与国际版的账号池、签到、兑换、点亮与测试都只列出插件 OAuth 登录账号，桌面端/导入凭据只读，避免桌面端被登出；CN 侧统计与聊天路由的桌面凭据读取不变。两个区域的设置页都始终显示三步引导：点击「扫码登录」→ 在浏览器授权页登录或切换账号 → 登录态自动保存并按 uid/domain 去重加入对应区域账号池，旧登录不丢失。
+- **单一设置入口**：国内版 / 国际版两个供应商在同一页签切换，统一签到风格界面；四张信息卡片汇总两区今日已签、今日签到积分、可用积分合计与自动签到状态；「每天自动签到」开关独占一行，「立即全部签到」「刷新状态」「兑换所有账号」「点亮所有账号」「测试所有账号」「重新检测所有账号」六个等宽按钮均匀排列并带悬停说明卡片；相同设置合并为「通用设置」一处生效，区域独有设置按「国内版 / 国际版」分别读写。
+- **两区统一签到引擎**：插件 OAuth 账号按本地时间 ±30 分钟随机时刻执行、启动补签、失败重试、已签即止；签到记录合并显示两区并标注来源。
+- **插件态账号与 OAuth 引导**：两区只使用 `owner=plugin` 的 OAuth 凭据执行写操作，桌面端/导入凭据只读，避免桌面端被登出；两个区域始终显示三步引导「扫码登录 → 浏览器授权或切换账号 → 登录态自动保存、按 uid/domain 去重加入账号池」，旧登录不丢失。CN 侧统计与聊天路由的桌面凭据读取不变。
+- **全量导入导出**：一次导出国内版与国际版全部账户与所有设置项（共享设置、区域配置、签到状态与设备盐），导入按区域写回、去重、保留旧登录，兼容旧格式。
 
 ## 风险提示
 
@@ -51,7 +52,7 @@ v5.45.0 起设置页两个入口合并为一个（「WorkBuddy」），整体按
 dsh plugin --profile desktop add github:byteat/dsh-workbuddy-account
 
 # 或安装对应版本的 Release 预构建包（安装后需重启 DSH）
-dsh plugin --profile desktop add https://github.com/byteat/dsh-workbuddy-account/releases/download/v5.48.3/dsh-workbuddy-account-5.48.3.tgz
+dsh plugin --profile desktop add https://github.com/byteat/dsh-workbuddy-account/releases/download/v1.0.0/dsh-workbuddy-account-1.0.0.tgz
 
 dsh plugin --profile desktop exec dsh-workbuddy-account doctor   # 第一行确认版本
 ```

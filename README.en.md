@@ -31,13 +31,14 @@ It is worth stating what this plugin is actually for: **saving you the trip back
 
 It depends on the WorkBuddy client's own endpoints (not a public API), so the plugin may need to follow along when upstream changes them — that is normal for a tool of this kind, and it is the reason this notice exists. **Judge the account risk yourself before deciding to install.**
 
-## 5.48.3 merge notes
+## 1.0.0 first stable release
 
-Forked from `dingminhua/dsh-connect-workbuddy` v5.43.1 with `workbuddy-global-checkin` v1.3.1 merged in and renamed to `dsh-workbuddy-account`. Credential vault, device salt, billing headers, scheduler, routes and state are shared — no second plugin, timer or state file. See [docs/GLOBAL-CHECKIN.md](docs/GLOBAL-CHECKIN.md) and [RELEASE_NOTES.md](RELEASE_NOTES.md).
+`dsh-workbuddy-account` connects locally signed-in WorkBuddy models (CN and international) to DeepSeek Harness: one Settings entry, one unified check-in engine, plugin OAuth account pools, live credit multipliers and daily automatic check-in. Credential vault, device salt, billing headers and scheduler are shared — no second plugin, timer or state file. See [docs/GLOBAL-CHECKIN.md](docs/GLOBAL-CHECKIN.md) and [RELEASE_NOTES.md](RELEASE_NOTES.md).
 
-Since v5.45.0 the two Settings entries are merged into one (「WorkBuddy」), restyled after the international check-in panel. Since v5.48.1 both regions use plugin OAuth accounts only and share ONE check-in engine (per-region state files, daily target, catch-up and retries, "already checked in → stop"); the header keeps only the dedicated "Daily auto check-in" switch row with its hint, four summary cards combine both regions with per-region breakdown, "Refresh status" refreshes both regions in one click, and identical settings (target hour, retry interval, scope) are merged into one lower "General settings" block. The active region tab and the six sub-tab pills are restyled so the selection is unambiguous. v5.46.0 fixed the silent skipped batch buttons of upstream #501; v5.48.0 fixed the switch save path, bottom bar clipping and re-checking already checked-in accounts. All read-only protections and write-gate rules stay intact.
-
-Write permissions match upstream 5.43.1 (#491 / #492 / PR #493): only `owner=plugin` OAuth credentials can write. Both regions' account pools list only plugin OAuth accounts; desktop/import credentials stay read-only and never check in, redeem, activate or test, so the desktop app is never signed out. CN statistics and chat shim desktop reads are unchanged. Both regions always show a 3-step guide: click 「扫码登录」 → sign in or switch accounts on the browser authorization page → the session is saved and deduplicated by uid/domain into that region's pool automatically while older logins stay.
+- **Single Settings entry**: CN / international region tabs in one check-in-style surface; four summary cards combine both regions' checked-in count, today's credits, available credits and auto-check-in status; the daily auto check-in switch sits on its own row, with six equal-width buttons ("Check in all now", "Refresh status", "Redeem all accounts", "Activate all accounts", "Test all accounts", "Detect all accounts") evenly arranged with hover explanation cards; shared settings live in one "General settings" block, while region-specific keys are labelled CN / international and written to their own slots.
+- **One check-in engine for both regions**: plugin OAuth accounts run once per local day at a deterministic random time within ±30 min, with startup catch-up, failure retries and "already checked in → stop"; history merges both regions with source labels.
+- **Plugin-OAuth-only writes**: only `owner=plugin` OAuth credentials may write; desktop/import credentials stay read-only so the desktop app is never signed out. Both regions always show a 3-step guide: scan to sign in → authorize or switch accounts in the browser → the session is saved and deduplicated by uid/domain into that region's pool while older logins stay. CN statistics and chat shim desktop reads are unchanged.
+- **Full import / export**: export all accounts and all settings (shared keys, region configs, check-in state and device salt) for both regions in one file; import writes back by region, deduplicates without dropping existing logins, and stays compatible with legacy files.
 
 ## Features
 
@@ -329,10 +330,10 @@ dsh plugin --profile desktop add github:byteat/dsh-workbuddy-account
 Or install the prebuilt tarball from the GitHub Release `.tgz` asset:
 
 ```sh
-dsh plugin --profile desktop add https://github.com/byteat/dsh-workbuddy-account/releases/download/v5.48.3/dsh-workbuddy-account-5.48.3.tgz
+dsh plugin --profile desktop add https://github.com/byteat/dsh-workbuddy-account/releases/download/v1.0.0/dsh-workbuddy-account-1.0.0.tgz
 ```
 
-> This fork is not published to npm yet. The `npm` commands further down this document describe the upstream channels and are kept as reference only.
+> This plugin is distributed via GitHub Releases (tarball). The `npm` commands further down this document are kept as reference only.
 
 Restart the DSH process after install/update/uninstall.
 
