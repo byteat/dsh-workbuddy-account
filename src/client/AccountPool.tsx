@@ -277,6 +277,15 @@ export interface AccountPoolProps {
    * 抛错表示没写成功：面板会把消息留在弹窗里并让它保持打开，用户不必重填。
    */
   onSaveDeviceProfile?: (accountId: string, values: { machineId: string, sessionId: string }) => Promise<void>
+  /**
+   * 统一设置页把「每天自动签到」开关提升到页头时传 `true`：本区块不再重复画
+   * 开关，只保留提示与运行状态；草稿与保存语义仍完全由本组件拥有。
+   */
+  autoCheckinHoisted?: boolean
+  /** 把草稿开关状态报给页头，供提升后的同形开关显示与标「未保存」。 */
+  onAutoCheckinDraft?: (state: { checked: boolean, dirty: boolean, disabled: boolean }) => void
+  /** 页头同形开关改值时写入同一份草稿，随后仍由账号池「保存」提交。 */
+  onSetAutoCheckinDraft?: (checked: boolean) => void
 }
 
 /** How many activity lines are kept; the oldest are dropped. */
@@ -371,6 +380,7 @@ function formatClock(value: number): string {
 export function AccountPool(props: AccountPoolProps): ReturnType<typeof h> | null {
   const { t, region, pool, settingsScope, siblingBusy, onBusyChange, onSaved, onRefresh, onRescan, rescanning, onSelectAccount, selectingAccount, accountTools } = props
   const { deviceMode, deviceProfiles, deviceDerived, onDeviceModeChange, onSaveDeviceProfile, realTier } = props
+  const { autoCheckinHoisted, onAutoCheckinDraft, onSetAutoCheckinDraft } = props
   /**
    * 「真实值」能不能用。`undefined`（老 Host 没这一项）必须落到 `true`——读不到就
    * 禁用等于替用户取消一个可能可用的功能。
@@ -614,6 +624,12 @@ export function AccountPool(props: AccountPoolProps): ReturnType<typeof h> | nul
     onBusyChange?.(saving)
     return () => { onBusyChange?.(false) }
   }, [onBusyChange, saving])
+  // Hoisted unified-header switch mirrors the SAME draft (`active.autoCheckin`)
+  // and the SAME save button, so the two never disagree about what is pending.
+  useEffect(() => {
+    if (onAutoCheckinDraft === undefined) return
+    onAutoCheckinDraft({ checked: active.autoCheckin, dirty, disabled: !canEditPool })
+  }, [active.autoCheckin, dirty, canEditPool, onAutoCheckinDraft])
 
   const appendLog = useCallback((text: string, tone: PoolLogEntry['tone']): void => {
     setLog(previous => {
@@ -1654,21 +1670,23 @@ export function AccountPool(props: AccountPoolProps): ReturnType<typeof h> | nul
             //
             // Mirroring the pool switch exactly is the fix that cannot drift: one
             // shape, one set of classes, one click target.
-            h('div', { className: 'dsm-workbuddy-pool-switchrow' },
-              h('label', { className: 'sw' },
-                h('input', {
-                  type: 'checkbox',
-                  checked: active.autoCheckin,
-                  disabled: !canEditPool,
-                  onChange: (event: { currentTarget: { checked: boolean } }) => {
-                    const next = event.currentTarget.checked
-                    editDraft(current => ({ ...current, autoCheckin: next }))
-                  },
-                }),
-                h('span', { className: 'sw-track' }),
-              ),
-              h('b', { className: 'dsm-workbuddy-pool-modebar-label' }, t('row.poolAutoCheckin')),
-            ),
+            autoCheckinHoisted
+              ? null
+              : h('div', { className: 'dsm-workbuddy-pool-switchrow' },
+                  h('label', { className: 'sw' },
+                    h('input', {
+                      type: 'checkbox',
+                      checked: active.autoCheckin,
+                      disabled: !canEditPool,
+                      onChange: (event: { currentTarget: { checked: boolean } }) => {
+                        const next = event.currentTarget.checked
+                        editDraft(current => ({ ...current, autoCheckin: next }))
+                      },
+                    }),
+                    h('span', { className: 'sw-track' }),
+                  ),
+                  h('b', { className: 'dsm-workbuddy-pool-modebar-label' }, t('row.poolAutoCheckin')),
+                ),
             h('p', { className: 'dsm-workbuddy-pool-note' }, t('row.poolAutoCheckinHint')),
             // The status line, and ONLY when the switch is on and the runner has
             // something to report. Absent `autoCheckinToday` means "nothing has

@@ -1,20 +1,23 @@
 // @vitest-environment jsdom
 /**
- * The single Settings entry: check-in + WorkBuddy in one section.
+ * The redesigned single Settings page: check-in-style UI for BOTH regions.
  *
- * Two regressions this suite pins:
+ * Pins the user's clarification (no "two pages glued together"):
  *
  *   1. ONE `settings.section` and ONE `settings.section.icon` in the real
- *      `src/client/index.tsx` — the previous build registered a second nav row
- *      for `CheckinPanel` under `dsh-workbuddy-account-checkin`.
- *   2. BOTH feature sets survive the merge: the international check-in summary,
- *      action bar, account cards, settings and history, AND the WorkBuddy card's
- *      region tabs, six sub-tabs, account pool, catalog and diagnostics.
- *
- * The check-in panel is styled with its own inline tokens, so the WorkBuddy half
- * is wrapped in `.dswba-unified-workbuddy` and restyled from the same palette
- * in `WORKBUDDY_CARD_CSS` — without changing any `dsm-workbuddy-*` class or
- * breaking `WorkBuddyCard`'s own sub-tab logic.
+ *      `src/client/index.tsx`; no top-level two-page segmented buttons.
+ *   2. ONE daily auto check-in switch in the unified header, in the SAME DOM
+ *      shape as AccountPool's domestic switch (`dsm-workbuddy-pool-switchrow`
+ *      > `label.sw` > `input` + `span.sw-track`), with the same position for
+ *      domestic and global. Global writes to `/global-checkin/settings`;
+ *      domestic edits the pool draft (saved by the pool's Save button).
+ *   3. BOTH regions render the check-in-style summary card grid (rounded card +
+ *      colored dot + label + big value + subtext), using only real fields:
+ *      global from `/global-checkin/state`, domestic from `pool.autoCheckinToday`
+ *      and `pool.accounts[].credits` (no invented daily credits / next run).
+ *   4. All original WorkBuddy features stay in the DOM: CN/global region tabs,
+ *      six sub-tabs, account pool, model catalog, capabilities, diagnostics,
+ *      ledger and SDK; global check-in settings, account cards and history.
  */
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
@@ -41,6 +44,21 @@ function usageOf(): Record<string, unknown> {
     imageModelIds: [],
     contextBudgets: {},
     credits: { total: 1072, expiringSoon: 0, packages: [] },
+    pool: {
+      enabled: true,
+      autoCheckin: true,
+      checkinSupported: true,
+      targetModelSource: 'free',
+      targetModelId: 'paid-1',
+      memberAccountIds: ['real-1'],
+      effectiveMemberAccountIds: ['real-1'],
+      catalog: [{ id: 'paid-1', name: 'Paid One', creditMultiplier: 0.79 }],
+      accounts: [
+        { accountId: 'real-1', accountName: 'Real One', credits: 400, checkedInToday: true, member: true },
+        { accountId: 'real-2', accountName: 'Real Two', credits: 302, checkedInToday: false, member: true },
+      ],
+      autoCheckinToday: { done: 1, total: 2, pending: 1 },
+    },
   }
 }
 
@@ -72,10 +90,10 @@ function checkinState(): Record<string, unknown> {
 }
 
 async function mountUnified() {
-  // CheckinPanel reads `response.text()`, WorkBuddyCard reads `response.json()`;
-  // both must exist on the stub for the two halves to load together.
-  vi.stubGlobal('fetch', vi.fn(async (url: any) => {
+  const calls: { url: string, init: any }[] = []
+  vi.stubGlobal('fetch', vi.fn(async (url: any, init: any) => {
     const target = String(url)
+    calls.push({ url: target, init })
     const body = target.includes('global-checkin/state')
       ? checkinState()
       : target.includes('/usage')
@@ -103,22 +121,20 @@ async function mountUnified() {
     surface: 'settings',
   })
   await m.settle()
-  return m
+  return { m, calls }
 }
 
-function checkinSectionPanel(container: HTMLElement): HTMLElement {
-  const panel = container.querySelector<HTMLElement>('#dswba-unified-panel-checkin')
-  if (panel === null) throw new Error('check-in panel is missing')
-  return panel
+function headerSwitch(container: HTMLElement): HTMLInputElement {
+  const input = container.querySelector<HTMLInputElement>('.dswba-unified-head-switch input[type=checkbox]')
+  if (input === null) throw new Error('unified header auto check-in switch is missing')
+  return input
 }
 
-function workbuddySectionPanel(container: HTMLElement): HTMLElement {
-  const panel = container.querySelector<HTMLElement>('#dswba-unified-panel-workbuddy')
-  if (panel === null) throw new Error('WorkBuddy panel is missing')
-  return panel
+function summaryCards(container: HTMLElement): HTMLElement[] {
+  return Array.from(container.querySelectorAll<HTMLElement>('.dswba-unified-summary-card'))
 }
 
-describe('the single settings entry', () => {
+describe('the redesigned single settings page', () => {
   it('registers exactly ONE section and ONE icon in the real client entry', () => {
     const source = readFileSync(resolve(process.cwd(), 'src/client/index.tsx'), 'utf8')
     expect(source.match(/name:\s*'settings\.section'/g) ?? []).toHaveLength(1)
@@ -129,62 +145,98 @@ describe('the single settings entry', () => {
     expect(source).toContain('UnifiedSettingsPanel')
   })
 
-  it('keeps the shared settings.workbuddy locale namespace and bilingual labels', () => {
-    for (const key of ['unified.tabsAria', 'unified.tabCheckin', 'unified.tabWorkBuddy'] as const) {
-      expect(zh[key]).toBeTruthy()
+  it('keeps bilingual keys and removes the old two-page segmented tabs', async () => {
+    for (const key of Object.keys(zh) as Array<keyof typeof en>) {
+      if (!key.startsWith('unified.')) continue
       expect(en[key]).toBeTruthy()
       expect(zh[key]).not.toBe(en[key])
     }
-  })
-
-  it('renders two section tabs with check-in selected by default', async () => {
-    const m = await mountUnified()
-    const tabs = Array.from(m.container.querySelectorAll<HTMLButtonElement>('.dswba-unified-tab'))
-    expect(tabs.map(tab => tab.getAttribute('aria-selected'))).toEqual(['true', 'false'])
-    expect(checkinSectionPanel(m.container).hidden).toBe(false)
-    expect(workbuddySectionPanel(m.container).hidden).toBe(true)
+    const { m } = await mountUnified()
+    expect(m.container.querySelector('.dswba-unified-tabs')).toBeNull()
+    expect(m.container.querySelector('.dswba-unified-tab')).toBeNull()
     await m.unmount()
   })
 
-  it('mounts BOTH feature sets in the one section', async () => {
-    const m = await mountUnified()
-    const checkin = checkinSectionPanel(m.container)
-    const workbuddy = workbuddySectionPanel(m.container)
+  it('gives both regions the same switch DOM shape in the unified header', async () => {
+    const { m, calls } = await mountUnified()
+    // CN: the domestic switch is hoisted to the header (no duplicate in the pool).
+    const cnRow = m.container.querySelector('.dswba-unified-head-switch')
+    expect(cnRow?.classList.contains('dsm-workbuddy-pool-switchrow')).toBe(true)
+    expect(cnRow?.querySelector('label.sw > input[type=checkbox] + span.sw-track')).not.toBeNull()
+    expect(headerSwitch(m.container).checked).toBe(true)
+    expect(Array.from(m.container.querySelectorAll('.dsm-workbuddy-pool-auto-checkin .dsm-workbuddy-pool-switchrow b')).some(b => b.textContent?.includes('row.poolAutoCheckin'))).toBe(false)
 
-    // Check-in: header + auto toggle, summary grid, action bar, account card,
-    // collapsible settings and history.
-    expect(checkin.querySelector('.dswba-checkin-panel')).not.toBeNull()
-    expect(checkin.querySelectorAll('.dswba-checkin-panel button').length).toBeGreaterThanOrEqual(4)
-    expect(checkin.textContent).toContain('125')
-    expect(checkin.textContent).toContain('702')
-
-    // WorkBuddy: region tabs, six sub-tabs, page head and account pool.
-    expect(workbuddy.querySelector('.dsm-workbuddy-settings-head')).not.toBeNull()
-    expect(workbuddy.querySelectorAll('.dsm-workbuddy-tab').length).toBe(2)
-    expect(workbuddy.querySelectorAll('.dsm-workbuddy-panel-tab').length).toBe(6)
-    expect(workbuddy.querySelector('.dsm-workbuddy-usage')).not.toBeNull()
+    // Switch to global region: same shape, same position, and it writes the
+    // global check-in setting (not the pool draft).
+    const globalTab = Array.from(m.container.querySelectorAll<HTMLButtonElement>('.dsm-workbuddy-tab'))
+      .find(btn => btn.textContent?.includes('row.tabGlobal'))
+    expect(globalTab).toBeDefined()
+    await m.click(globalTab!)
+    const globalRow = m.container.querySelector('.dswba-unified-head-switch')
+    expect(globalRow?.classList.contains('dsm-workbuddy-pool-switchrow')).toBe(true)
+    expect(globalRow?.querySelector('label.sw > input[type=checkbox] + span.sw-track')).not.toBeNull()
+    await m.click(headerSwitch(m.container))
+    const posted = calls.find(c => c.url.includes('global-checkin/settings') && c.init?.method === 'POST')
+    expect(posted).toBeDefined()
+    expect(JSON.parse(String(posted!.init.body))).toEqual({ autoCheckin: false })
     await m.unmount()
   })
 
-  it('switches between the two blocks without unmounting either', async () => {
-    const m = await mountUnified()
-    const workbuddyTab = Array.from(m.container.querySelectorAll<HTMLButtonElement>('.dswba-unified-tab'))[1]
-    if (workbuddyTab === undefined) throw new Error('WorkBuddy tab is missing')
-    await m.click(workbuddyTab)
-    expect(workbuddyTab.getAttribute('aria-selected')).toBe('true')
-    expect(checkinSectionPanel(m.container).hidden).toBe(true)
-    expect(workbuddySectionPanel(m.container).hidden).toBe(false)
-    // The check-in panel stays mounted so its state and polling survive a switch.
-    expect(checkinSectionPanel(m.container).querySelector('.dswba-checkin-panel')).not.toBeNull()
+  it('renders check-in-style summary cards for domestic with real fields only', async () => {
+    const { m } = await mountUnified()
+    const cards = summaryCards(m.container)
+    expect(cards).toHaveLength(4)
+    const text = cards.map(card => card.textContent ?? '')
+    expect(text[0]).toContain('1/2') // pool.autoCheckinToday done/total
+    expect(text[1]).toContain('unified.summary.todayCreditsUnavailable') // no invented CN daily credits
+    expect(text[2]).toContain('702') // 400 + 302
+    expect(text[3]).toContain('unified.autoCheckinOn')
     await m.unmount()
   })
 
-  it('styles the unified shell with the check-in palette', () => {
+  it('renders check-in-style summary cards and extras for global', async () => {
+    const { m } = await mountUnified()
+    const globalTab = Array.from(m.container.querySelectorAll<HTMLButtonElement>('.dsm-workbuddy-tab'))
+      .find(btn => btn.textContent?.includes('row.tabGlobal'))
+    await m.click(globalTab!)
+    const cards = summaryCards(m.container)
+    expect(cards).toHaveLength(4)
+    const text = cards.map(card => card.textContent ?? '')
+    expect(text[0]).toContain('1/1')
+    expect(text[1]).toContain('125')
+    expect(text[2]).toContain('702')
+    expect(text[3]).toContain('unified.summary.nextSub') // real scheduler, no CN fabricated time
+    // Global check-in account cards, history and settings fold use the same UI.
+    expect(m.container.querySelector('.dswba-unified-accounts .dswba-unified-accounts')).toBeNull()
+    expect(m.container.querySelector('.dswba-unified-accounts')).not.toBeNull()
+    expect(m.container.querySelector('.dswba-unified-history')).not.toBeNull()
+    const settingsButton = m.button('unified.action.settings')
+    await m.click(settingsButton)
+    expect(m.container.querySelector('.dswba-unified-fold')).not.toBeNull()
+    await m.unmount()
+  })
+
+  it('keeps all original WorkBuddy feature entries in the one page', async () => {
+    const { m } = await mountUnified()
+    expect(m.container.querySelectorAll('.dsm-workbuddy-tab')).toHaveLength(2)
+    expect(m.container.querySelectorAll('.dsm-workbuddy-panel-tab')).toHaveLength(6)
+    expect(m.container.querySelector('.dsm-workbuddy-settings-head')).not.toBeNull()
+    expect(m.container.querySelector('.dsm-workbuddy-pool')).not.toBeNull()
+    expect(m.container.querySelector('.dsm-workbuddy-models')).not.toBeNull()
+    expect(m.container.querySelector('[id="dsm-workbuddy-panel-capabilities"]')).not.toBeNull()
+    expect(m.container.querySelector('[id="dsm-workbuddy-panel-diag"]')).not.toBeNull()
+    expect(m.container.querySelector('[id="dsm-workbuddy-panel-ledger"]')).not.toBeNull()
+    expect(m.container.querySelector('[id="dsm-workbuddy-panel-sdk"]')).not.toBeNull()
+    await m.unmount()
+  })
+
+  it('styles the whole page with the check-in palette', () => {
     for (const selector of [
-      '.dswba-unified-tabs{',
-      '.dswba-unified-tab-active{',
-      '.dswba-unified-workbuddy{',
+      '.dswba-unified-head{',
+      '.dswba-unified-head .sw{',
       '.dswba-unified-workbuddy .dsm-workbuddy-settings-head{',
+      '.dswba-unified-workbuddy .dsm-workbuddy-pool-table{',
+      '.dswba-unified-workbuddy .dsm-workbuddy-model{',
     ]) {
       expect(WORKBUDDY_CARD_CSS).toContain(selector)
     }

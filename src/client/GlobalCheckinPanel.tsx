@@ -21,7 +21,7 @@ const API = {
   settings: "plugins/dsh-workbuddy-account/global-checkin/settings",
 };
 
-const C = {
+export const C = {
   border: "var(--dsw-alias-border-l2, rgba(128,128,128,.22))",
   borderSoft: "var(--dsw-alias-border-l1, rgba(128,128,128,.14))",
   card: "var(--dsw-alias-bg-layer-2, rgba(128,128,128,.06))",
@@ -243,7 +243,7 @@ function interpolate(template, params) {
   });
 }
 
-function makeTranslator(provided) {
+export function makeTranslator(provided) {
   let lang = "zh";
   try {
     lang = String((document.documentElement && document.documentElement.lang) || navigator.language || "zh").toLowerCase();
@@ -265,14 +265,14 @@ function makeTranslator(provided) {
   };
 }
 
-function formatNumber(value) {
+export function formatNumber(value) {
   const n = Number(value);
   if (!Number.isFinite(n)) return "0";
   const rounded = Math.round(n * 100) / 100;
   return Number.isInteger(rounded) ? String(rounded) : String(rounded).replace(/0+$/, "").replace(/\.$/, "");
 }
 
-function pad2(n) {
+export function pad2(n) {
   return String(n).padStart(2, "0");
 }
 
@@ -281,17 +281,17 @@ function formatClock(ms) {
   return `${pad2(date.getHours())}:${pad2(date.getMinutes())}`;
 }
 
-function formatDateTime(ms) {
+export function formatDateTime(ms) {
   const date = new Date(ms);
   return `${pad2(date.getMonth() + 1)}-${pad2(date.getDate())} ${pad2(date.getHours())}:${pad2(date.getMinutes())}`;
 }
 
-function formatDate(ms) {
+export function formatDate(ms) {
   const date = new Date(ms);
   return `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}`;
 }
 
-function formatNext(ms, nowMs, t) {
+export function formatNext(ms, nowMs, t) {
   if (!ms || !Number.isFinite(Number(ms))) return t("time.off");
   const now = new Date(nowMs || Date.now());
   const target = new Date(ms);
@@ -305,20 +305,20 @@ function formatNext(ms, nowMs, t) {
   return `${pad2(target.getMonth() + 1)}-${pad2(target.getDate())} ${clock}`;
 }
 
-function ownerLabel(owner, t) {
+export function ownerLabel(owner, t) {
   if (owner === "plugin") return t("owner.plugin");
   if (owner === "desktop") return t("owner.desktop");
   if (owner === "import") return t("owner.import");
   return t("owner.unknown");
 }
 
-function triggerLabel(trigger, t) {
+export function triggerLabel(trigger, t) {
   const key = `history.trigger.${trigger || "manual"}`;
   const label = t(key);
   return label === key ? String(trigger || "") : label;
 }
 
-function badgeFor(account, t) {
+export function badgeFor(account, t) {
   const cached = account.cached;
   if (account.needsRelogin || account.status === "auth") {
     return { label: t("status.auth"), color: C.red, bg: "rgba(229,72,77,.14)", border: "rgba(229,72,77,.28)" };
@@ -359,7 +359,7 @@ function CheckGlyph(props) {
   );
 }
 
-function RefreshGlyph(props) {
+export function RefreshGlyph(props) {
   const size = props && props.size ? props.size : 15;
   return h(
     "svg",
@@ -374,7 +374,7 @@ function RefreshGlyph(props) {
   );
 }
 
-function BoltGlyph(props) {
+export function BoltGlyph(props) {
   const size = props && props.size ? props.size : 15;
   return h(
     "svg",
@@ -386,7 +386,7 @@ function BoltGlyph(props) {
   );
 }
 
-function GearGlyph(props) {
+export function GearGlyph(props) {
   const size = props && props.size ? props.size : 15;
   return h(
     "svg",
@@ -401,7 +401,7 @@ function GearGlyph(props) {
   );
 }
 
-function LockGlyph(props) {
+export function LockGlyph(props) {
   const size = props && props.size ? props.size : 14;
   return h(
     "svg",
@@ -512,49 +512,6 @@ function CheckinPanel(props) {
   const nowMs = (state && state.serverNowMs) || Date.now();
   const auto = settings.autoCheckin === true;
   const source = (state && state.source) || { exists: false, readErrors: 0 };
-
-  const cardStyle = {
-    border: `1px solid ${C.border}`,
-    borderRadius: 14,
-    background: C.card,
-    padding: "14px 16px",
-  };
-  const subStyle = { color: C.sub, fontSize: 12, lineHeight: 1.5 };
-  const buttonBase = {
-    display: "inline-flex",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 6,
-    border: "1px solid transparent",
-    borderRadius: 10,
-    padding: "8px 14px",
-    fontSize: 13,
-    fontWeight: 550,
-    lineHeight: 1.2,
-    cursor: "pointer",
-    transition: "background .15s ease, border-color .15s ease, opacity .15s ease",
-    whiteSpace: "nowrap",
-    fontFamily: "inherit",
-  };
-  const primaryButton = Object.assign({}, buttonBase, {
-    background: C.brand,
-    color: "#FFFFFF",
-  });
-  const secondaryButton = Object.assign({}, buttonBase, {
-    background: "transparent",
-    color: "inherit",
-    border: `1px solid ${C.border}`,
-  });
-  const disabledStyle = { opacity: 0.55, cursor: "not-allowed" };
-  const selectStyle = {
-    border: `1px solid ${C.border}`,
-    borderRadius: 8,
-    background: C.cardStrong,
-    color: "inherit",
-    padding: "6px 8px",
-    fontSize: 13,
-    fontFamily: "inherit",
-  };
 
   const summaryCards = [
     {
@@ -1125,4 +1082,50 @@ function CheckinPanel(props) {
 }
 
 
-export { CheckinPanel, CheckGlyph, zh, en, NS, SECTION_ID, API };
+export {
+  CheckinPanel, CheckGlyph, zh, en, NS, SECTION_ID, API,
+  cardStyle, subStyle, buttonBase, primaryButton, secondaryButton, disabledStyle, selectStyle,
+};
+
+const cardStyle = {
+  border: `1px solid ${C.border}`,
+  borderRadius: 14,
+  background: C.card,
+  padding: "14px 16px",
+};
+const subStyle = { color: C.sub, fontSize: 12, lineHeight: 1.5 };
+const buttonBase = {
+  display: "inline-flex",
+  alignItems: "center",
+  justifyContent: "center",
+  gap: 6,
+  border: "1px solid transparent",
+  borderRadius: 10,
+  padding: "8px 14px",
+  fontSize: 13,
+  fontWeight: 550,
+  lineHeight: 1.2,
+  cursor: "pointer",
+  transition: "background .15s ease, border-color .15s ease, opacity .15s ease",
+  whiteSpace: "nowrap",
+  fontFamily: "inherit",
+};
+const primaryButton = Object.assign({}, buttonBase, {
+  background: C.brand,
+  color: "#FFFFFF",
+});
+const secondaryButton = Object.assign({}, buttonBase, {
+  background: "transparent",
+  color: "inherit",
+  border: `1px solid ${C.border}`,
+});
+const disabledStyle = { opacity: 0.55, cursor: "not-allowed" };
+const selectStyle = {
+  border: `1px solid ${C.border}`,
+  borderRadius: 8,
+  background: C.cardStrong,
+  color: "inherit",
+  padding: "6px 8px",
+  fontSize: 13,
+  fontFamily: "inherit",
+};

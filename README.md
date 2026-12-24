@@ -32,7 +32,7 @@
 
 基于 `dingminhua/dsh-connect-workbuddy` v5.43.1，合并 `workbuddy-global-checkin` v1.3.1 并整体改名为 `dsh-workbuddy-account`。凭据库、设备盐、billing 请求头、调度框架与路由全部复用，不保留第二套插件、定时器或状态文件。详见[国际版全账号每日签到](docs/GLOBAL-CHECKIN.md)与 [RELEASE_NOTES.md](RELEASE_NOTES.md)。
 
-v5.45.0 起设置页两个入口合并为一个（「WorkBuddy」→「WorkBuddy Ai签到」/「模型与账号」），整体按国际版签到风格统一；v5.46.0 修复上游 #501：勾选账号全为 `desktop`/`import` 只读凭据时，账号池的「兑换勾选的账号」「点亮勾选的账号」「测试勾选的账号」不再静默无动作，而是逐账号显示跳过原因，「重新检测账号」在无变化时也给出明确提示。只读保护与写权限口径均不变。
+v5.45.0 起设置页两个入口合并为一个（「WorkBuddy」），整体按国际版签到风格统一：国内版与国际版共用页头「每天自动签到」开关、信息卡片网格与操作栏，区域切换仍是国内版 / 国际版 tab；v5.46.0 修复上游 #501：勾选账号全为 `desktop`/`import` 只读凭据时，账号池的「兑换勾选的账号」「点亮勾选的账号」「测试勾选的账号」不再静默无动作，而是逐账号显示跳过原因，「重新检测账号」在无变化时也给出明确提示。只读保护与写权限口径均不变。
 
 与上游 5.43.1 写权限的唯一差异：除国际版每日签到 `claim` 外，仍严格只对 `owner=plugin` 开放写操作；国际版签到在 `allowDesktopGlobalCheckin=true`（默认）时允许 `desktop`/`import` 凭据使用现有 accessToken 领取，不刷新 token、不写 vault、不切换账号。依据：本机 macOS 实测 3 个 desktop 账号成功领取 +125 积分且未触发新的桌面端登出；上游 #492 在 Windows 11 + WorkBuddy 5.13.2 观察到 desktop claim 后桌面端登出，故该例外不扩展到 CN 或其它写路径，可用设置页开关随时关闭。
 
@@ -73,7 +73,7 @@ dsh plugin --profile desktop exec dsh-workbuddy-account doctor   # 第一行确�
 | 自动刷新倍率 | 默认开启、每 6 小时只读重读已保存行的价格与活动徽标，不增删模型；带抖动、失败退避与 429 处理 | [功能特性](docs/README/02-功能特性.md) |
 | 账号池 | 多选账号、批量签到/测试、开启后自动换号；成员默认空、显式勾选；每区独立的「自动刷新即将过期的登录」开关 | [账号池](docs/README/06-账号池.md) |
 | 只读积分读数 | 卡片与输入框胶囊显示余额，按会话模型自动切区，每 5 分钟刷新 | [功能特性](docs/README/02-功能特性.md) |
-| 国际版全账号每日签到 | 设置 →「WorkBuddy」→「WorkBuddy Ai签到」分区、±30 分钟随机时刻、启动补签、失败重试、已签即止；工具 `dsh_workbuddy_account` 与 CLI `checkin` | [GLOBAL-CHECKIN](docs/GLOBAL-CHECKIN.md) |
+| 国际版全账号每日签到 | 设置 →「WorkBuddy」→「国际版」区域，页头「每天自动签到」开关与信息卡片；±30 分钟随机时刻、启动补签、失败重试、已签即止；工具 `dsh_workbuddy_account` 与 CLI `checkin` | [GLOBAL-CHECKIN](docs/GLOBAL-CHECKIN.md) |
 | 生图 / 生视频 | `workbuddy_draw_image` / `workbuddy_draw_video`，默认关闭、逐区授权，**会真实扣费** | [功能特性](docs/README/02-功能特性.md) |
 | 联网搜索 | 让 DSH 的 `web_search` 走 WorkBuddy 登录态，默认关闭 | [联网搜索](docs/README/03-联网搜索.md) |
 | CLI 路线 | `codebuddy_ask` 工具 + `/codebuddy` 指令，让本机 CodeBuddy CLI 直接干活，默认关闭 | [CLI 路线](docs/README/10-CLI路线.md) |

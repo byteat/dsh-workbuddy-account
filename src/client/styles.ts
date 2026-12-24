@@ -1799,16 +1799,24 @@ export const WORKBUDDY_CARD_CSS = `
   border:1px solid var(--dsw-alias-border-l2,#3a3d45);
 }
 
-/* ---- 单一设置入口的统一外观（签到风格）--------------------------------------
-   两个设置入口合并后，外壳采用国际版签到面板的 token：14px 圆角卡片、细描边、
-   10px 圆角按钮与分段切换。所有规则都限定在 .dswba-unified-* 下，避免改动
-   WorkBuddyCard 在插件页/侧边栏页的既有布局，也不动它内部的类名与结构。 */
+/* ---- 单一设置入口的整体签到风格 --------------------------------------------
+   页头、信息卡片、操作栏、账号卡片与 WorkBuddyCard 全部使用国际版签到面板的
+   token：14px 圆角卡片、细描边、10px 圆角按钮与柔和底色。规则限定在
+   .dswba-unified-* 作用域内，不动插件页/侧边栏页的既有布局与内部类名。
+   国内/国际版「每天自动签到」开关共用 dsm-workbuddy-pool-switchrow + label.sw，
+   所以这里复制一份与 .dsm-workbuddy-pool .sw 逐字节一致的外形。 */
 .dswba-unified-settings{display:flex;flex-direction:column;gap:12px;width:100%;box-sizing:border-box;color:inherit}
-.dswba-unified-tabs{display:flex;gap:6px;flex-wrap:wrap;padding:6px;border:1px solid var(--dsw-alias-border-l2,rgba(128,128,128,.22));border-radius:14px;background:var(--dsw-alias-bg-layer-2,rgba(128,128,128,.06))}
-.dswba-unified-tab{appearance:none;font:inherit;cursor:pointer;flex:1 1 180px;border:1px solid transparent;border-radius:10px;padding:8px 14px;font-size:13px;font-weight:550;line-height:1.2;color:var(--dsw-alias-label-secondary,rgba(128,128,128,.95));background:transparent;transition:background .15s,border-color .15s,color .15s;white-space:nowrap}
-.dswba-unified-tab:hover:not(.dswba-unified-tab-active){background:var(--dsw-alias-bg-layer-3,rgba(128,128,128,.1))}
-.dswba-unified-tab-active{border-color:rgba(47,124,246,.35);background:rgba(47,124,246,.12);color:var(--dsw-alias-brand-primary,#2F7CF6)}
-.dswba-unified-panel[hidden]{display:none}
+.dswba-unified-head{display:flex;align-items:center;gap:12px;flex-wrap:wrap;border:1px solid var(--dsw-alias-border-l2,rgba(128,128,128,.22));border-radius:14px;background:var(--dsw-alias-bg-layer-2,rgba(128,128,128,.06));padding:14px 16px}
+.dswba-unified-head-switch{margin-left:auto;align-items:center;gap:10px}
+.dswba-unified-head-hint{flex:1 1 100%;margin:0;padding-top:2px}
+.dswba-unified-head .sw{position:relative;display:inline-block;width:38px;height:22px;flex:none;cursor:pointer}
+.dswba-unified-head .sw input{position:absolute;opacity:0;width:0;height:0}
+.dswba-unified-head .sw-track{position:absolute;inset:0;border-radius:999px;background:var(--dsw-alias-border-l2,#3a3d45);transition:background .18s}
+.dswba-unified-head .sw-track::after{content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:transform .18s;box-shadow:0 1px 3px rgba(0,0,0,.3)}
+.dswba-unified-head .sw input:checked+.sw-track{background:var(--dsw-alias-brand-primary,#5686fe)}
+.dswba-unified-head .sw input:checked+.sw-track::after{transform:translateX(16px)}
+.dswba-unified-head .sw input:disabled+.sw-track{opacity:.4}
+.dswba-unified-head .sw input:disabled{cursor:default}
 .dswba-unified-workbuddy{border:1px solid var(--dsw-alias-border-l2,rgba(128,128,128,.22));border-radius:14px;background:var(--dsw-alias-bg-layer-2,rgba(128,128,128,.06));padding:14px 16px}
 .dswba-unified-workbuddy .dsm-workbuddy-settings-head{display:flex;flex-direction:row;align-items:center;gap:12px;flex-wrap:wrap;border-radius:13px;padding:12px 14px;background:var(--dsw-alias-bg-layer-3,rgba(128,128,128,.1))}
 .dswba-unified-workbuddy .dsm-workbuddy-page-title{font-size:18px;font-weight:650;line-height:1.35}
@@ -1819,6 +1827,13 @@ export const WORKBUDDY_CARD_CSS = `
 .dswba-unified-workbuddy .dsm-workbuddy-panels{margin:0;gap:6px;border:1px solid var(--dsw-alias-border-l2,rgba(128,128,128,.22));border-bottom:1px solid var(--dsw-alias-border-l2,rgba(128,128,128,.22));border-radius:10px;background:var(--dsw-alias-bg-layer-2,rgba(128,128,128,.06));padding:4px}
 .dswba-unified-workbuddy .dsm-workbuddy-panel-tab{border-radius:8px;padding:6px 12px;font-size:13px}
 .dswba-unified-workbuddy .dsm-btn{border-radius:10px;font-size:13px;font-weight:550}
+.dswba-unified-workbuddy .dsm-workbuddy-pool-modebar,
+.dswba-unified-workbuddy .dsm-workbuddy-pool-settings{border-radius:13px;border-color:var(--dsw-alias-border-l2,rgba(128,128,128,.22));background:var(--dsw-alias-bg-layer-3,rgba(128,128,128,.1))}
+.dswba-unified-workbuddy .dsm-workbuddy-pool-table{border-radius:13px;border-color:var(--dsw-alias-border-l2,rgba(128,128,128,.22));background:var(--dsw-alias-bg-layer-2,rgba(128,128,128,.06));overflow:hidden}
+.dswba-unified-workbuddy .dsm-workbuddy-pool-row{padding:12px 14px;border-top-color:var(--dsw-alias-border-l1,rgba(128,128,128,.14))}
+.dswba-unified-workbuddy .dsm-workbuddy-model{border-radius:12px;border-color:var(--dsw-alias-border-l2,rgba(128,128,128,.22));background:var(--dsw-alias-bg-layer-2,rgba(128,128,128,.06))}
+.dswba-unified-workbuddy .dsm-workbuddy-pref,
+.dswba-unified-workbuddy .dsm-workbuddy-pool-set{border-radius:10px;border-color:var(--dsw-alias-border-l1,rgba(128,128,128,.14))}
 ` + seriesLayoutCss('workbuddy')
 /**
  * Composer credit readout styles, injected by the readout component itself.

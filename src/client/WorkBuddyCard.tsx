@@ -171,7 +171,19 @@ export type WorkBuddySurface = 'card' | 'page' | 'settings'
  */
 export type WorkBuddyCardProps =
   Partial<WorkBuddyCardInjected>
-  & { view?: string; surface?: WorkBuddySurface; backToConversation?: () => void }
+  & {
+    view?: string
+    surface?: WorkBuddySurface
+    backToConversation?: () => void
+    /** Unified settings chrome observes the active CN/global region. */
+    onRegionChange?: (region: WorkBuddyWebRegion) => void
+    /** Unified settings chrome reads the active region's usage snapshot for its summary cards. */
+    onUsageSnapshot?: (usage: WorkBuddyWebUsage | undefined) => void
+    /** Hoist the pool's daily auto check-in switch into the unified page header. */
+    autoCheckinHoisted?: boolean
+    onAutoCheckinDraft?: (state: { checked: boolean, dirty: boolean, disabled: boolean }) => void
+    onSetAutoCheckinDraft?: (checked: boolean) => void
+  }
 
 /**
  * The refresh cadence when the Host does not say.
@@ -723,7 +735,10 @@ export function WorkBuddyCard(props: WorkBuddyCardProps) {
   return h(WorkBuddyCardBody, props)
 }
 
-function WorkBuddyCardBody({ t, settingsScope, view, surface, backToConversation }: WorkBuddyCardProps) {
+function WorkBuddyCardBody({
+  t, settingsScope, view, surface, backToConversation,
+  onRegionChange, onUsageSnapshot, autoCheckinHoisted, onAutoCheckinDraft, onSetAutoCheckinDraft,
+}: WorkBuddyCardProps) {
   if (t === undefined) throw new Error('WorkBuddy plugin card requires its translation function')
   const pageSurface = surface === 'page'
   // The Settings shell owns the panel chrome, so this surface is content only:
@@ -750,6 +765,12 @@ function WorkBuddyCardBody({ t, settingsScope, view, surface, backToConversation
    * appear before anything billing-side has answered.
    */
   const [statusByRegion, setStatusByRegion] = useState<Partial<Record<WorkBuddyWebRegion, WorkBuddyWebUsage>>>({})
+  useEffect(() => {
+    onUsageSnapshot?.(statusByRegion[activeRegion])
+  }, [activeRegion, statusByRegion, onUsageSnapshot])
+  useEffect(() => {
+    onRegionChange?.(activeRegion)
+  }, [activeRegion, onRegionChange])
   /**
    * The Host's loopback gate refused THIS card's own request (403, issue #261).
    *
@@ -4050,7 +4071,11 @@ function WorkBuddyCardBody({ t, settingsScope, view, surface, backToConversation
                         role="tab"
                         aria-selected={region === activeRegion}
                         className={`dsm-workbuddy-tab${region === activeRegion ? ' dsm-workbuddy-tab-active' : ''}${regionOnState ? '' : ' dsm-workbuddy-tab-off'}`}
-                        onClick={() => { setActiveRegion(region); setAccountError(undefined) }}
+                        onClick={() => {
+                          setActiveRegion(region)
+                          onRegionChange?.(region)
+                          setAccountError(undefined)
+                        }}
                       >
                         {regionStatus === undefined
                           ? null
@@ -4366,6 +4391,9 @@ function WorkBuddyCardBody({ t, settingsScope, view, surface, backToConversation
                       region={activeRegion}
                       {...status.pool === undefined ? {} : { pool: status.pool }}
                       {...settingsScope === undefined ? {} : { settingsScope }}
+                      {...autoCheckinHoisted === undefined ? {} : { autoCheckinHoisted }}
+                      {...onAutoCheckinDraft === undefined ? {} : { onAutoCheckinDraft }}
+                      {...onSetAutoCheckinDraft === undefined ? {} : { onSetAutoCheckinDraft }}
                       // Account DISCOVERY lives with the pool now: the pool's
                       // member table is where accounts are chosen, so re-reading
                       // the local sign-ins belongs beside it rather than in the
