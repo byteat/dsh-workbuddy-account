@@ -28,9 +28,11 @@
 
 插件本身不提供账号、不共享凭据、不绕过计费：每次调用都消耗**你自己账号**的额度，按上游给出的倍率真实扣费，插件从不修改账号状态。
 
-## 5.45.0 合并变更
+## 5.46.0 合并变更
 
 基于 `dingminhua/dsh-connect-workbuddy` v5.43.1，合并 `workbuddy-global-checkin` v1.3.1 并整体改名为 `dsh-workbuddy-account`。凭据库、设备盐、billing 请求头、调度框架与路由全部复用，不保留第二套插件、定时器或状态文件。详见[国际版全账号每日签到](docs/GLOBAL-CHECKIN.md)与 [RELEASE_NOTES.md](RELEASE_NOTES.md)。
+
+v5.45.0 起设置页两个入口合并为一个（「WorkBuddy」→「WorkBuddy Ai签到」/「模型与账号」），整体按国际版签到风格统一；v5.46.0 修复上游 #501：勾选账号全为 `desktop`/`import` 只读凭据时，账号池的「兑换勾选的账号」「点亮勾选的账号」「测试勾选的账号」不再静默无动作，而是逐账号显示跳过原因，「重新检测账号」在无变化时也给出明确提示。只读保护与写权限口径均不变。
 
 与上游 5.43.1 写权限的唯一差异：除国际版每日签到 `claim` 外，仍严格只对 `owner=plugin` 开放写操作；国际版签到在 `allowDesktopGlobalCheckin=true`（默认）时允许 `desktop`/`import` 凭据使用现有 accessToken 领取，不刷新 token、不写 vault、不切换账号。依据：本机 macOS 实测 3 个 desktop 账号成功领取 +125 积分且未触发新的桌面端登出；上游 #492 在 Windows 11 + WorkBuddy 5.13.2 观察到 desktop claim 后桌面端登出，故该例外不扩展到 CN 或其它写路径，可用设置页开关随时关闭。
 
@@ -49,7 +51,7 @@
 dsh plugin --profile desktop add github:byteat/dsh-workbuddy-account
 
 # 或安装对应版本的 Release 预构建包（安装后需重启 DSH）
-dsh plugin --profile desktop add https://github.com/byteat/dsh-workbuddy-account/releases/download/v5.45.0/dsh-workbuddy-account-5.45.0.tgz
+dsh plugin --profile desktop add https://github.com/byteat/dsh-workbuddy-account/releases/download/v5.46.0/dsh-workbuddy-account-5.46.0.tgz
 
 dsh plugin --profile desktop exec dsh-workbuddy-account doctor   # 第一行确认版本
 ```

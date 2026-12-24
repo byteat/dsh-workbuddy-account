@@ -220,7 +220,7 @@ export async function testAllAccounts(
   const rows: WorkBuddyPoolTestRow[] = []
   for (const [index, target] of targets.entries()) {
     if (!isRenewableCredentialOwner(target.credentialOwner)) {
-      rows.push({
+      const row: WorkBuddyPoolTestRow = {
         accountId: target.accountId,
         accountName: target.accountName,
         result: {
@@ -229,7 +229,12 @@ export async function testAllAccounts(
           status: 0,
           message: 'desktop/import credential is read-only; chat probe skipped so the WorkBuddy app is not signed out',
         },
-      })
+      }
+      rows.push(row)
+      // #501: the NDJSON route streams rows ONLY through onRow. Skipping this
+      // call made a batch of read-only accounts produce zero streamed lines,
+      // so the card's button spun briefly and reported nothing at all.
+      onRow?.(row)
       continue
     }
     if (index > 0) await (deps.wait ?? defaultWait)(POOL_BATCH_GAP_MS)
@@ -240,6 +245,28 @@ export async function testAllAccounts(
     onRow?.(row)
   }
   return rows
+}
+
+/**
+ * Report skipped rows for manual growth batches whose checked accounts are
+ * desktop/import credentials (issue #501).
+ *
+ * The owner gate is unchanged — these accounts never reach a write or a chat
+ * probe — but returning explicit `skipped` rows instead of filtering them out
+ * makes the button explain itself. Callers must NOT fold these ids into the
+ * growth state's settled set, so a later plugin OAuth sign-in is still tried.
+ */
+export function readonlyGrowthSkipRows(
+  members: readonly { id: string, accountName: string, credentialOwner?: WorkBuddyCredentialOwner }[],
+): { accountId: string, accountName: string, status: 'skipped', message: string }[] {
+  return members
+    .filter(account => !isRenewableCredentialOwner(account.credentialOwner ?? 'desktop'))
+    .map(account => ({
+      accountId: account.id,
+      accountName: account.accountName,
+      status: 'skipped' as const,
+      message: 'desktop/import credential is read-only; use the WorkBuddy app or plugin OAuth',
+    }))
 }
 
 /** One account's probe, reduced to its row. */

@@ -60,6 +60,7 @@ export const en = {
   // rewrite. Says what happened and what to do, instead of leaving the user
   // with a rescan that looks like it worked.
   'row.rescanHidesKept': 'The accounts you removed are still hidden: the plugin could not update its own list file. On Windows this is usually a file lock — close antivirus or sync tools that may be holding files in the DSH profile, then try again.',
+  'row.rescanNoChange': 'Accounts re-detected; no new or restored accounts found.',
   'row.credentialRejectedTitle': 'WorkBuddy refused this account\'s token',
   // Headline for a token that was refused during REFRESH (issue #285), when the
   // region stays signed-out but its accounts are still on disk. The dedicated
@@ -581,6 +582,8 @@ export const en = {
   'row.poolLogGrowthActivityDone': '{accountName}: active today',
   'row.poolLogGrowthAlready': '{accountName}: already done, skipped',
   'row.poolLogGrowthSkipped': '{accountName}: nothing to do, skipped',
+  'row.poolLogReadonlySkipped': '{accountName}: skipped — desktop/import credentials are read-only; use the WorkBuddy app or plugin OAuth',
+  'row.poolLogEmptyBatch': 'Nothing ran: all checked accounts use desktop/import credentials, which are read-only. Use the WorkBuddy app or sign in with plugin OAuth.',
   'row.poolLogGrowthFailed': '{accountName}: failed — {message}',
   'row.poolLogGrowthRedeemBatchDone': 'Growth redeem finished',
   'row.poolLogGrowthActivityBatchDone': 'Active-today run finished',
@@ -1033,6 +1036,7 @@ export const zh: Record<WorkBuddySettingsKey, string> = {
   // 隐藏账号没能恢复时显示：Windows 上被占用的文件会让删除与改写双双失败。
   // 说明发生了什么、该做什么，而不是让用户以为「重新检测」成功了。
   'row.rescanHidesKept': '已删除的账号仍是隐藏状态：插件没能更新自己的名单文件。Windows 上通常是文件被占用——请关闭可能正在占用 DSH 配置目录的杀毒/同步工具后重试。',
+  'row.rescanNoChange': '已重新检测账号，账号列表无变化。',
   'row.credentialRejectedTitle': 'WorkBuddy 拒绝了这个账号的 token',
   // 刷新 token 时被上游拒绝的 headline（issue #285）：区域仍未登录，但账号还在
   // 本机。下面专门的拒绝块负责给出切换/重新登录的解决办法。
@@ -1503,6 +1507,8 @@ export const zh: Record<WorkBuddySettingsKey, string> = {
   'row.poolLogGrowthActivityDone': '{accountName}：今日已活跃',
   'row.poolLogGrowthAlready': '{accountName}：今日已处理，跳过',
   'row.poolLogGrowthSkipped': '{accountName}：无可处理项，跳过',
+  'row.poolLogReadonlySkipped': '{accountName}：已跳过——桌面/导入凭据只读，请在 WorkBuddy 客户端操作或改用插件 OAuth',
+  'row.poolLogEmptyBatch': '未执行任何操作：勾选的账号均为桌面/导入只读凭据。请在 WorkBuddy 客户端操作，或改用插件 OAuth 登录。',
   'row.poolLogGrowthFailed': '{accountName}：失败 — {message}',
   'row.poolLogGrowthRedeemBatchDone': '成长档位兑换完成',
   'row.poolLogGrowthActivityBatchDone': '今日活跃点亮完成',

@@ -157,7 +157,9 @@ import type { UpstreamErrorKind, WorkBuddyCatalogRead } from './upstream.ts'
 import {
   checkinAllAccounts,
   probeUpdatesOf,
+  readonlyGrowthSkipRows,
   testAllAccounts,
+  type WorkBuddyPoolCheckinRow,
 } from './account-pool-run.ts'
 import { createGlobalCheckinEngine } from './global-checkin.ts'
 import { createGlobalCheckinTool, registerGlobalCheckinRoutes } from './global-checkin-host.ts'
@@ -4550,12 +4552,19 @@ export function apply(ctx: Context, config: Config): void {
         const state = stored === undefined || stored.day !== localDayKey(nowMs)
           ? emptyAutoCheckinState(localDayKey(nowMs))
           : stored
-        const all: GrowthTarget[] = (await poolMemberAccounts(region))
+        const members = await poolMemberAccounts(region)
+        const all: GrowthTarget[] = members
           .filter(account => isRenewableCredentialOwner(account.credentialOwner ?? 'desktop'))
           .map(account => ({
           accountId: account.id,
           accountName: account.accountName,
         }))
+        // #501: a manual batch over desktop/import accounts used to filter them
+        // out before running, returning `rows: []`. The card then printed only
+        // a generic "done" line with zero rows, so the button looked dead.
+        // Report them as explicit skipped rows (still no writes, no chat, no
+        // vault changes) so the user sees WHY nothing was redeemed or lit up.
+        const readonlyRows = readonlyGrowthSkipRows(members)
         const rows = await runGrowthBatch(cap, region, all)
         // #378: a REDEEM that found no unlocked tier is `skipped`, not done —
         // the gateway's "today" is only counted after the activation tick, which
@@ -4567,18 +4576,21 @@ export function apply(ctx: Context, config: Config): void {
         const settledIds = settledGrowthIds(rows, cap)
         // The card still shows a stable "已兑换/已点亮 X/Y" count: fold only the
         // genuinely settled accounts, never a skipped redeem.
-        const folded = foldGrowthAttempt(state, settledIds, all.length, nowMs)
+        // Read-only skipped rows are NOT settled: if the user later signs in
+        // with plugin OAuth, the next batch must still try those accounts.
+        const folded = foldGrowthAttempt(state, settledIds, members.length, nowMs)
         growthState[key] = folded
         await writeGrowthState(cap, region, folded)
         // Persist the same settled set for the row stamps.
         await markDoneToday(cap, region, settledIds)
-        return rows.map(row => ({
+        const mapped: WorkBuddyPoolCheckinRow[] = rows.map(row => ({
           accountId: row.accountId,
           accountName: row.accountName,
           status: row.status === 'done' ? 'claimed' : row.status === 'skipped' ? 'already' : 'failed',
           ...row.credit === undefined ? {} : { credit: row.credit },
           ...row.message === undefined ? {} : { message: row.message },
         }))
+        return [...mapped, ...readonlyRows]
       },
       checkin: async region => {
         const rows = await checkinAllAccounts(

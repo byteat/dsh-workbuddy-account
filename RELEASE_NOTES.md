@@ -1,17 +1,21 @@
-# 5.45.0 — 统一设置入口与签到风格界面 / Unified settings entry and check-in style UI
+# 5.46.0 — 修复只读凭据下账号池批量按钮静默无动作 / Fix silent batch buttons under read-only credentials
 
 ## 中文
 
-- 设置页两个入口（「WorkBuddy」与「WorkBuddy Ai签到」）合并为一个，只保留 `WORKBUDDY_SETTINGS_SECTION_ID` 一处导航与图标注册；`settings-jump.ts` 指向该单一入口。
-- 新增 `src/client/UnifiedSettingsPanel.tsx`：仿照国际版签到风格，顶部两个分段按钮（「WorkBuddy Ai签到」/「模型与账号」），两块内容同页挂载、切换不卸载；`styles.ts` 追加圆角卡片、分段按钮与作用域限定的签到风格 token。
-- 功能全部保留：国际版全账号每日自动签到（±30 分钟随机时刻、启动补签、失败重试、已签即止、设置面板、签到记录、`allowDesktopGlobalCheckin` 开关）与原 WorkBuddy 卡片（国内/国际版 tab、模型目录与倍率、图片与思考开关、账号池、积分明细、诊断与设备模式、OAuth 登录）。
-- 同步中英文案（`unified.*`）、空态提示、README 与 `docs/GLOBAL-CHECKIN.md`；新增 `tests/unified-settings.spec.tsx` 6 项测试，确认只注册 1 个 section 且两套功能同时在 DOM。
-- 基线为 v5.44.0（合并 `workbuddy-global-checkin` 1.3.1 到 `dsh-connect-workbuddy` 5.43.1 fork 并改名）；写权限口径不变：仅国际版 `daily-checkin` claim 在 `allowDesktopGlobalCheckin=true`（默认）时允许 `desktop/import` 使用现有 accessToken，不刷新 token、不写 vault、不切换账号，其余写操作仍严格只允许 `owner=plugin`。详见 [docs/GLOBAL-CHECKIN.md](docs/GLOBAL-CHECKIN.md)。
+- 修复上游 issue [#501](https://github.com/dingminhua/dsh-connect-workbuddy/issues/501)：勾选账号全为 `desktop`/`import` 只读凭据时，「兑换勾选的账号」「点亮勾选的账号」「测试勾选的账号」点击后转一下就恢复、无日志无提示的问题。
+- 只读保护不变，补足可见反馈：
+  - `testAllAccounts` 对 `skipped` 行也调用 `onRow`，NDJSON 流逐账号输出「已跳过：桌面/导入凭据只读，请在 WorkBuddy 客户端操作或改用插件 OAuth」（`row.probeSkipped`）；
+  - 手动 `growthRun` 不再过滤掉只读账号，而是返回显式 `skipped` 行并附跳过原因；这些账号**不**计入 growth 状态的 settled 集合，后续改用插件 OAuth 登录仍会被尝试；
+  - 客户端日志对只读跳过行显示具体原因（`row.poolLogReadonlySkipped`），空批次且有勾选账号时显示 `row.poolLogEmptyBatch`；
+  - 「重新检测账号」在账号列表无变化时显示 `row.rescanNoChange`，不再毫无反馈。
+- 同步更新 `README.md` / `README.en.md` / `docs/README/07-安装.md` / dshmarket 条目与 GitHub About；基础功能仍为 v5.45.0 的单入口签到风格界面、国际版全账号每日自动签到及 WorkBuddy 模型与账号池管理。详见 [docs/GLOBAL-CHECKIN.md](docs/GLOBAL-CHECKIN.md)。
 
 ## English
 
-- The two Settings entries ("WorkBuddy" and "WorkBuddy Ai签到") are merged into one: only `WORKBUDDY_SETTINGS_SECTION_ID` registers a nav row and icon; `settings-jump.ts` already targets that single section.
-- New `src/client/UnifiedSettingsPanel.tsx` follows the international check-in style: a two-segment header ("WorkBuddy Ai签到" / "模型与账号"), both feature blocks mounted together and toggled with `hidden`; `styles.ts` adds rounded cards, segmented buttons and scoped check-in style tokens.
-- All functionality is preserved: international daily check-in for every account (deterministic ±30 min random time, startup catch-up, retry on failure, stop once checked in, settings panel, history, `allowDesktopGlobalCheckin` switch) and the original WorkBuddy card (CN/international tabs, model catalog and multipliers, image and off-thinking switches, account pool, credit details, diagnostics and device mode, OAuth sign-in).
-- Updated zh/en copy (`unified.*`), empty-state hints, README and `docs/GLOBAL-CHECKIN.md`; added `tests/unified-settings.spec.tsx` (6 tests) verifying one section registration and both feature sets in the DOM.
-- Built on v5.44.0 (the fork of `dsh-connect-workbuddy` 5.43.1 with `workbuddy-global-checkin` 1.3.1 merged and renamed). The write-gate contract is unchanged: only international `daily-checkin` claim may use an existing desktop/import accessToken when `allowDesktopGlobalCheckin=true` (default), without refreshing tokens, writing the vault or switching accounts; all other writes stay strictly `owner=plugin`. See [docs/GLOBAL-CHECKIN.md](docs/GLOBAL-CHECKIN.md).
+- Fixes upstream issue [#501](https://github.com/dingminhua/dsh-connect-workbuddy/issues/501): when all checked pool accounts use read-only `desktop`/`import` credentials, "Redeem selected", "Activate selected" and "Test selected" briefly spun and then did nothing with no log or explanation.
+- The read-only protection is unchanged; visible feedback is added:
+  - `testAllAccounts` calls `onRow` for `skipped` rows too, so the NDJSON stream reports each account as "Skipped: desktop/import credentials are read-only; use the WorkBuddy app or plugin OAuth" (`row.probeSkipped`);
+  - Manual `growthRun` no longer filters read-only accounts out; it returns explicit `skipped` rows with the reason. Those ids are **not** folded into the growth state's settled set, so a later plugin OAuth sign-in is still tried;
+  - The client logs the specific reason for read-only skips (`row.poolLogReadonlySkipped`) and an explicit warning for an empty batch with checked members (`row.poolLogEmptyBatch`);
+  - "Detect accounts again" now shows `row.rescanNoChange` when the account list is unchanged.
+- Updated `README.md` / `README.en.md` / `docs/README/07-安装.md`, the dshmarket entry and the GitHub About text. Built on v5.45.0's single-entry check-in-style UI, international daily check-in for all accounts, and WorkBuddy model/account-pool management. See [docs/GLOBAL-CHECKIN.md](docs/GLOBAL-CHECKIN.md).

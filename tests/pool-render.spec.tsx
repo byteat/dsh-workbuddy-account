@@ -1076,6 +1076,57 @@ describe('a streamed test batch reports each account as it lands', () => {
     await m.unmount()
   })
 
+  it('logs read-only skipped rows streamed by the test batch (issue #501)', async () => {
+    stubFetch(url => url.includes('/pool')
+      ? {
+          contentType: 'application/x-ndjson',
+          body: frame({ row: {
+            accountId: 'desktop-1', accountName: 'Desktop',
+            result: { modelId: 'free-1', outcome: 'skipped' },
+          } }) + frame({ done: true }),
+        }
+      : { body: {} })
+    const m = await mount(AccountPool, baseProps())
+    await clearLog(m)
+    await m.click(m.button('row.poolTestAll'))
+    await m.settle()
+    expect(m.text()).toContain('row.poolLogTestRow|accountName=Desktop|outcome=row.probeSkipped')
+    expect(m.text()).not.toContain('row.poolLogEmptyBatch')
+    await m.unmount()
+  })
+
+  it('explains an empty batch instead of looking like a dead button (issue #501)', async () => {
+    stubFetch(() => ({ body: { action: 'growth-redeem', rows: [] } }))
+    const m = await mount(AccountPool, baseProps())
+    await clearLog(m)
+    const button = m.button('row.poolGrowthRedeemRun')
+    expect(button).toBeDefined()
+    await m.click(button!)
+    await m.settle()
+    expect(m.text()).toContain('row.poolLogEmptyBatch')
+    await m.unmount()
+  })
+
+  it('shows why a read-only growth row was skipped (issue #501)', async () => {
+    stubFetch(() => ({
+      body: {
+        action: 'growth-redeem',
+        rows: [{
+          accountId: 'desktop-1', accountName: 'Desktop', status: 'skipped',
+          message: 'desktop/import credential is read-only; use the WorkBuddy app or plugin OAuth',
+        }],
+      },
+    }))
+    const m = await mount(AccountPool, baseProps())
+    await clearLog(m)
+    const button = m.button('row.poolGrowthRedeemRun')
+    expect(button).toBeDefined()
+    await m.click(button!)
+    await m.settle()
+    expect(m.text()).toContain('row.poolLogReadonlySkipped|accountName=Desktop')
+    await m.unmount()
+  })
+
   it('puts the measurement age and writer on their OWN line, not the outcome line', async () => {
     // The two facts that make an unexpected value explainable. They answer a
     // different question from the outcome line, and appending them to it made one

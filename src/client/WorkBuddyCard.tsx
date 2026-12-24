@@ -830,6 +830,7 @@ function WorkBuddyCardBody({ t, settingsScope, view, surface, backToConversation
   const [deviceSettings, setDeviceSettings] = useState<WorkBuddyDeviceSettings | undefined>(undefined)
   /** A refused account write (silently unpersisted settings on a locked file). */
   const [accountError, setAccountError] = useState<string | undefined>(undefined)
+  const [accountNotice, setAccountNotice] = useState<string | undefined>(undefined)
   /** Region whose on/off checkbox write is in flight, so its box can't race. */
   const [togglingRegion, setTogglingRegion] = useState<WorkBuddyWebRegion | undefined>(undefined)
   /**
@@ -1325,6 +1326,7 @@ function WorkBuddyCardBody({ t, settingsScope, view, surface, backToConversation
   const rescanAccounts = async (): Promise<void> => {
     setBusy(true)
     setAccountError(undefined)
+    setAccountNotice(undefined)
     try {
       const response = await fetch(resolveRequestUrl(withWorkBuddyRegion(WORKBUDDY_ACCOUNTS_REFRESH_PATH, activeRegion)), {
         method: 'POST', headers: { accept: 'application/json' }, credentials: 'same-origin',
@@ -1339,6 +1341,14 @@ function WorkBuddyCardBody({ t, settingsScope, view, surface, backToConversation
       //
       // Absent means a Host that predates the flag, which is not a failure.
       if (body.dismissalsCleared === false) setAccountError(t('row.rescanHidesKept'))
+      else {
+        const before = new Set(status.status === 'error'
+          ? []
+          : status.accounts.map(account => account.id))
+        const after = new Set((body.accounts ?? []).map(account => String(account['id'])))
+        const unchanged = before.size === after.size && [...before].every(id => after.has(id))
+        if (unchanged) setAccountNotice(t('row.rescanNoChange'))
+      }
       await refreshUsage(activeRegion)
     } catch (error: unknown) {
       if (mounted.current) setAccountError(error instanceof Error ? error.message : t('row.requestFailed'))
@@ -4216,6 +4226,9 @@ function WorkBuddyCardBody({ t, settingsScope, view, surface, backToConversation
               {accountError === undefined
                 ? null
                 : <p className="dsm-workbuddy-account-error" role="alert">{accountError}</p>}
+              {accountNotice === undefined
+                ? null
+                : <p className="dsm-workbuddy-usage-hint" role="status">{accountNotice}</p>}
               {selectionLost
                 ? <div className="dsm-workbuddy-usage-hint">
                     <p>{t('row.selectionLostHint')}</p>

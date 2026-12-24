@@ -3,6 +3,7 @@ import {
   checkinAllAccounts,
   POOL_BATCH_GAP_MS,
   probeUpdatesOf,
+  readonlyGrowthSkipRows,
   testAllAccounts,
 } from '../src/account-pool-run.ts'
 import type {
@@ -247,6 +248,31 @@ describe('testAllAccounts', () => {
 
     expect(rows[0]?.result.outcome).toBe('skipped')
     expect(deps.calls).toEqual([])
+  })
+
+  it('streams skipped rows through onRow so the batch is never silent (issue #501)', async () => {
+    const deps = runner()
+    const streamed: WorkBuddyPoolTestRow[] = []
+    const rows = await testAllAccounts([
+      { accountId: 'desktop-1', accountName: 'Desktop', credentialOwner: 'desktop' },
+      { accountId: 'import-1', accountName: 'Import', credentialOwner: 'import' },
+      { accountId: 'a', accountName: 'Plugin', credentialOwner: 'plugin' },
+    ], 'hy3', deps, row => streamed.push(row))
+
+    expect(streamed).toEqual(rows)
+    expect(streamed.map(row => row.result.outcome)).toEqual(['skipped', 'skipped', 'ok'])
+    expect(deps.calls).toEqual(['probe:a:hy3'])
+  })
+
+  it('reports desktop/import members as explicit skipped growth rows (issue #501)', () => {
+    const rows = readonlyGrowthSkipRows([
+      { id: 'desktop-1', accountName: 'Desktop', credentialOwner: 'desktop' },
+      { id: 'import-1', accountName: 'Import', credentialOwner: 'import' },
+      { id: 'a', accountName: 'Plugin', credentialOwner: 'plugin' },
+      { id: 'legacy', accountName: 'Legacy' },
+    ])
+    expect(rows.map(row => row.accountId)).toEqual(['desktop-1', 'import-1', 'legacy'])
+    expect(rows.every(row => row.status === 'skipped' && row.message.includes('read-only'))).toBe(true)
   })
 
   it('probes every account against the given model', async () => {

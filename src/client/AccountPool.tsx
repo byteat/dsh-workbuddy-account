@@ -899,6 +899,7 @@ export function AccountPool(props: AccountPoolProps): ReturnType<typeof h> | nul
       // is structurally pinned to a single site on the success path, because a
       // second one is how a failed batch ends up re-reading the usage too.
       let failed = false
+      let reportedRows = 0
       const streamed = (response.headers.get('content-type') ?? '').includes('ndjson')
       if (streamed) {
         if (!response.ok) {
@@ -911,6 +912,7 @@ export function AccountPool(props: AccountPoolProps): ReturnType<typeof h> | nul
           const row = line['row'] as WorkBuddyWebPoolTestRow | undefined
           if (row !== undefined) {
             sawRow = true
+            reportedRows += 1
             // Rows arrive one at a time, so this is the per-account progress the
             // batch never used to give. Skip the DOM work once unmounted; the
             // reader above still has to drain.
@@ -969,14 +971,23 @@ export function AccountPool(props: AccountPoolProps): ReturnType<typeof h> | nul
             } else if (row.status === 'already') {
               appendLog(t('row.poolLogGrowthAlready', { accountName: name }), 'info')
             } else if (row.status === 'skipped') {
-              appendLog(t('row.poolLogGrowthSkipped', { accountName: name }), 'info')
+              // #501: a read-only credential skip must say WHY, not just
+              // "nothing to do" — that wording made the button look dead.
+              appendLog(
+                typeof row.message === 'string' && row.message.includes('read-only')
+                  ? t('row.poolLogReadonlySkipped', { accountName: name })
+                  : t('row.poolLogGrowthSkipped', { accountName: name }),
+                'info',
+              )
             } else {
               appendLog(t('row.poolLogGrowthFailed', { accountName: name, message: row.message ?? t('row.requestFailed') }), 'error')
             }
           }
           appendLog(t(action === 'growth-redeem' ? 'row.poolLogGrowthRedeemBatchDone' : 'row.poolLogGrowthActivityBatchDone'), 'ok')
         } else if (action === 'checkin') {
-          for (const row of (body?.rows ?? []) as WorkBuddyWebPoolCheckinRow[]) {
+          const checkinRows = (body?.rows ?? []) as WorkBuddyWebPoolCheckinRow[]
+          reportedRows += checkinRows.length
+          for (const row of checkinRows) {
             if (row.status === 'claimed') {
               appendLog(t('row.poolLogCheckinClaimed', {
                 accountName: row.accountName === '' ? t('row.accountUnnamed') : row.accountName,
@@ -1003,9 +1014,16 @@ export function AccountPool(props: AccountPoolProps): ReturnType<typeof h> | nul
         } else {
           // An older Host (or a non-streaming answer): every row arrives at once.
           // Same reporter as the streamed path, so the log reads identically.
-          for (const row of (body?.rows ?? []) as WorkBuddyWebPoolTestRow[]) logTestRow(row)
+          const testRows = (body?.rows ?? []) as WorkBuddyWebPoolTestRow[]
+          reportedRows += testRows.length
+          for (const row of testRows) logTestRow(row)
           appendLog(t('row.poolLogTestDone'), 'ok')
         }
+      }
+      // #501: an older Host or an empty batch with checked members used to end
+      // here with only the start line and no explanation at all.
+      if (!failed && reportedRows === 0 && memberCount > 0) {
+        appendLog(t('row.poolLogEmptyBatch'), 'warn')
       }
       // A failed stream is not a success: re-reading would mask the error the
       // log just reported, which is exactly what this placement forbids.
