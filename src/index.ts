@@ -4657,6 +4657,7 @@ export function apply(ctx: Context, config: Config): void {
               status: row.status === 'done' ? 'claimed' : row.status === 'skipped' ? 'already' : 'failed',
               ...row.credit === undefined ? {} : { credit: row.credit },
               ...row.message === undefined ? {} : { message: row.message },
+              ...row.reason === undefined ? {} : { reason: row.reason },
             })
           }
           mapped.push(...readonlyRows)

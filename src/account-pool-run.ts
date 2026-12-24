@@ -36,6 +36,7 @@ export interface WorkBuddyPoolCheckinRow {
   streakDays?: number
   /** The upstream's own words on failure, redacted by the caller. */
   message?: string
+  reason?: 'read-only'
 }
 
 /** One account's test outcome. */
@@ -118,18 +119,7 @@ export async function checkinAllAccounts(
         accountName: target.accountName,
         status: 'skipped',
         message: 'desktop/import credential is read-only; check in in the WorkBuddy app',
-      })
-      continue
-    }
-    // An enterprise account has no consumer check-in to claim (see
-    // `WorkBuddyPoolTarget.enterprise`). Reported as `skipped`, not `failed`:
-    // nothing is wrong with the account.
-    if (target.enterprise === true) {
-      rows.push({
-        accountId: target.accountId,
-        accountName: target.accountName,
-        status: 'skipped',
-        message: 'enterprise accounts have no daily check-in',
+        reason: 'read-only',
       })
       continue
     }
@@ -158,7 +148,7 @@ async function checkinOne(
     return { ...base, status: 'failed', message: 'no stored credential for this account' }
   }
   if (!isRenewableCredentialOwner(credentialOwnerOf(credential))) {
-    return { ...base, status: 'skipped', message: 'desktop/import credential is read-only; check in in the WorkBuddy app' }
+    return { ...base, status: 'skipped', message: 'desktop/import credential is read-only; check in in the WorkBuddy app', reason: 'read-only' }
   }
   try {
     const status = await deps.fetchCheckinStatus(credential)
@@ -166,6 +156,11 @@ async function checkinOne(
     // rather than `already`: claiming is impossible, and saying "already
     // checked in" would be a different, wrong claim.
     if (!status.active) {
+      // enterpriseId is only a hint: personal accounts can carry a stale or
+      // upstream-assigned value. The activity status is authoritative (#504).
+      if (credential.enterpriseId !== undefined && credential.enterpriseId !== '') {
+        return { ...base, status: 'skipped', message: 'enterprise accounts have no daily check-in' }
+      }
       return { ...base, status: 'failed', message: 'check-in activity is not active' }
     }
     if (status.todayCheckedIn) return { ...base, status: 'already' }
@@ -220,20 +215,8 @@ export async function testAllAccounts(
   const rows: WorkBuddyPoolTestRow[] = []
   for (const [index, target] of targets.entries()) {
     if (!isRenewableCredentialOwner(target.credentialOwner)) {
-      const row: WorkBuddyPoolTestRow = {
-        accountId: target.accountId,
-        accountName: target.accountName,
-        result: {
-          modelId,
-          outcome: 'skipped',
-          status: 0,
-          message: 'desktop/import credential is read-only; chat probe skipped so the WorkBuddy app is not signed out',
-        },
-      }
+      const row = skippedTestRow(target, modelId)
       rows.push(row)
-      // #501: the NDJSON route streams rows ONLY through onRow. Skipping this
-      // call made a batch of read-only accounts produce zero streamed lines,
-      // so the card's button spun briefly and reported nothing at all.
       onRow?.(row)
       continue
     }
@@ -258,7 +241,7 @@ export async function testAllAccounts(
  */
 export function readonlyGrowthSkipRows(
   members: readonly { id: string, accountName: string, credentialOwner?: WorkBuddyCredentialOwner }[],
-): { accountId: string, accountName: string, status: 'skipped', message: string }[] {
+): { accountId: string, accountName: string, status: 'skipped', message: string, reason: 'read-only' }[] {
   return members
     .filter(account => !isRenewableCredentialOwner(account.credentialOwner ?? 'desktop'))
     .map(account => ({
@@ -266,7 +249,22 @@ export function readonlyGrowthSkipRows(
       accountName: account.accountName,
       status: 'skipped' as const,
       message: 'desktop/import credential is read-only; use the WorkBuddy app or plugin OAuth',
+      reason: 'read-only' as const,
     }))
+}
+
+/** A read-only account's visible row: no request was sent, but the user needs feedback. */
+function skippedTestRow(target: WorkBuddyPoolTarget, modelId: string): WorkBuddyPoolTestRow {
+  return {
+    accountId: target.accountId,
+    accountName: target.accountName,
+    result: {
+      modelId,
+      outcome: 'skipped',
+      status: 0,
+      message: 'desktop/import credential is read-only; chat probe skipped so the WorkBuddy app is not signed out',
+    },
+  }
 }
 
 /** One account's probe, reduced to its row. */
