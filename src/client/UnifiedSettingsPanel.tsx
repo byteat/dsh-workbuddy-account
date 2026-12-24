@@ -618,10 +618,11 @@ export function UnifiedSettingsPanel(props: UnifiedSettingsPanelProps) {
     h('span', null, ct('footer.note')),
   )
 
-  // Only plugin OAuth credentials are writable on the international side. When
-  // none exist yet, give a 3-step guide and reuse the existing OAuthSignIn
-  // flow (same /oauth start|poll routes, same addOAuthAccount persistence).
-  const oauthGuide = isGlobal && checkinState && accounts.length === 0
+  // Only plugin OAuth credentials are writable on the international side. Keep
+  // the 3-step guide visible with or without existing plugin accounts so the
+  // user can always add/switch accounts (dedup, older logins kept); reuse the
+  // existing OAuthSignIn flow (same /oauth start|poll, addOAuthAccount).
+  const oauthGuide = isGlobal && checkinState
     ? h(
         'div',
         { className: 'dswba-unified-oauth-guide', style: Object.assign({}, cardStyle, { display: 'flex', flexDirection: 'column', gap: 8 }) },

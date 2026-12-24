@@ -336,24 +336,26 @@ describe('the redesigned single settings page', () => {
     await m.unmount()
   })
 
-  it('shows a 3-step OAuth guide when no plugin-owned international account exists', async () => {
-    const { m } = await mountUnified(fakeScope(), { emptyGlobal: true })
-    const globalTab = Array.from(m.container.querySelectorAll<HTMLButtonElement>('.dsm-workbuddy-tab'))
-      .find(btn => btn.textContent?.includes('row.tabGlobal'))
-    await m.click(globalTab!)
-    const guide = m.container.querySelector('.dswba-unified-oauth-guide')
-    expect(guide).not.toBeNull()
-    expect(guide?.textContent).toContain('unified.oauthGuideStep1')
-    expect(guide?.textContent).toContain('unified.oauthGuideStep2')
-    expect(guide?.textContent).toContain('unified.oauthGuideStep3')
-    // Reuses the existing OAuthSignIn action, not a new login flow.
-    expect(guide?.querySelector('button')?.textContent).toContain('row.oauth')
-    // No desktop/import exception switch anywhere in the settings fold.
-    expect(m.container.querySelector('input[aria-label="settings.desktop"]')).toBeNull()
-    const settingsButton = m.button('unified.action.settings')
-    await m.click(settingsButton)
-    expect(m.container.textContent).toContain('Plugin OAuth accounts only')
-    expect(m.text()).not.toContain('allowDesktopGlobalCheckin')
-    await m.unmount()
-  })
+  for (const emptyGlobal of [false, true]) {
+    it(`shows the 3-step OAuth guide ${emptyGlobal ? 'without' : 'with'} plugin-owned international accounts`, async () => {
+      const { m } = await mountUnified(fakeScope(), { emptyGlobal })
+      const globalTab = Array.from(m.container.querySelectorAll<HTMLButtonElement>('.dsm-workbuddy-tab'))
+        .find(btn => btn.textContent?.includes('row.tabGlobal'))
+      await m.click(globalTab!)
+      const guide = m.container.querySelector('.dswba-unified-oauth-guide')
+      expect(guide).not.toBeNull()
+      expect(guide?.textContent).toContain('unified.oauthGuideStep1')
+      expect(guide?.textContent).toContain('unified.oauthGuideStep2')
+      expect(guide?.textContent).toContain('unified.oauthGuideStep3')
+      // Reuses the existing OAuthSignIn action, not a new login flow.
+      expect(guide?.querySelector('button')?.textContent).toContain('row.oauth')
+      // No desktop/import exception switch anywhere in the settings fold.
+      expect(m.container.querySelector('input[aria-label="settings.desktop"]')).toBeNull()
+      const settingsButton = m.button('unified.action.settings')
+      await m.click(settingsButton)
+      expect(m.container.textContent).toContain('Plugin OAuth accounts only')
+      expect(m.text()).not.toContain('allowDesktopGlobalCheckin')
+      await m.unmount()
+    })
+  }
 })
