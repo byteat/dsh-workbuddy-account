@@ -33,7 +33,10 @@ import { DsmlStreamBuffer } from './dsml-recovery.ts'
 import type { BufferOutcome, RecoveredToolCall, RecoveryGate } from './dsml-recovery.ts'
 import { parseQueueAnswer, queueNoticeText } from './queue.ts'
 import { parseUpstreamResetAt } from './probe.ts'
+import type { CascadeGuard } from './cascade-guard.ts'
+import { pauseMessage, rateResetAt, type CascadePause } from './cascade-policy.ts'
 import {
+  businessCodeOf,
   declaredTools,
   prepareChatBody,
   modelIdOfBody,
@@ -99,6 +102,7 @@ export interface WorkBuddyShim {
  */
 export type WorkBuddyFailoverAccount = (
   triedAccountIds: readonly string[],
+  modelId?: string,
 ) => Promise<WorkBuddyCredential | undefined>
 
 /**
@@ -217,7 +221,10 @@ export interface WorkBuddyShimOptions {
    * The optional signal releases a request waiting for pool recovery on client
    * disconnect. Absent means the store's own selection always serves.
    */
-  prepareAccount?: (signal?: AbortSignal) => Promise<void>
+  prepareAccount?: (signal?: AbortSignal, modelId?: string) => Promise<void | number>
+  /** CN only. Absent for legacy pools; a blocked request never enters the failover loop. */
+  cascadeGuard?: () => Pick<CascadeGuard, 'check' | 'enter' | 'limit' | 'finish'> | undefined
+  cascadeRetryAt?: (modelId: string) => Promise<number | undefined>
   /**
    * Called for every attempt that failed upstream, before the next one is tried.
    *
@@ -234,6 +241,7 @@ export interface WorkBuddyShimOptions {
     status: number
     kind: UpstreamErrorKind
     message: string
+    retryAtMs?: number
     /**
      * The model that request asked for (issue #61).
      *
@@ -487,6 +495,14 @@ function writeJson(
  * must not be disguised as one. The upstream failure path passes an explicit
  * `code` so the host classifies it correctly — see {@link KIND_HOST_CODE}.
  */
+/** Keep account deadlines separate from the model-wide backoff. */
+function writeCascadePause(res: ServerResponse, pause: CascadePause): void {
+  writeOpenAIError(res, 429, 'soft_rate', pauseMessage(pause), undefined, {
+    'x-should-retry': 'false',
+    'retry-after': String(Math.max(1, Math.ceil((pause.until - Date.now()) / 1000))),
+  })
+}
+
 function writeOpenAIError(
   res: ServerResponse,
   status: number,
@@ -1958,14 +1974,29 @@ export function createWorkBuddyShim(options: WorkBuddyShimOptions): WorkBuddyShi
     // nothing.
     res.on('close', () => controller.abort())
 
-    // Let the plugin point the store at whoever the pool's ranking picks for
-    // this request BEFORE resolving. Failure is not fatal: the request then goes
-    // to whatever the store already had, which is the user's own account — the
-    // same behaviour as a plugin with no pool at all.
-    await prepareAccount?.(controller.signal).catch(error => {
+    const raw = (await readBody(req)).toString('utf8')
+    const prepared = rewriteSessionTitleModel(prepareChatBody(raw, {
+      keepPromptLast: keepPromptLastEnabled,
+      extraInjectedPrefixes,
+    }), sessionTitleOptions)
+    // The model this request is about, read from the body that goes upstream
+    // (issue #61). Read ONCE, so every attempt — the first and each failover
+    // retry — is remembered against the same model.
+    const requestModelId = modelIdOfBody(prepared)
+    const guard = requestModelId ? options.cascadeGuard?.() : undefined
+    const hold = requestModelId && guard ? await guard.check(requestModelId) : undefined
+    const retryAt = async (until: number) => {
+      const earliest = requestModelId ? await options.cascadeRetryAt?.(requestModelId).catch(() => undefined) : undefined
+      return Math.max(until, earliest ?? 0)
+    }
+    if (hold !== undefined) return writeCascadePause(res, { until: await retryAt(hold) })
+    // A deadline is a routing decision, not a selection error. Never fall back
+    // to the saved credential when every candidate is known to be cooling.
+    const until = await prepareAccount?.(controller.signal, requestModelId).catch(error => {
       logger?.warn('dsh-workbuddy-account: pool account selection failed', error)
     })
     if (controller.signal.aborted) return
+    if (typeof until === 'number') return writeCascadePause(res, { until })
 
     let credential: WorkBuddyCredential
     try {
@@ -1980,15 +2011,7 @@ export function createWorkBuddyShim(options: WorkBuddyShimOptions): WorkBuddyShi
     // ladder, and account failover) so the same logical request keeps one
     // conversation id no matter which rung answers it.
     const sessionConversationId = readSessionConversationId(req)
-    const raw = (await readBody(req)).toString('utf8')
-    const prepared = rewriteSessionTitleModel(prepareChatBody(raw, {
-      keepPromptLast: keepPromptLastEnabled,
-      extraInjectedPrefixes,
-    }), sessionTitleOptions)
-    // The model this request is about, read from the body that goes upstream
-    // (issue #61). Read ONCE, so every attempt — the first and each failover
-    // retry — is remembered against the same model.
-    const requestModelId = modelIdOfBody(prepared)
+
     // Issue #330: tell the plugin which model the user is actually on, so the
     // availability probe tests THAT one instead of a separate saved preference.
     // Undefined means the body carried no usable id; the probe then falls back
@@ -2001,8 +2024,8 @@ export function createWorkBuddyShim(options: WorkBuddyShimOptions): WorkBuddyShi
         logger?.warn('dsh-workbuddy-account: request-model report failed', error)
       }
     }
-    // Retry the SAME prepared body against the pool's other usable accounts,
-    // in the plugin's order, until one serves it or none is left.
+    // Only eligible failures may replay the prepared body. A confirmed 6004
+    // under the CN guard ends this request, regardless of other candidates.
     //
     // Only failures raised BEFORE the stream starts reach this loop: `!ok`
     // means the upstream answered non-2xx, so not one byte has been written to
@@ -2048,7 +2071,34 @@ export function createWorkBuddyShim(options: WorkBuddyShimOptions): WorkBuddyShi
         logger?.warn('dsh-workbuddy-account: body report failed', error)
       }
     }
-    let result = await client.chatStream(credential, preferred, controller.signal, sessionConversationId)
+    // All attempts (including deferred stream recovery) go through the same gate.
+    // A blocked send is NOT a measurement of the account we would have used.
+    let pause: CascadePause | undefined
+    const sendChat = async (target: WorkBuddyCredential, body: string): Promise<WorkBuddyChatResult> => {
+      const signal = controller.signal
+      if (!guard || !requestModelId) return client.chatStream(target, body, signal, sessionConversationId)
+      const id = workbuddyAccountId(target)
+      const ticket = await guard.enter(requestModelId, id)
+      if ('until' in ticket) {
+        pause = { until: ticket.until }
+        return { ok: false, kind: 'soft_rate', status: 429, message: '' }
+      }
+      let success = false
+      try {
+        if (signal.aborted) return { ok: false, kind: 'server', status: 0, message: 'cancelled before send' }
+        const reply = await client.chatStream(target, body, signal, sessionConversationId)
+        success = reply.ok && !signal.aborted
+        if (!reply.ok && reply.kind === 'soft_rate' && businessCodeOf(reply.message) === 6004) {
+          const accountReset = rateResetAt(reply.message, reply.retryAfter, Date.now())
+          const until = await guard.limit(requestModelId, id, accountReset, 'chat')
+          pause = { until, accountReset }
+        }
+        return reply
+      } finally {
+        if (ticket.lease) await guard.finish(requestModelId, ticket.lease, success)
+      }
+    }
+    let result = await sendChat(credential, preferred)
     // A refused system-forced body means the rule changed under us: clear the
     // learned rung and re-send the PLAIN form so the ladder can rediscover what
     // works. Without this a withdrawn rule could leave the plugin stuck
@@ -2243,7 +2293,7 @@ export function createWorkBuddyShim(options: WorkBuddyShimOptions): WorkBuddyShi
      */
     const failures: Array<{ accountId: string, failure: WorkBuddyChatResult }> = []
     const recordAttempt = (credential: WorkBuddyCredential, failure: WorkBuddyChatResult): void => {
-      if (failure.ok) return
+      if (failure.ok || (pause && pause.accountReset === undefined)) return
       failures.push({ accountId: workbuddyAccountId(credential), failure })
     }
     const reportFailures = (): void => {
@@ -2274,6 +2324,8 @@ export function createWorkBuddyShim(options: WorkBuddyShimOptions): WorkBuddyShi
             status: entry.failure.status,
             kind: entry.failure.kind,
             message: entry.failure.message,
+            ...pause?.accountReset !== undefined && businessCodeOf(entry.failure.message) === 6004
+              ? { retryAtMs: pause.accountReset } : {},
             ...requestModelId === undefined ? {} : { modelId: requestModelId },
           })
         } catch (error: unknown) {
@@ -2283,12 +2335,12 @@ export function createWorkBuddyShim(options: WorkBuddyShimOptions): WorkBuddyShi
       }
     }
 
-    while (!result.ok && isFailoverWorthy(result.kind) && failoverAccount !== undefined) {
+    while (!pause && !result.ok && isFailoverWorthy(result.kind) && failoverAccount !== undefined) {
       // A client that hung up is not waiting for a better account.
       if (controller.signal.aborted) break
       recordAttempt(credential, result)
       triedAccountIds.push(workbuddyAccountId(credential))
-      const next = await failoverAccount(triedAccountIds).catch(() => undefined)
+      const next = await failoverAccount(triedAccountIds, requestModelId).catch(() => undefined)
       if (next === undefined) break
       // The policy is expected to skip what was already tried, and the shim does
       // not rely on it: a candidate that repeats one of them would re-send the
@@ -2325,7 +2377,7 @@ export function createWorkBuddyShim(options: WorkBuddyShimOptions): WorkBuddyShi
       // learned perturbation (or `always`) was in force, the first account's
       // attempt already used it; re-sending the unperturbed bytes here would
       // knowingly walk into the gate the plugin already knows is closed.
-      result = await client.chatStream(credential, preferred, controller.signal, sessionConversationId)
+      result = await sendChat(credential, preferred)
       attemptCount += 1
     }
     // ISSUE #302 / #307: failover can END on a channel_reject even though it
@@ -2352,6 +2404,9 @@ export function createWorkBuddyShim(options: WorkBuddyShimOptions): WorkBuddyShi
       recordAttempt(credential, result)
     }
     reportFailures()
+    if (pause) {
+      return writeCascadePause(res, { ...pause, until: await retryAt(pause.until) })
+    }
 
     if (!result.ok) {
       // Say how many accounts were tried when more than one was: without it, a
@@ -2786,7 +2841,7 @@ export function createWorkBuddyShim(options: WorkBuddyShimOptions): WorkBuddyShi
       const retryTried = [...triedAccountIds, workbuddyAccountId(credential)]
       let retryCredential = credential
       for (;;) {
-        const attempt = await client.chatStream(retryCredential, prepared, controller.signal, sessionConversationId)
+        const attempt = await sendChat(retryCredential, prepared)
         if (attempt.ok) {
           // The first attempt's held bytes are dropped, not shown: showing them
           // and then the retry would be the two-answers-spliced-together failure
@@ -2799,9 +2854,9 @@ export function createWorkBuddyShim(options: WorkBuddyShimOptions): WorkBuddyShi
           return
         }
         recordAttempt(retryCredential, attempt)
-        if (!isFailoverWorthy(attempt.kind) || failoverAccount === undefined) break
+        if (pause || !isFailoverWorthy(attempt.kind) || failoverAccount === undefined) break
         if (controller.signal.aborted) break
-        const next = await failoverAccount(retryTried).catch(() => undefined)
+        const next = await failoverAccount(retryTried, requestModelId).catch(() => undefined)
         if (next === undefined) break
         if (retryTried.includes(workbuddyAccountId(next))) break
         retryTried.push(workbuddyAccountId(next))

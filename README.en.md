@@ -185,13 +185,20 @@ Ticking boxes is a **draft edit**: it lands on **Save**, the save button carries
 This plugin's standing rule is that it **never rewrites who pays** — your saved choice is yours. What the switch changes is **who serves**, decided by the pool's ranking, request by request:
 
 1. **The ranking picks the serving account for every request** — so the card's "in use" account is the ranking's answer, which is not necessarily the one you picked above it. The ranking is below.
-2. **On a failure the next usable member is tried**, then the next, until one serves it or none is left. Only then is the error reported — annotated with how many accounts were tried, so a pool that failed over and still lost does not read like a single account failing.
+2. **On an eligible failure the next usable member is tried**, then the next, until one serves it, the pool pauses, or none is left. The error reports how many accounts were tried.
 3. **Your saved selection is never rewritten.** Turning the pool off restores it immediately and completely (the pool steers through a runtime override, never through the settings). That is also why the card states which account is actually in use: it may be a different one, and you should be able to see that.
-4. **Which failures trigger a retry:** 429 rate limits, 402 exhausted credits, 401 dead sessions, 502 gateway/network errors — all of these describe **one account's** state, and another may well survive them.
+4. **Which failures can trigger failover:** account-specific rate limits, exhausted credits, dead sessions and gateway/network errors. The CN cooldown below takes precedence over switching accounts.
 5. **Which do not:** a malformed request (HTTP 400). Every account answers the same 400, so walking the pool would only multiply the wait before the user sees an error they must act on anyway. A stream that dies **mid-flight** is not retried either — bytes are already on the wire, and replaying would splice two answers together.
 6. **Members already known to be unusable are skipped** — a rate-limited account still inside its stated cooldown, or one whose credential the upstream rejected. **An account that was never tested counts as usable**: a freshly discovered sign-in must not be invisible just because nobody has measured it yet.
 7. **A live failure is RECORDED as a measurement** (with the reset time the upstream stated), so the NEXT request starts from an available account instead of re-hitting the account that just refused it. Before this, only the manual batch test wrote measurements — so a just-limited account still read as untested and kept being picked first. HTTP 400 is the exception: that is the REQUEST being rejected, which says nothing about the account, and recording it would sideline a good one. Accounts not checked into the pool are not measured either, since the tick is what grants "you may spend this account's credits".
 8. Every retry leaves a `warn` line in the host log naming the failure and the account that follows.
+
+### CN pool cooldown
+
+These two switches appear only on the CN tab. Click **Save** to apply them. Neither affects manual account selection or the global provider.
+
+- **Pause failover on a rate limit** (`regions.cn.pool.cascadeGuard`, on by default): the first explicit `6004` in chat pauses that model across the pool for 5 minutes instead of trying the next account. Each additional distinct account hit within 30 minutes raises the pause to 10, 20, 40, then 60 minutes. A limited account cannot retry before the server’s reset time, even if the pool resumes sooner.
+- **Wait for cooldown and retry** (`regions.cn.pool.autoWaitForReset`, off by default): requires both the pool and the protection above. The host waits at most once per step, up to 5 hours. You can cancel the wait.
 
 ### What the switch actually controls
 
@@ -200,7 +207,7 @@ This plugin's standing rule is that it **never rewrites who pays** — your save
 | | Pool **on** | Pool **off** |
 |---|---|---|
 | Who serves | Chosen **automatically** by the ranking (usable → credits → soonest-expiring → freshest credential) | The account you selected; the plugin does not choose |
-| On a failure | **Automatically** retried on the next usable account | Reported as-is, no retry |
+| On a failure | Automatic failover when eligible, subject to the CN cooldown | Reported as-is, no retry |
 | Check-in all / test all | Available | **Still available** |
 | Target test model | Editable | **Still editable** |
 
