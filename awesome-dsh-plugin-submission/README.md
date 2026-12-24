@@ -4,7 +4,7 @@
 
 ## 当前状态
 
-- **待提交**：本 fork（`byteat/dsh-workbuddy-account`，v5.44.0）的收录条目为 `byteat__dsh-workbuddy-account.yml`；fork 仓库需创建满 1 天后才能通过注册表的年龄门禁（fork 创建于 2026-12-24）。
+- **待提交**：本 fork（`byteat/dsh-workbuddy-account`，v5.45.0）的收录条目为 `byteat__dsh-workbuddy-account.yml`；fork 仓库需创建满 1 天后才能通过注册表的年龄门禁（fork 创建于 2026-12-24）。
 - **说明**：上游 `dingminhua/dsh-connect-workbuddy` 的条目由上游维护者提交；本 fork 不复用旧 `byteat/workbuddy-global-checkin` 条目，合并后只提交这一个新条目。
 - **截图**：声明在**本项目自己仓库**的 [`screenshots.json`](../screenshots.json)，未修改注册表 `data/screenshots.json`（该文件是旧约定回退，禁止再加新键）。
 
