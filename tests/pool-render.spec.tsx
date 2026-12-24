@@ -1698,12 +1698,14 @@ describe('the mode bar draws both switches the same way', () => {
     const m = await mount(AccountPool, baseProps())
     expect(m.button('row.poolGrowthRedeemRun'), 'redeem-now button present').toBeDefined()
     expect(m.button('row.poolGrowthActivityRun'), 'activate-now button present').toBeDefined()
-    // The buttons act on CHECKED accounts, so their labels must say so — same
-    // as 签到勾选的账号 / 测试勾选的账号 beside them.
-    expect(zh['row.poolGrowthRedeemRun']).toContain('勾选')
-    expect(zh['row.poolGrowthActivityRun']).toContain('勾选')
-    expect(en['row.poolGrowthRedeemRun']).toContain('selected')
-    expect(en['row.poolGrowthActivityRun']).toContain('selected')
+    // The buttons act on ALL plugin OAuth accounts in the region, so their
+    // labels say "所有账号" / "all accounts", not "勾选" / "selected".
+    expect(zh['row.poolGrowthRedeemRun']).toContain('所有账号')
+    expect(zh['row.poolGrowthActivityRun']).toContain('所有账号')
+    expect(en['row.poolGrowthRedeemRun']).toContain('all accounts')
+    expect(en['row.poolGrowthActivityRun']).toContain('all accounts')
+    expect(zh['row.poolTestAll']).toContain('所有账号')
+    expect(zh['row.accountsRescan']).toContain('所有账号')
     await m.unmount()
   })
 

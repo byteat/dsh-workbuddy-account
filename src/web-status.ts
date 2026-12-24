@@ -952,7 +952,7 @@ export interface WorkBuddyPoolDeps {
    * means the action answers 503. The row shape is shared with the check-in
    * batch (`done`/`skipped`/`failed` plus a message).
    */
-  growthRun?(region: WorkBuddyRegion, action: 'growth-redeem' | 'growth-activity'): Promise<readonly WorkBuddyPoolCheckinRow[]>
+  growthRun?(region: WorkBuddyRegion, action: 'growth-redeem' | 'growth-activity', scope?: 'all'): Promise<readonly WorkBuddyPoolCheckinRow[]>
   /**
    * What the automatic check-in has settled today, when it is switched on
    * (issue #191).
@@ -988,6 +988,7 @@ export interface WorkBuddyPoolDeps {
      */
     modelId: string,
     onRow?: (row: WorkBuddyPoolTestRow) => void,
+    scope?: 'all',
   ): Promise<readonly WorkBuddyPoolTestRow[]>
   /** The region's live catalog, used to resolve the free target model. */
   catalog?(region: WorkBuddyRegion): readonly WorkBuddyModelInfo[]
@@ -2776,11 +2777,18 @@ export function registerWorkBuddyStatusRoute(ctx: Context, deps: WorkBuddyStatus
           // touch nothing while reporting success — the exact "announced a test
           // that never happened" symptom. A host that cannot answer (older
           // build) falls back to the saved list, which is no worse than before.
+          // Optional `{scope:'all'}` for the three all-account batch actions.
+          // An omitted or empty body keeps the legacy pool-membership scope.
+          const body = await readJsonBody(req).catch(() => ({} as Record<string, unknown>))
+          const scopeAll = body['scope'] === 'all' && action !== 'checkin'
           const savedMembers = pool.preferences(region).memberAccountIds
           const effective = await pool.effectiveMemberAccountIds?.(region)
             .catch(() => undefined)
           const runnable = effective ?? savedMembers
-          if (runnable.length === 0) {
+          // `scope=all` acts on EVERY plugin OAuth account in the region, so it
+          // does not require any pool membership. The Host still enforces the
+          // owner=plugin write gate.
+          if (runnable.length === 0 && !scopeAll) {
             // Two causes, two different fixes: "you never checked anything" vs
             // "everything you checked has lost its local sign-in". They must be
             // separate REASONS, not merely separate English sentences — the card
@@ -2824,7 +2832,7 @@ export function registerWorkBuddyStatusRoute(ctx: Context, deps: WorkBuddyStatus
             if (pool.growthRun === undefined) {
               return json(res, 503, { reason: 'pool-unavailable', error: 'pool growth action unavailable' })
             }
-            const rows = await pool.growthRun(region, action)
+            const rows = await pool.growthRun(region, action, scopeAll ? 'all' : undefined)
             return json(res, 200, { action, rows })
           }
           if (pool.test === undefined) {
@@ -2890,7 +2898,7 @@ export function registerWorkBuddyStatusRoute(ctx: Context, deps: WorkBuddyStatus
           }
           writeLine({ action: 'test', modelId: target.modelId })
           try {
-            await pool.test(region, target.modelId, row => { writeLine({ row }) })
+            await pool.test(region, target.modelId, row => { writeLine({ row }) }, scopeAll ? 'all' : undefined)
             writeLine({ done: true })
           } catch (error: unknown) {
             writeLine({ reason: 'pool-failed', error: safeMessage(error) })

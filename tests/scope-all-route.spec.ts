@@ -1,0 +1,101 @@
+/**
+ * The pool batch route's `scope: 'all'` forwarding: growth/test act on every
+ * plugin OAuth account in the region and do not require any pool membership.
+ */
+import { Readable } from 'node:stream'
+import { Context } from '@deepseek-ai/cordis'
+import { describe, expect, it, vi } from 'vitest'
+import { registerWorkBuddyStatusRoute } from '../src/web-status.ts'
+import { WORKBUDDY_POOL_PATH } from '../src/status-paths.ts'
+
+interface CapturedEntry { path: string, handler: (req: never, res: never) => Promise<void> | void }
+
+async function mountPoolRoute(pool: Record<string, unknown>): Promise<CapturedEntry['handler']> {
+  const captured: CapturedEntry[] = []
+  const FakeWebServer = {
+    name: 'webServer',
+    inject: [] as const,
+    apply(ctx: Context) {
+      ctx.provide('webServer', { register: (entry: CapturedEntry) => { captured.push(entry); return () => {} } })
+    },
+  }
+  const ctx = new Context()
+  await ctx.plugin(FakeWebServer)
+  registerWorkBuddyStatusRoute(ctx, {
+    store: () => ({ accounts: async () => [], credentialFor: async () => undefined }) as never,
+    client: { fetchCredits: async () => ({ total: 0, packages: [], expiringSoon: 0 }) } as never,
+    displayModels: () => [{ id: 'glm-5.3', name: 'GLM-5.3', creditMultiplier: 1 } as never],
+    enabledModelIds: () => ['glm-5.3'],
+    imageModelIds: () => [],
+    offModelIds: () => [],
+    contextBudgets: () => ({}),
+    regionEnabled: () => true,
+    pool: pool as never,
+  })
+  await ctx.fiber.dispose()
+  const route = captured.find(entry => entry.path === WORKBUDDY_POOL_PATH)
+  if (route === undefined) throw new Error('pool route was not registered')
+  return route.handler
+}
+
+async function post(handler: CapturedEntry['handler'], action: string, body: unknown): Promise<{ status: number, body: string }> {
+  let statusCode = 0
+  let payload = ''
+  const req = Object.assign(
+    Readable.from([Buffer.from(JSON.stringify(body))]),
+    {
+      method: 'POST',
+      url: `${WORKBUDDY_POOL_PATH}?region=cn&action=${action}`,
+      headers: { host: '127.0.0.1:62283', origin: 'http://127.0.0.1' },
+    },
+  )
+  const res = {
+    writeHead: (s: number) => { statusCode = s },
+    write: (chunk: string) => { payload += chunk },
+    end: (b?: string) => { if (b !== undefined) payload += b },
+  }
+  await handler(req as never, res as never)
+  return { status: statusCode, body: payload }
+}
+
+describe('pool batch route scope=all', () => {
+  it('forwards scope all to growthRun even with an empty pool membership', async () => {
+    const growthRun = vi.fn(async (_region: string, _action: string, _scope?: string) => [{ accountId: 'a', accountName: 'A', status: 'done', credit: 10 }])
+    const handler = await mountPoolRoute({
+      preferences: () => ({ enabled: true, targetModelId: '', memberAccountIds: [], orderAccountIds: [] }),
+      members: async () => [],
+      effectiveMemberAccountIds: async () => [],
+      growthRun,
+      checkinSupported: () => true,
+    })
+    const response = await post(handler, 'growth-redeem', { scope: 'all' })
+    expect(response.status).toBe(200)
+    expect(growthRun).toHaveBeenCalledWith('cn', 'growth-redeem', 'all')
+
+    // Without scope=all the legacy membership guard still refuses an empty pool.
+    const legacy = await post(handler, 'growth-redeem', {})
+    expect(legacy.status).toBe(409)
+  })
+
+  it('forwards scope all to test even with an empty pool membership', async () => {
+    const test = vi.fn(async (_region: string, _modelId: string, _onRow?: unknown, _scope?: string) => [])
+    const handler = await mountPoolRoute({
+      preferences: () => ({ enabled: true, targetModelId: 'glm-5.3', memberAccountIds: [], orderAccountIds: [] }),
+      members: async () => [],
+      effectiveMemberAccountIds: async () => [],
+      catalog: () => [{ id: 'glm-5.3', name: 'GLM-5.3', creditMultiplier: 1 }],
+      observedModel: () => undefined,
+      growthRun: async () => [],
+      test,
+      checkinSupported: () => true,
+    })
+    const response = await post(handler, 'test', { scope: 'all' })
+    expect(response.status).toBe(200)
+    expect(test).toHaveBeenCalledTimes(1)
+    expect(test.mock.calls[0]?.[0]).toBe('cn')
+    expect(test.mock.calls[0]?.[3]).toBe('all')
+
+    const legacy = await post(handler, 'test', {})
+    expect(legacy.status).toBe(409)
+  })
+})

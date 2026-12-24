@@ -27,6 +27,7 @@ import type { WorkBuddyWebRegion, WorkBuddyTransferPreview } from '../status-pat
 import type { Translate } from './searched-paths.ts'
 import { BusyOverlay } from './BusyOverlay.tsx'
 import { settlesWithin } from './OAuthSignIn.tsx'
+import { HoverCard } from './HoverCard.tsx'
 
 /** Props: the region tab, the card's copy, and the accounts the Host knows. */
 export interface AccountTransferProps {
@@ -190,7 +191,12 @@ export function AccountTransfer({ t, region, accounts, allAccounts, settingsCate
         return
       }
       closeDialog()
-      const message = t('row.transferImported', { imported: body.imported, skipped: body.skipped ?? 0 })
+      const applied = body.settingsApplied?.length ?? 0
+      const errors = body.settingsErrors?.length ?? 0
+      const baseMessage = t('row.transferImported', { imported: body.imported, skipped: body.skipped ?? 0 })
+      const message = applied > 0 || errors > 0
+        ? `${baseMessage} ${t('row.transferSettingsResult', { applied, errors })}`
+        : baseMessage
       setPhase({ kind: 'refreshing', message })
       await settlesWithin(Promise.resolve(onChanged?.()), REFRESH_SETTLE_TIMEOUT_MS)
       if (!mounted.current) return
@@ -218,26 +224,30 @@ export function AccountTransfer({ t, region, accounts, allAccounts, settingsCate
           ? <p className="dsm-workbuddy-bar-status dsm-workbuddy-bar-error">{t('row.transferError', { message: phase.message })}</p>
           : null}
       <div className="dsm-workbuddy-bar-actions">
-        <button
-          type="button"
-          className="dsm-btn dsm-btn-outline"
-          disabled={busy || list.length === 0}
-          onClick={() => {
-            setSelected(new Set(list.map(account => account.id)))
-            setIncludeSettings(true)
-            setDialog('export')
-          }}
-        >
-          {t('row.transferExport')}
-        </button>
-        <button
-          type="button"
-          className="dsm-btn dsm-btn-outline"
-          disabled={busy}
-          onClick={() => { fileInput.current?.click() }}
-        >
-          {t('row.transferImport')}
-        </button>
+        <HoverCard title={label('row.transferExport')} body={label('unified.tip.export')}>
+          <button
+            type="button"
+            className="dsm-btn dsm-btn-outline"
+            disabled={busy || list.length === 0}
+            onClick={() => {
+              setSelected(new Set(list.map(account => account.id)))
+              setIncludeSettings(true)
+              setDialog('export')
+            }}
+          >
+            {t('row.transferExport')}（{list.length}）
+          </button>
+        </HoverCard>
+        <HoverCard title={label('row.transferImport')} body={label('unified.tip.import')}>
+          <button
+            type="button"
+            className="dsm-btn dsm-btn-outline"
+            disabled={busy}
+            onClick={() => { fileInput.current?.click() }}
+          >
+            {t('row.transferImport')}
+          </button>
+        </HoverCard>
       </div>
       <input
         ref={fileInput}

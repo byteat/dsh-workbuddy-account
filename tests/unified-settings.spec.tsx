@@ -23,6 +23,7 @@
  */
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
+import { act } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { UnifiedSettingsPanel } from '../src/client/UnifiedSettingsPanel.tsx'
 import { WORKBUDDY_CARD_CSS } from '../src/client/styles.ts'
@@ -173,7 +174,7 @@ describe('the redesigned single settings page', () => {
     await m.unmount()
   })
 
-  it('puts the two action buttons INSIDE the daily auto check-in switch card', async () => {
+  it('puts SIX equal action buttons INSIDE the daily auto check-in switch card, none left in the pool bar', async () => {
     const { m, calls } = await mountUnified()
     const head = m.container.querySelector('.dswba-unified-head')
     const row = m.container.querySelector('.dswba-unified-head-switch')
@@ -186,11 +187,29 @@ describe('the redesigned single settings page', () => {
     expect(row?.textContent).toContain('unified.autoCheckinLabel')
     expect(row?.textContent).toContain('unified.autoCheckinHintGlobal')
     expect(headerSwitch(m.container).checked).toBe(true)
-    // Both action buttons are inside the SAME card; no separate action row.
+    // Six buttons in the same card: check-in, refresh, redeem-all, activate-all,
+    // test-all, rescan-all. No separate action row.
     expect(m.container.querySelector('.dswba-unified-actions')).toBeNull()
-    expect(row?.querySelectorAll('button')).toHaveLength(2)
-    expect(row?.textContent).toContain('unified.action.checkinAll')
-    expect(row?.textContent).toContain('unified.action.refresh')
+    const actions = row?.querySelector('.dswba-unified-head-actions')
+    expect(actions).not.toBeNull()
+    const buttons = Array.from(actions?.querySelectorAll<HTMLButtonElement>('button') ?? [])
+    expect(buttons).toHaveLength(6)
+    const text = actions?.textContent ?? ''
+    for (const key of [
+      'unified.action.checkinAll', 'unified.action.refresh',
+      'row.poolGrowthRedeemRun', 'row.poolGrowthActivityRun', 'row.poolTestAll', 'row.accountsRescan',
+    ]) expect(text).toContain(key)
+    // Every button sits in a hover-card wrapper and carries no native title.
+    expect(actions?.querySelectorAll('.dswba-hover-card-wrap')).toHaveLength(6)
+    for (const button of buttons) expect(button.getAttribute('title')).toBeNull()
+    // Deleted from the member area: no "签到勾选的账号", and the other three
+    // batch buttons no longer render in the pool bar.
+    const poolBar = m.container.querySelector('.dsm-workbuddy-pool-actions')
+    expect(poolBar?.textContent).not.toContain('row.poolCheckinAll')
+    expect(poolBar?.textContent).not.toContain('row.poolGrowthRedeemRun')
+    expect(poolBar?.textContent).not.toContain('row.poolGrowthActivityRun')
+    expect(poolBar?.textContent).not.toContain('row.poolTestAll')
+    expect(poolBar?.textContent).not.toContain('row.accountsRescan')
     // No duplicate check-in switch inside the pool settings.
     expect(m.container.querySelector('.dsm-workbuddy-pool-modebar')).toBeNull()
     expect(Array.from(m.container.querySelectorAll('.dsm-workbuddy-pool-auto-checkin .dsm-workbuddy-pool-switchrow b'))
@@ -201,6 +220,50 @@ describe('the redesigned single settings page', () => {
     expect(posted).toBeDefined()
     expect(JSON.parse(String(posted!.init.body))).toEqual({ autoCheckin: false })
     await m.unmount()
+  })
+
+  it('uses equal-width non-overflowing grid cells for the six buttons', () => {
+    const css = WORKBUDDY_CARD_CSS
+    expect(css).toContain('.dswba-unified-head-actions{width:100%;display:grid;grid-template-columns:repeat(auto-fit,minmax(132px,1fr));gap:8px}')
+    expect(css).toContain('.dswba-unified-head-actions button{width:100%;min-width:0;box-sizing:border-box;justify-content:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis')
+  })
+
+  it('shows a hover/focus explanation card and hides it on leave/blur', async () => {
+    const { m } = await mountUnified()
+    const actions = m.container.querySelector('.dswba-unified-head-actions')!
+    const first = actions.querySelector<HTMLElement>('.dswba-hover-card-wrap')!
+    expect(m.container.querySelector('[role=tooltip]')).toBeNull()
+    await m.hover?.(first)
+    // The mount helper may not expose hover(); dispatch the React events directly.
+    if (m.container.querySelector('[role=tooltip]') === null) {
+      await act(async () => {
+        first.dispatchEvent(new MouseEvent('mouseover', { bubbles: true, relatedTarget: document.body }))
+      })
+    }
+    const tip = m.container.querySelector('[role=tooltip]')
+    expect(tip).not.toBeNull()
+    expect(tip?.textContent).toContain('unified.action.checkinAll')
+    expect(tip?.textContent).toContain('unified.tip.checkinAll')
+    await act(async () => {
+      first.dispatchEvent(new MouseEvent('mouseout', { bubbles: true, relatedTarget: document.body }))
+    })
+    expect(m.container.querySelector('[role=tooltip]')).toBeNull()
+    // Keyboard focus also shows the card; blur hides it.
+    const button = Array.from(actions.querySelectorAll<HTMLButtonElement>('button')).find(b => !b.disabled)!
+    await act(async () => { button.focus() })
+    expect(m.container.querySelector('[role=tooltip]')).not.toBeNull()
+    await act(async () => { button.blur() })
+    expect(m.container.querySelector('[role=tooltip]')).toBeNull()
+    await m.unmount()
+  })
+
+  it('uses "all accounts" wording for the three batch actions and re-scan in both languages', () => {
+    for (const key of ['row.poolGrowthRedeemRun', 'row.poolGrowthActivityRun', 'row.poolTestAll', 'row.accountsRescan'] as const) {
+      expect(zh[key]).toContain('所有账号')
+      expect(zh[key]).not.toContain('勾选')
+      expect(en[key].toLowerCase()).toContain('all')
+      expect(en[key]).not.toContain('selected')
+    }
   })
 
   it('shows four shared summary cards combining both regions with a per-region breakdown', async () => {

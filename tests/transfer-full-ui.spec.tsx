@@ -63,4 +63,22 @@ describe('full account + settings transfer dialog', () => {
     expect(JSON.parse(String(imported!.init.body)).indexes).toEqual([0])
     await view.unmount()
   })
+
+  it('uses all-accounts wording and shows the same hover explanation card on transfer buttons', async () => {
+    stubFetch(() => ({ body: {} }))
+    const view = await mount(AccountTransfer, {
+      t, region: 'cn', accounts: [{ id: 'cn-1', accountName: '账号A' }],
+      allAccounts: [{ id: 'cn-1', accountName: '账号A', region: 'cn' }],
+    })
+    expect(view.text()).toContain('row.transferExport')
+    expect(view.text()).toContain('row.transferImport')
+    const wraps = view.container.querySelectorAll('.dsm-workbuddy-bar-actions .dswba-hover-card-wrap')
+    expect(wraps).toHaveLength(2)
+    await act(async () => { wraps[0]!.dispatchEvent(new MouseEvent('mouseover', { bubbles: true, relatedTarget: document.body })) })
+    const tip = view.container.querySelector('[role=tooltip]')
+    expect(tip?.textContent).toContain('unified.tip.export')
+    await act(async () => { wraps[0]!.dispatchEvent(new MouseEvent('mouseout', { bubbles: true, relatedTarget: document.body })) })
+    expect(view.container.querySelector('[role=tooltip]')).toBeNull()
+    await view.unmount()
+  })
 })

@@ -183,6 +183,10 @@ export type WorkBuddyCardProps =
     autoCheckinHoisted?: boolean
     /** Shared settings are hoisted into the unified 通用设置 block. */
     generalSettingsHoisted?: boolean
+    /** Unified top action row drives the batch actions. */
+    onBatchControl?: (control: { run: (action: 'growth-redeem' | 'growth-activity' | 'test') => void, busy: string | undefined } | undefined) => void
+    /** Unified top action row drives the full re-scan. */
+    onRescanControl?: (control: { run: () => void, busy: boolean } | undefined) => void
     onAutoCheckinDraft?: (state: { checked: boolean, dirty: boolean, disabled: boolean }) => void
     onAutoCheckinDraftControl?: (control: ((checked: boolean) => void) | undefined) => void
   }
@@ -739,7 +743,7 @@ export function WorkBuddyCard(props: WorkBuddyCardProps) {
 
 function WorkBuddyCardBody({
   t, settingsScope, view, surface, backToConversation,
-  onRegionChange, onUsageSnapshot, autoCheckinHoisted, generalSettingsHoisted, onAutoCheckinDraft, onAutoCheckinDraftControl,
+  onRegionChange, onUsageSnapshot, autoCheckinHoisted, generalSettingsHoisted, onBatchControl, onRescanControl, onAutoCheckinDraft, onAutoCheckinDraftControl,
 }: WorkBuddyCardProps) {
   if (t === undefined) throw new Error('WorkBuddy plugin card requires its translation function')
   const pageSurface = surface === 'page'
@@ -1379,6 +1383,14 @@ function WorkBuddyCardBody({
       if (mounted.current) setBusy(false)
     }
   }
+
+  const rescanRef = useRef(rescanAccounts)
+  useEffect(() => { rescanRef.current = rescanAccounts })
+  useEffect(() => {
+    if (onRescanControl === undefined) return
+    onRescanControl({ run: () => { void rescanRef.current() }, busy })
+    return () => { onRescanControl(undefined) }
+  }, [onRescanControl, busy])
 
   const switchAccount = async (accountId: string): Promise<void> => {
     if (settingsScope === undefined) return
@@ -4404,6 +4416,8 @@ function WorkBuddyCardBody({
                       {...settingsScope === undefined ? {} : { settingsScope }}
                       {...autoCheckinHoisted === undefined ? {} : { autoCheckinHoisted }}
                       {...generalSettingsHoisted === undefined ? {} : { generalSettingsHoisted }}
+                      {...generalSettingsHoisted === undefined ? {} : { batchButtonsHoisted: true }}
+                      {...onBatchControl === undefined ? {} : { onBatchControl }}
                       {...onAutoCheckinDraft === undefined ? {} : { onAutoCheckinDraft }}
                       {...onAutoCheckinDraftControl === undefined ? {} : { onAutoCheckinDraftControl }}
                       // Account DISCOVERY lives with the pool now: the pool's

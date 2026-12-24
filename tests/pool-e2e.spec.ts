@@ -2515,3 +2515,73 @@ describe('request recovery regression boundaries', () => {
   })
 
 })
+
+describe('scope=all batch actions cover every plugin account, not only pool members', () => {
+  it('growth redeem runs on all plugin OAuth accounts even with a one-member pool', async () => {
+    const authFile = await writeAuthFixture(root)
+    await writeSecondAuthFixture(root)
+    const ids = await discoverAccountIds(authFile)
+    expect(ids).toHaveLength(2)
+    const [firstId, secondId] = ids as [string, string]
+    await promoteFirstFixtureToPlugin(firstId)
+    await promoteSecondFixtureToPlugin(secondId)
+    const streak = vi.spyOn(WorkBuddyUpstreamClient.prototype, 'fetchGrowthStreak').mockResolvedValue({
+      days: 2, monthTotalDays: 30, monthConsumedDays: 2, nextTierRemaining: 0, availableTiers: ['7d'], makeupCardBalance: 0,
+    })
+    const redeem = vi.spyOn(WorkBuddyUpstreamClient.prototype, 'redeemGrowthTier').mockResolvedValue({ tier: '7d', credit: 10 })
+    try {
+      await mount({ authFile, regions: { cn: { enabled: true, pool: { enabled: true, memberAccountIds: [firstId] } } } })
+      const result = await call(WORKBUDDY_POOL_PATH, {
+        method: 'POST',
+        url: `${WORKBUDDY_POOL_PATH}?region=cn&action=growth-redeem`,
+        body: { scope: 'all' },
+      })
+      expect(result.status).toBe(200)
+      const rows = result.body['rows'] as { accountId: string, status: string }[]
+      expect(rows.map(row => row.accountId).sort()).toEqual([firstId, secondId].sort())
+      expect(rows.every(row => row.status === 'claimed')).toBe(true)
+      expect(redeem).toHaveBeenCalledTimes(2)
+    } finally {
+      streak.mockRestore()
+      redeem.mockRestore()
+    }
+  })
+
+  it('test runs on all plugin OAuth accounts even when none are checked into the pool', async () => {
+    const authFile = await writeAuthFixture(root)
+    await writeSecondAuthFixture(root)
+    const ids = await discoverAccountIds(authFile)
+    expect(ids).toHaveLength(2)
+    const [firstId, secondId] = ids as [string, string]
+    await promoteFirstFixtureToPlugin(firstId)
+    await promoteSecondFixtureToPlugin(secondId)
+    const realFetch = globalThis.fetch
+    const probed: string[] = []
+    globalThis.fetch = (async (url: unknown, init?: { body?: unknown, headers?: unknown }) => {
+      if (String(url).includes('chat/completions')) {
+        probed.push(String(url))
+        return new Response('data: [DONE]\n\n', { status: 200, headers: { 'content-type': 'text/event-stream' } })
+      }
+      return new Response(JSON.stringify({ code: 0, data: {} }), { status: 200 })
+    }) as typeof fetch
+    try {
+      await mount({
+        authFile,
+        regions: { cn: {
+          enabled: true,
+          lastCatalog: [{ id: 'free', name: 'Free', contextWindow: 1000, maxTokens: 100, creditMultiplier: 0 }],
+          pool: { enabled: true, memberAccountIds: [] },
+        } },
+      })
+      const result = await call(WORKBUDDY_POOL_PATH, {
+        method: 'POST',
+        url: `${WORKBUDDY_POOL_PATH}?region=cn&action=test`,
+        body: { scope: 'all' },
+      })
+      expect(result.status).toBe(200)
+      expect(probed).toHaveLength(2)
+    } finally {
+      globalThis.fetch = realFetch
+    }
+  })
+})

@@ -28,6 +28,7 @@ import type { WorkBuddyCardInjected } from './WorkBuddyCard.tsx'
 import { WorkBuddyCard } from './WorkBuddyCard.tsx'
 import { OAuthSignIn } from './OAuthSignIn.tsx'
 import { GeneralSettings } from './GeneralSettings.tsx'
+import { HoverCard } from './HoverCard.tsx'
 import {
   API, C, BoltGlyph, CheckGlyph, LockGlyph, RefreshGlyph,
   cardStyle, disabledStyle, formatDateTime,
@@ -95,6 +96,8 @@ export function UnifiedSettingsPanel(props: UnifiedSettingsPanelProps) {
   const [region, setRegion] = useState<WorkBuddyWebRegion>('cn')
   const [states, setStates] = useState<{ cn?: RegionState, global?: RegionState }>({})
   const [usageByRegion, setUsageByRegion] = useState<Partial<Record<WorkBuddyWebRegion, WorkBuddyWebUsage>>>({})
+  const [batchControl, setBatchControl] = useState<{ run: (action: 'growth-redeem' | 'growth-activity' | 'test') => void, busy: string | undefined } | undefined>(undefined)
+  const [rescanControl, setRescanControl] = useState<{ run: () => void, busy: boolean } | undefined>(undefined)
   const onUsageSnapshot = useCallback((usage: WorkBuddyWebUsage | undefined) => {
     if (usage !== undefined) setUsageByRegion(previous => ({ ...previous, [regionRef.current]: usage }))
   }, [])
@@ -301,34 +304,68 @@ export function UnifiedSettingsPanel(props: UnifiedSettingsPanelProps) {
   const allChecked = regionSummary.total > 0 && regionSummary.checkedIn === regionSummary.total
   const checkinDisabled = Boolean(busy) || loading || regionSummary.total === 0 || allChecked
   const refreshDisabled = Boolean(busy) || loading || summary.total === 0
+  const batchDisabled = batchControl === undefined || Boolean(batchControl.busy) || Boolean(busy) || loading || summary.total === 0
+  const rescanDisabled = rescanControl === undefined || rescanControl.busy || Boolean(busy) || loading
+  const actionButton = (key: string, label: string, tipTitle: string, tipBody: string, params: {
+    onClick: () => void, disabled: boolean, primary?: boolean, done?: boolean, busy?: boolean, icon?: any, title?: string
+  }) => h(
+    HoverCard,
+    { key, title: tipTitle, body: tipBody },
+    h(
+      'button',
+      {
+        type: 'button',
+        onClick: params.onClick,
+        disabled: params.disabled,
+        className: params.primary ? 'dswba-action-primary' : undefined,
+        style: Object.assign(
+          {},
+          params.primary ? primaryButton : secondaryButton,
+          params.disabled ? disabledStyle : {},
+          params.done ? { background: 'rgba(18,161,80,.14)', color: C.green, border: '1px solid rgba(18,161,80,.3)', opacity: 1, cursor: 'default' } : {},
+        ),
+      },
+      params.icon ?? null,
+      params.busy ? `${label}…` : label,
+    ),
+  )
+
   const actionButtons = h(
     'div',
-    { className: 'dswba-unified-head-actions', style: { display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', flex: '1 1 100%', paddingTop: 4 } },
-    h(
-      'button',
-      {
-        type: 'button',
+    { className: 'dswba-unified-head-actions' },
+    actionButton('checkinAll', busy === 'all' ? t('unified.action.checkinAllBusy') : allChecked ? t('unified.action.checkinAllDone') : t('unified.action.checkinAll'),
+      t('unified.action.checkinAll'), t('unified.tip.checkinAll'), {
         onClick: () => void runAction('checkin', {}, 'all'),
         disabled: checkinDisabled,
-        title: allChecked ? t('unified.action.checkinAllDone') : undefined,
-        style: Object.assign({}, primaryButton, checkinDisabled ? disabledStyle : {},
-          allChecked ? { background: 'rgba(18,161,80,.14)', color: C.green, border: '1px solid rgba(18,161,80,.3)', opacity: 1, cursor: 'default' } : {}),
-      },
-      allChecked ? h(CheckGlyph, { size: 14 }) : h(BoltGlyph, { size: 14 }),
-      busy === 'all' ? t('unified.action.checkinAllBusy') : allChecked ? t('unified.action.checkinAllDone') : t('unified.action.checkinAll'),
-    ),
-    h(
-      'button',
-      {
-        type: 'button',
+        primary: true,
+        done: allChecked,
+        icon: allChecked ? h(CheckGlyph, { size: 14 }) : h(BoltGlyph, { size: 14 }),
+      }),
+    actionButton('refresh', busy === 'refresh' ? t('unified.action.refreshBusy') : t('unified.action.refresh'),
+      t('unified.action.refresh'), t('unified.tip.refresh'), {
         onClick: () => void runAction('refresh', {}, 'refresh'),
         disabled: refreshDisabled,
-        title: t('unified.action.refreshBothHint'),
-        style: Object.assign({}, secondaryButton, refreshDisabled ? disabledStyle : {}),
-      },
-      h(RefreshGlyph, { size: 14 }),
-      busy === 'refresh' ? t('unified.action.refreshBusy') : t('unified.action.refresh'),
-    ),
+        icon: h(RefreshGlyph, { size: 14 }),
+      }),
+    actionButton('redeem', batchControl?.busy === 'growth-redeem' ? t('row.poolGrowthRedeemRunning') : t('row.poolGrowthRedeemRun'),
+      t('row.poolGrowthRedeemRun'), t('unified.tip.redeemAll'), {
+        onClick: () => batchControl?.run('growth-redeem'),
+        disabled: batchDisabled,
+      }),
+    actionButton('activate', batchControl?.busy === 'growth-activity' ? t('row.poolGrowthActivityRunning') : t('row.poolGrowthActivityRun'),
+      t('row.poolGrowthActivityRun'), t('unified.tip.activateAll'), {
+        onClick: () => batchControl?.run('growth-activity'),
+        disabled: batchDisabled,
+      }),
+    actionButton('test', batchControl?.busy === 'test' ? t('row.poolTesting') : t('row.poolTestAll'),
+      t('row.poolTestAll'), t('unified.tip.testAll'), {
+        onClick: () => batchControl?.run('test'),
+        disabled: batchDisabled,
+      }),
+    actionButton('rescan', t('row.accountsRescan'), t('row.accountsRescan'), t('unified.tip.rescanAll'), {
+      onClick: () => rescanControl?.run(),
+      disabled: rescanDisabled,
+    }),
   )
 
   const switchRow = h(
@@ -491,6 +528,8 @@ export function UnifiedSettingsPanel(props: UnifiedSettingsPanelProps) {
         generalSettingsHoisted: true,
         onRegionChange,
         onUsageSnapshot,
+        onBatchControl: setBatchControl,
+        onRescanControl: setRescanControl,
       }),
     ),
     mergedHistory.length > 0 ? historyCard : null,

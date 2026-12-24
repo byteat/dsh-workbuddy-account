@@ -4580,7 +4580,7 @@ export function apply(ctx: Context, config: Config): void {
        * the timer, but ignores the opt-in switch and the backoff clock: the user
        * asked for it now. Returns check-in-shaped rows for the shared log UI.
        */
-      growthRun: async (region, action) => {
+      growthRun: async (region, action, scope) => {
         const cap: GrowthCapability = action === 'growth-redeem' ? 'growth-redeem' : 'growth-activity'
         const key = growthKey(cap, region)
         const nowMs = Date.now()
@@ -4588,7 +4588,9 @@ export function apply(ctx: Context, config: Config): void {
         const state = stored === undefined || stored.day !== localDayKey(nowMs)
           ? emptyAutoCheckinState(localDayKey(nowMs))
           : stored
-        const members = await poolMemberAccounts(region)
+        // `scope=all` covers EVERY plugin OAuth account in this region, not
+        // just the checked pool members; the owner=plugin gate still holds.
+        const members = scope === 'all' ? await allPluginAccounts(region) : await poolMemberAccounts(region)
         const all: GrowthTarget[] = members
           .filter(account => account.credentialOwner === 'plugin')
           .map(account => ({
@@ -4650,9 +4652,16 @@ export function apply(ctx: Context, config: Config): void {
         await applyPoolSelection(region)
         return rows
       },
-      test: async (region, modelId, onRow) => {
+      test: async (region, modelId, onRow, scope) => {
+        const targets = scope === 'all'
+          ? (await allPluginAccounts(region)).map(account => ({
+              accountId: account.id,
+              accountName: account.accountName,
+              credentialOwner: account.credentialOwner ?? 'plugin',
+            }))
+          : await poolTargets(region)
         const rows = await testAllAccounts(
-          await poolTargets(region),
+          targets,
           modelId,
           poolRunnerDeps(region),
           // Forwarded so the route can report each account as it lands. The
@@ -5803,6 +5812,12 @@ export function apply(ctx: Context, config: Config): void {
   async function pluginMemberAccounts(region: WorkBuddyRegion) {
     const pluginIds = await workbuddyPluginVaultAccountIds(region)
     return (await poolMemberAccounts(region)).filter(account => pluginIds.has(account.id))
+  }
+
+  /** EVERY plugin OAuth account in a region, independent of pool membership. */
+  async function allPluginAccounts(region: WorkBuddyRegion) {
+    const pluginIds = await workbuddyPluginVaultAccountIds(region)
+    return (await stacks[region].store.accounts()).filter(account => pluginIds.has(account.id))
   }
 
   /** The batch runner's view of one region's pool members. */

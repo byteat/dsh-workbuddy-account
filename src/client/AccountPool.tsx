@@ -284,6 +284,10 @@ export interface AccountPoolProps {
   autoCheckinHoisted?: boolean
   /** Shared settings are hoisted into the unified 通用设置 block. */
   generalSettingsHoisted?: boolean
+  /** Batch buttons moved to the unified top action row. */
+  batchButtonsHoisted?: boolean
+  /** Register the batch runner for the unified top action row. */
+  onBatchControl?: (control: { run: (action: 'growth-redeem' | 'growth-activity' | 'test') => void, busy: string | undefined } | undefined) => void
   /** 把草稿开关状态报给页头，供提升后的同形开关显示与标「未保存」。 */
   onAutoCheckinDraft?: (state: { checked: boolean, dirty: boolean, disabled: boolean }) => void
   /**
@@ -385,7 +389,7 @@ function formatClock(value: number): string {
 export function AccountPool(props: AccountPoolProps): ReturnType<typeof h> | null {
   const { t, region, pool, settingsScope, siblingBusy, onBusyChange, onSaved, onRefresh, onRescan, rescanning, onSelectAccount, selectingAccount, accountTools } = props
   const { deviceMode, deviceProfiles, deviceDerived, onDeviceModeChange, onSaveDeviceProfile, realTier } = props
-  const { autoCheckinHoisted, generalSettingsHoisted, onAutoCheckinDraft, onAutoCheckinDraftControl } = props
+  const { autoCheckinHoisted, generalSettingsHoisted, batchButtonsHoisted, onBatchControl, onAutoCheckinDraft, onAutoCheckinDraftControl } = props
   /**
    * 「真实值」能不能用。`undefined`（老 Host 没这一项）必须落到 `true`——读不到就
    * 禁用等于替用户取消一个可能可用的功能。
@@ -929,10 +933,14 @@ export function AccountPool(props: AccountPoolProps): ReturnType<typeof h> | nul
       }), outcomeOk(outcome) ? 'ok' : 'warn')
     }
     try {
+      // 兑换/点亮/测试 always act on ALL plugin OAuth accounts in this region,
+      // never on the pool's checked subset. Check-in keeps its own engine route.
+      const scopeAll = action !== 'checkin'
       const response = await fetch(resolveRequestUrl(withWorkBuddyRegionAndAction(WORKBUDDY_POOL_PATH, region, action)), {
         method: 'POST',
-        headers: { accept: 'application/json' },
+        headers: scopeAll ? { accept: 'application/json', 'content-type': 'application/json' } : { accept: 'application/json' },
         credentials: 'same-origin',
+        ...scopeAll ? { body: JSON.stringify({ scope: 'all' }) } : {},
       })
       // The TEST route answers with NDJSON, one line per account, so each result
       // can be reported as it lands. Check-in still answers in one document, and
@@ -1091,6 +1099,17 @@ export function AccountPool(props: AccountPoolProps): ReturnType<typeof h> | nul
       if (mounted.current) setBusy(undefined)
     }
   }, [appendLog, onRefresh, pool, region, t])
+  const runActionRef = useRef(runAction)
+  useEffect(() => { runActionRef.current = runAction })
+  useEffect(() => {
+    if (onBatchControl === undefined) return
+    // Depend only on the stable registration callback and `busy`: `runAction`
+    // closes over `onRefresh`, which the card recreates each render, so putting
+    // it in the deps would loop parent setState → child render → setState.
+    onBatchControl({ run: next => { void runActionRef.current(next) }, busy })
+    return () => { onBatchControl(undefined) }
+  }, [onBatchControl, busy])
+
 
   /** The account whose per-row action is in flight; gates every row's buttons. */
   const [rowBusyAccountId, setRowBusyAccountId] = useState<string | undefined>(undefined)
@@ -1657,7 +1676,7 @@ export function AccountPool(props: AccountPoolProps): ReturnType<typeof h> | nul
       // switch is for — and left a user with no manual path at all.
       h('div', { className: 'dsm-workbuddy-pool-actions' },
         h('div', { className: 'dsm-workbuddy-pool-actions-group' },
-          pool.checkinSupported
+          batchButtonsHoisted === true ? null : pool.checkinSupported
             ? h('button', {
                 type: 'button',
                 className: 'dsm-btn dsm-btn-primary',
@@ -1672,21 +1691,21 @@ export function AccountPool(props: AccountPoolProps): ReturnType<typeof h> | nul
           // Growth "run now" buttons (issue #286). Both regions, both manual —
           // deliberately NOT gated on the opt-in switches: a click is the user
           // explicitly asking to run it once, which is independent of the timer.
-          h('button', {
+          batchButtonsHoisted === true ? null : h('button', {
             type: 'button',
             className: 'dsm-btn dsm-btn-outline',
             disabled: busy !== undefined || effectiveMembers.length === 0,
             title: t('row.poolGrowthRedeemRunHint'),
             onClick: () => { void runAction('growth-redeem') },
           }, busy === 'growth-redeem' ? t('row.poolGrowthRedeemRunning') : t('row.poolGrowthRedeemRun')),
-          h('button', {
+          batchButtonsHoisted === true ? null : h('button', {
             type: 'button',
             className: 'dsm-btn dsm-btn-outline',
             disabled: busy !== undefined || effectiveMembers.length === 0,
             title: t('row.poolGrowthActivityRunHint'),
             onClick: () => { void runAction('growth-activity') },
           }, busy === 'growth-activity' ? t('row.poolGrowthActivityRunning') : t('row.poolGrowthActivityRun')),
-          h('button', {
+          batchButtonsHoisted === true ? null : h('button', {
             type: 'button',
             className: 'dsm-btn dsm-btn-outline',
             disabled: busy !== undefined
@@ -1711,20 +1730,17 @@ export function AccountPool(props: AccountPoolProps): ReturnType<typeof h> | nul
           // progress to report. The line therefore states the one thing that IS
           // true while it runs — accounts are being handled one at a time — instead
           // of naming an account that may not be the one in flight.
-          busy !== undefined
-            ? h('span', { className: 'dsm-workbuddy-pool-hint' }, t('row.poolBusyHint'))
-            // Why both buttons are dead, right where the user is looking. This
-            // sentence used to be an amber banner under the member table — a whole
-            // screen away from the buttons it explained, and it made the only
-            // coloured thing on the page a footnote instead of an error.
-            : effectiveMembers.length === 0
-              ? h('span', { className: 'dsm-workbuddy-pool-hint' }, t('row.poolNoneSelectedHint'))
-              : null,
+          batchButtonsHoisted === true ? null
+            : busy !== undefined
+              ? h('span', { className: 'dsm-workbuddy-pool-hint' }, t('row.poolBusyHint'))
+              : effectiveMembers.length === 0
+                ? h('span', { className: 'dsm-workbuddy-pool-hint' }, t('row.poolNoneSelectedHint'))
+                : null,
         ),
         // Re-reading the local sign-ins. Beside the member table rather than in the
         // card header: a sign-in that appeared externally shows up as a new row to
         // tick, so this is the control that makes it appear.
-        onRescan === undefined
+        batchButtonsHoisted === true || onRescan === undefined
           ? null
           : h('div', { className: 'dsm-workbuddy-pool-actions-group' },
               h('button', {
