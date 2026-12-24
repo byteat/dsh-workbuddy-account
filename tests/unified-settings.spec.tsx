@@ -230,16 +230,58 @@ describe('the redesigned single settings page', () => {
     await m.unmount()
   })
 
-  it('styles the whole page with the check-in palette', () => {
-    for (const selector of [
-      '.dswba-unified-head{',
-      '.dswba-unified-head .sw{',
-      '.dswba-unified-workbuddy .dsm-workbuddy-settings-head{',
-      '.dswba-unified-workbuddy .dsm-workbuddy-pool-table{',
-      '.dswba-unified-workbuddy .dsm-workbuddy-model{',
+  it('styles the screenshot statistics row, option rows and bottom action bar', () => {
+    const css = WORKBUDDY_CARD_CSS
+    const start = css.indexOf('/* ---- 单一设置入口的整体签到风格')
+    expect(start).toBeGreaterThanOrEqual(0)
+    // The override block is appended AFTER seriesLayoutCss so its declarations
+    // actually win in the cascade for all six sub-pages.
+    const seriesMarker = '.dsm-workbuddy-page.dsm-workbuddy-page:not(.dsm-workbuddy-settings)'
+    expect(start).toBeGreaterThan(css.indexOf(seriesMarker))
+    const overrides = css.slice(start)
+    for (const expected of [
+      // 「本区已计价 12 轮，共 0 积分 · 最近一次计价 0」
+      '.dswba-unified-workbuddy .dsm-workbuddy-turn-credits{',
+      '.dswba-unified-workbuddy .dsm-workbuddy-turn-credits::before{',
+      // 「账号池」标题与「使用哪个账号」下拉
+      '.dswba-unified-workbuddy .dsm-workbuddy-pool-head{',
+      '.dswba-unified-workbuddy .dsm-workbuddy-pool-account-select{',
+      // 「启用账号池 / 每天自动签到 / 自动刷新即将过期的登录」开关行
+      '.dswba-unified-workbuddy .dsm-workbuddy-usage .dsm-workbuddy-pool-settings.dsm-workbuddy-pool-modebar{',
+      '.dswba-unified-workbuddy .dsm-workbuddy-pool-switchrow{',
+      // 底部「鼓励一下 ★ / 放弃修改 / 保存」
+      '.dswba-unified-workbuddy .dsm-workbuddy-model-actions{',
+      '.dswba-unified-workbuddy .dsm-btn-primary{',
+      '.dswba-unified-workbuddy .dsm-btn-outline{',
     ]) {
-      expect(WORKBUDDY_CARD_CSS).toContain(selector)
+      expect(overrides, `${expected} is missing from the check-in style overrides`).toContain(expected)
     }
-    expect(WORKBUDDY_CARD_CSS).toContain('border-radius:14px')
+    // Every rule in the override block is scoped: plugin/page surfaces untouched.
+    for (const line of overrides.split('\n')) {
+      const at = line.indexOf('{')
+      if (at === -1 || line.trimStart().startsWith('/*') || line.trimStart().startsWith('*')) continue
+      expect(line.slice(0, at), 'override rules must stay inside .dswba-unified-*').toMatch(/^\.dswba-unified-/u)
+    }
+  })
+
+  it('applies the check-in visual language to all six sub-pages', async () => {
+    const { m } = await mountUnified()
+    const css = WORKBUDDY_CARD_CSS.slice(WORKBUDDY_CARD_CSS.indexOf('/* ---- 单一设置入口的整体签到风格'))
+    // 账号 / 模型 / 能力 / 诊断 / 统计 / SDK — each has its own scoped rules.
+    for (const selector of [
+      '.dswba-unified-workbuddy .dsm-workbuddy-pool-row{',
+      '.dswba-unified-workbuddy .dsm-workbuddy-model{',
+      '.dswba-unified-workbuddy .dsm-workbuddy-pref{',
+      '.dswba-unified-workbuddy .dsm-workbuddy-diag{',
+      '.dswba-unified-workbuddy .dsm-workbuddy-ledger-summary-cell{',
+      '.dswba-unified-workbuddy .dsm-workbuddy-sdk-master{',
+      '.dswba-unified-workbuddy .dsm-workbuddy-panel-tab-active{',
+    ]) {
+      expect(css, `${selector} is missing`).toContain(selector)
+    }
+    // The DOM really renders the six sub-tabs and the statistics/action rows.
+    expect(m.container.querySelectorAll('.dsm-workbuddy-panel-tab')).toHaveLength(6)
+    expect(m.container.querySelector('.dsm-workbuddy-model-actions')).not.toBeNull()
+    await m.unmount()
   })
 })

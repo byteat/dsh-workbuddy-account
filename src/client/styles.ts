@@ -1799,42 +1799,129 @@ export const WORKBUDDY_CARD_CSS = `
   border:1px solid var(--dsw-alias-border-l2,#3a3d45);
 }
 
-/* ---- 单一设置入口的整体签到风格 --------------------------------------------
-   页头、信息卡片、操作栏、账号卡片与 WorkBuddyCard 全部使用国际版签到面板的
-   token：14px 圆角卡片、细描边、10px 圆角按钮与柔和底色。规则限定在
-   .dswba-unified-* 作用域内，不动插件页/侧边栏页的既有布局与内部类名。
-   国内/国际版「每天自动签到」开关共用 dsm-workbuddy-pool-switchrow + label.sw，
-   所以这里复制一份与 .dsm-workbuddy-pool .sw 逐字节一致的外形。 */
+` + seriesLayoutCss('workbuddy') + `
+/* ---- 单一设置入口的整体签到风格（最终层，覆盖 seriesLayoutCss）------------
+   用户要求：图片上的各界面及子页面/选项全部按国际版签到面板改造。
+   所有规则限定在 .dswba-unified-* 作用域内，不改内部类名与功能逻辑，也不影响
+   插件页/侧边栏页。放在 seriesLayoutCss 之后，确保六个子页的内部控件真正生效。 */
 .dswba-unified-settings{display:flex;flex-direction:column;gap:12px;width:100%;box-sizing:border-box;color:inherit}
-.dswba-unified-head{display:flex;align-items:center;gap:12px;flex-wrap:wrap;border:1px solid var(--dsw-alias-border-l2,rgba(128,128,128,.22));border-radius:14px;background:var(--dsw-alias-bg-layer-2,rgba(128,128,128,.06));padding:14px 16px}
+.dswba-unified-head{display:flex;align-items:center;gap:12px;flex-wrap:wrap;border:1px solid var(--dswba-border);border-radius:14px;background:var(--dswba-card);padding:14px 16px}
 .dswba-unified-head-switch{margin-left:auto;align-items:center;gap:10px}
 .dswba-unified-head-hint{flex:1 1 100%;margin:0;padding-top:2px}
-.dswba-unified-head .sw{position:relative;display:inline-block;width:38px;height:22px;flex:none;cursor:pointer}
-.dswba-unified-head .sw input{position:absolute;opacity:0;width:0;height:0}
-.dswba-unified-head .sw-track{position:absolute;inset:0;border-radius:999px;background:var(--dsw-alias-border-l2,#3a3d45);transition:background .18s}
-.dswba-unified-head .sw-track::after{content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:transform .18s;box-shadow:0 1px 3px rgba(0,0,0,.3)}
-.dswba-unified-head .sw input:checked+.sw-track{background:var(--dsw-alias-brand-primary,#5686fe)}
-.dswba-unified-head .sw input:checked+.sw-track::after{transform:translateX(16px)}
-.dswba-unified-head .sw input:disabled+.sw-track{opacity:.4}
-.dswba-unified-head .sw input:disabled{cursor:default}
-.dswba-unified-workbuddy{border:1px solid var(--dsw-alias-border-l2,rgba(128,128,128,.22));border-radius:14px;background:var(--dsw-alias-bg-layer-2,rgba(128,128,128,.06));padding:14px 16px}
-.dswba-unified-workbuddy .dsm-workbuddy-settings-head{display:flex;flex-direction:row;align-items:center;gap:12px;flex-wrap:wrap;border-radius:13px;padding:12px 14px;background:var(--dsw-alias-bg-layer-3,rgba(128,128,128,.1))}
+.dswba-unified-head .sw,.dswba-unified-workbuddy .dsm-workbuddy-pool .sw{position:relative;display:inline-block;width:38px;height:22px;flex:none;cursor:pointer}
+.dswba-unified-head .sw input,.dswba-unified-workbuddy .dsm-workbuddy-pool .sw input{position:absolute;opacity:0;width:0;height:0}
+.dswba-unified-head .sw-track,.dswba-unified-workbuddy .dsm-workbuddy-pool .sw-track{position:absolute;inset:0;border-radius:999px;background:var(--dswba-border-strong,#3a3d45);transition:background .18s}
+.dswba-unified-head .sw-track::after,.dswba-unified-workbuddy .dsm-workbuddy-pool .sw-track::after{content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:transform .18s;box-shadow:0 1px 3px rgba(0,0,0,.3)}
+.dswba-unified-head .sw input:checked+.sw-track,.dswba-unified-workbuddy .dsm-workbuddy-pool .sw input:checked+.sw-track{background:var(--dswba-brand)}
+.dswba-unified-head .sw input:checked+.sw-track::after,.dswba-unified-workbuddy .dsm-workbuddy-pool .sw input:checked+.sw-track::after{transform:translateX(16px)}
+.dswba-unified-head .sw input:disabled+.sw-track,.dswba-unified-workbuddy .dsm-workbuddy-pool .sw input:disabled+.sw-track{opacity:.4}
+.dswba-unified-head .sw input:disabled,.dswba-unified-workbuddy .dsm-workbuddy-pool .sw input:disabled{cursor:default}
+.dswba-unified-workbuddy{
+  --dswba-border:var(--dsw-alias-border-l2,rgba(128,128,128,.22));
+  --dswba-border-soft:var(--dsw-alias-border-l1,rgba(128,128,128,.14));
+  --dswba-border-strong:var(--dsw-alias-border-l2,#3a3d45);
+  --dswba-card:var(--dsw-alias-bg-layer-2,rgba(128,128,128,.06));
+  --dswba-card-strong:var(--dsw-alias-bg-layer-3,rgba(128,128,128,.1));
+  --dswba-sub:var(--dsw-alias-label-secondary,rgba(128,128,128,.95));
+  --dswba-brand:#2F7CF6;--dswba-green:#12A150;--dswba-amber:#D97706;--dswba-red:#E5484D;
+  border:1px solid var(--dswba-border);border-radius:14px;background:var(--dswba-card);padding:14px 16px;
+}
+/* 页头与区域 tab */
+.dswba-unified-workbuddy .dsm-workbuddy-settings-head{display:flex;flex-direction:row;align-items:center;gap:12px;flex-wrap:wrap;border-radius:13px;padding:12px 14px;background:var(--dswba-card-strong);border:1px solid var(--dswba-border)}
 .dswba-unified-workbuddy .dsm-workbuddy-page-title{font-size:18px;font-weight:650;line-height:1.35}
-.dswba-unified-workbuddy .dsm-workbuddy-page-desc{font-size:13px;line-height:1.55;flex:1 1 260px;min-width:0;color:var(--dsw-alias-label-secondary,rgba(128,128,128,.95))}
-.dswba-unified-workbuddy .dsm-workbuddy-page-body .dsm-workbuddy-usage{--dsm-workbuddy-surface:var(--dsw-alias-bg-layer-2,rgba(128,128,128,.06));padding:12px 0 0;border:0;border-radius:0;background:transparent}
+.dswba-unified-workbuddy .dsm-workbuddy-page-desc{font-size:13px;line-height:1.55;flex:1 1 260px;min-width:0;color:var(--dswba-sub)}
+.dswba-unified-workbuddy .dsm-workbuddy-page-body .dsm-workbuddy-usage{--dsm-workbuddy-surface:var(--dswba-card);padding:12px 0 0;border:0;border-radius:0;background:transparent}
 .dswba-unified-workbuddy .dsm-workbuddy-tabs{gap:10px}
-.dswba-unified-workbuddy .dsm-workbuddy-tab-cell{border-radius:13px;padding:10px 12px;background:var(--dsw-alias-bg-layer-2,rgba(128,128,128,.06));border:1px solid var(--dsw-alias-border-l2,rgba(128,128,128,.22))}
-.dswba-unified-workbuddy .dsm-workbuddy-panels{margin:0;gap:6px;border:1px solid var(--dsw-alias-border-l2,rgba(128,128,128,.22));border-bottom:1px solid var(--dsw-alias-border-l2,rgba(128,128,128,.22));border-radius:10px;background:var(--dsw-alias-bg-layer-2,rgba(128,128,128,.06));padding:4px}
-.dswba-unified-workbuddy .dsm-workbuddy-panel-tab{border-radius:8px;padding:6px 12px;font-size:13px}
-.dswba-unified-workbuddy .dsm-btn{border-radius:10px;font-size:13px;font-weight:550}
-.dswba-unified-workbuddy .dsm-workbuddy-pool-modebar,
-.dswba-unified-workbuddy .dsm-workbuddy-pool-settings{border-radius:13px;border-color:var(--dsw-alias-border-l2,rgba(128,128,128,.22));background:var(--dsw-alias-bg-layer-3,rgba(128,128,128,.1))}
-.dswba-unified-workbuddy .dsm-workbuddy-pool-table{border-radius:13px;border-color:var(--dsw-alias-border-l2,rgba(128,128,128,.22));background:var(--dsw-alias-bg-layer-2,rgba(128,128,128,.06));overflow:hidden}
-.dswba-unified-workbuddy .dsm-workbuddy-pool-row{padding:12px 14px;border-top-color:var(--dsw-alias-border-l1,rgba(128,128,128,.14))}
-.dswba-unified-workbuddy .dsm-workbuddy-model{border-radius:12px;border-color:var(--dsw-alias-border-l2,rgba(128,128,128,.22));background:var(--dsw-alias-bg-layer-2,rgba(128,128,128,.06))}
-.dswba-unified-workbuddy .dsm-workbuddy-pref,
-.dswba-unified-workbuddy .dsm-workbuddy-pool-set{border-radius:10px;border-color:var(--dsw-alias-border-l1,rgba(128,128,128,.14))}
-` + seriesLayoutCss('workbuddy')
+.dswba-unified-workbuddy .dsm-workbuddy-tab-cell{border-radius:13px;padding:10px 12px;background:var(--dswba-card);border:1px solid var(--dswba-border)}
+/* 六个子页签：圆角分段容器 + 选中态蓝色 */
+.dswba-unified-workbuddy .dsm-workbuddy-panels{margin:0;gap:6px;padding:5px;border:1px solid var(--dswba-border);border-bottom:1px solid var(--dswba-border);border-radius:12px;background:var(--dswba-card)}
+.dswba-unified-workbuddy .dsm-workbuddy-usage .dsm-workbuddy-panels,
+.dswba-unified-workbuddy .dsm-workbuddy-page-body .dsm-workbuddy-usage .dsm-workbuddy-panels{margin:0;gap:6px;padding:5px;border:1px solid var(--dswba-border);border-bottom:1px solid var(--dswba-border);border-radius:12px;background:var(--dswba-card)}
+.dswba-unified-workbuddy .dsm-workbuddy-panel-tab{border-radius:9px;padding:7px 12px;font-size:13px;font-weight:600;color:var(--dswba-sub)}
+.dswba-unified-workbuddy .dsm-workbuddy-panel-tab-active{background:rgba(47,124,246,.12);color:var(--dswba-brand);border-radius:9px}
+/* 统一按钮原语：主按钮蓝色、次按钮描边、10px 圆角 */
+.dswba-unified-workbuddy .dsm-btn{box-sizing:border-box;font-family:inherit;font-size:13px;font-weight:550;line-height:20px;padding:8px 14px;min-height:34px;border-radius:10px;border:1px solid transparent;transition:background .15s,border-color .15s,opacity .15s}
+.dswba-unified-workbuddy .dsm-btn-primary{background:var(--dswba-brand);color:#fff;border-color:var(--dswba-brand)}
+.dswba-unified-workbuddy .dsm-btn-outline{background:transparent;color:inherit;border-color:var(--dswba-border)}
+.dswba-unified-workbuddy .dsm-btn:disabled{opacity:.55;cursor:not-allowed}
+.dswba-unified-workbuddy .dsm-workbuddy-pool-small-btn{padding:3px 10px;font-size:12px;min-height:24px;border-radius:8px}
+/* 统计行（截图「本区已计价 12 轮，共 0 积分」）→ 签到式柔和信息卡 */
+.dswba-unified-workbuddy .dsm-workbuddy-turn-credits{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 10px;padding:12px 14px;border:1px solid var(--dswba-border);border-radius:13px;background:var(--dswba-card);font-size:13px;line-height:1.55;color:inherit}
+.dswba-unified-workbuddy .dsm-workbuddy-turn-credits::before{content:"";width:6px;height:6px;border-radius:999px;background:var(--dswba-amber);flex:none}
+.dswba-unified-workbuddy .dsm-workbuddy-turn-credits-last,
+.dswba-unified-workbuddy .dsm-workbuddy-turn-credits-unknown{color:var(--dswba-sub);font-size:12px}
+/* 账号池标题、提示与「使用哪个账号」下拉 */
+.dswba-unified-workbuddy .dsm-workbuddy-pool-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:10px;padding:12px 14px;border:1px solid var(--dswba-border);border-radius:13px;background:var(--dswba-card)}
+.dswba-unified-workbuddy .dsm-workbuddy-pool-title{font-size:14px;font-weight:650}
+.dswba-unified-workbuddy .dsm-workbuddy-pool-hint,.dswba-unified-workbuddy .dsm-workbuddy-tab-hint,.dswba-unified-workbuddy .dsm-workbuddy-panel-note,.dswba-unified-workbuddy .dsm-workbuddy-hint{color:var(--dswba-sub);font-size:12px;line-height:1.55}
+.dswba-unified-workbuddy .dsm-workbuddy-pool-head-pick{gap:8px;font-size:12px}
+.dswba-unified-workbuddy .dsm-workbuddy-pool-head-pick-label{color:var(--dswba-sub)}
+.dswba-unified-workbuddy select,.dswba-unified-workbuddy input[type=text],.dswba-unified-workbuddy input[type=url],.dswba-unified-workbuddy input[type=number]{border:1px solid var(--dswba-border);border-radius:10px;background:var(--dswba-card-strong);color:inherit;font-size:13px;padding:7px 10px;box-sizing:border-box}
+.dswba-unified-workbuddy .dsm-workbuddy-usage-select{padding:9px 34px 9px 12px;border-radius:10px;border-color:var(--dswba-border);background:var(--dswba-card-strong)}
+.dswba-unified-workbuddy .dsm-workbuddy-usage-select-wrap::after{border-color:var(--dswba-sub)}
+.dswba-unified-workbuddy .dsm-workbuddy-pool-account-select{min-width:160px;max-width:100%;padding:7px 10px;border-radius:10px;border-color:var(--dswba-border);background:var(--dswba-card-strong)}
+/* 开关行（启用账号池 / 每天自动签到 / 自动刷新即将过期的登录） */
+.dswba-unified-workbuddy .dsm-workbuddy-usage .dsm-workbuddy-pool-settings.dsm-workbuddy-pool-modebar{margin:0;padding:14px 16px;gap:10px;border:1px solid var(--dswba-border);border-radius:14px;background:var(--dswba-card)}
+.dswba-unified-workbuddy .dsm-workbuddy-pool-settings{border:1px solid var(--dswba-border);border-radius:12px;background:var(--dswba-card)}
+.dswba-unified-workbuddy .dsm-workbuddy-pool-switchrow{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:6px 0}
+.dswba-unified-workbuddy .dsm-workbuddy-pool-modebar-label{font-size:13px;font-weight:600;line-height:20px;color:inherit}
+.dswba-unified-workbuddy .dsm-workbuddy-pool-modebar-state{padding:2px 10px;border-radius:999px;border:1px solid var(--dswba-border);background:var(--dswba-card-strong);color:var(--dswba-sub);font-size:12px;line-height:18px}
+.dswba-unified-workbuddy .dsm-workbuddy-pool-dirty{color:var(--dswba-amber);font-size:12px}
+.dswba-unified-workbuddy .dsm-workbuddy-pool-note,.dswba-unified-workbuddy .dsm-workbuddy-usage .dsm-workbuddy-pool-modebar .dsm-workbuddy-pool-note{margin:0;color:var(--dswba-sub);font-size:12px;line-height:1.55}
+.dswba-unified-workbuddy .dsm-workbuddy-pool-auto-checkin{margin:8px 0 0;padding:10px 0 0;border-top:1px solid var(--dswba-border-soft);gap:6px}
+.dswba-unified-workbuddy .dsm-workbuddy-pool-set{padding:12px 14px;border-radius:10px;border-top:1px solid var(--dswba-border-soft)}
+.dswba-unified-workbuddy .dsm-workbuddy-pool-set-copy b{font-size:13px;font-weight:600}
+.dswba-unified-workbuddy .dsm-workbuddy-pool-set-copy span{color:var(--dswba-sub)}
+/* 账号卡片列表与成员行 */
+.dswba-unified-workbuddy .dsm-workbuddy-pool-members,.dswba-unified-workbuddy .dsm-workbuddy-pool-table{border:1px solid var(--dswba-border);border-radius:13px;background:var(--dswba-card);overflow:hidden}
+.dswba-unified-workbuddy .dsm-workbuddy-pool-members-head{padding:12px 14px;background:var(--dswba-card-strong)}
+.dswba-unified-workbuddy .dsm-workbuddy-pool-row{padding:12px 14px;border-top-color:var(--dswba-border-soft)}
+.dswba-unified-workbuddy .dsm-workbuddy-pool-current-badge,.dswba-unified-workbuddy .dsm-workbuddy-pool-modebar-state,.dswba-unified-workbuddy .dsm-workbuddy-pool-benefit-tag{border-radius:999px;border-color:var(--dswba-border);background:var(--dswba-card-strong);color:var(--dswba-sub)}
+.dswba-unified-workbuddy .dsm-workbuddy-pool-tools{border-color:var(--dswba-border);border-radius:12px;background:var(--dswba-card)}
+.dswba-unified-workbuddy .dsm-workbuddy-pool-log{border-color:var(--dswba-border);border-radius:12px;background:var(--dswba-card)}
+.dswba-unified-workbuddy .dsm-workbuddy-pool-log-head{background:var(--dswba-card-strong);border-bottom-color:var(--dswba-border-soft)}
+.dswba-unified-workbuddy .dsm-workbuddy-pool-conflict{border-color:var(--dswba-amber);border-radius:12px;background:rgba(217,119,6,.08)}
+.dswba-unified-workbuddy .dsm-workbuddy-pool-save-bar{margin-top:10px;padding:10px 12px;border:1px solid var(--dswba-border);border-radius:12px;background:var(--dswba-card-strong)}
+/* 模型子页：目录卡片、倍率 badge、保存栏 */
+.dswba-unified-workbuddy .dsm-workbuddy-models,.dswba-unified-workbuddy .dsm-workbuddy-model-list{border-color:var(--dswba-border);border-radius:13px;background:var(--dswba-card)}
+.dswba-unified-workbuddy .dsm-workbuddy-model{padding:12px 14px;gap:10px;border:1px solid var(--dswba-border-soft);border-radius:12px;background:var(--dswba-card)}
+.dswba-unified-workbuddy .dsm-workbuddy-model-disabled,.dswba-unified-workbuddy .dsm-workbuddy-model-off{opacity:.6;border-radius:12px}
+.dswba-unified-workbuddy .dsm-workbuddy-model-meta-tag,.dswba-unified-workbuddy .dsm-workbuddy-model-probe-result{border-radius:999px;border-color:var(--dswba-border);background:var(--dswba-card-strong);color:var(--dswba-sub)}
+.dswba-unified-workbuddy .dsm-workbuddy-model-probe-result-ok{color:var(--dswba-green)}
+.dswba-unified-workbuddy .dsm-workbuddy-model-probe-result-bad{color:var(--dswba-red)}
+.dswba-unified-workbuddy .dsm-workbuddy-model-probe-result-warn{color:var(--dswba-amber)}
+.dswba-unified-workbuddy .dsm-workbuddy-model-capability-note{color:var(--dswba-sub);font-size:12px}
+/* 底部操作栏（截图「鼓励一下 ★ / 放弃修改 / 保存」） */
+.dswba-unified-workbuddy .dsm-workbuddy-model-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:12px 0 2px;padding:10px 12px;border:1px solid var(--dswba-border);border-radius:12px;background:var(--dswba-card)}
+.dswba-unified-workbuddy .dsm-workbuddy-usage-cheer{color:var(--dswba-brand);font-size:13px;font-weight:550;text-decoration:none}
+.dswba-unified-workbuddy .dsm-workbuddy-usage-cheer:hover{text-decoration:underline}
+.dswba-unified-workbuddy .dsm-workbuddy-model-actions-buttons{display:flex;gap:8px;flex-wrap:wrap;margin-left:auto}
+.dswba-unified-workbuddy .dsm-workbuddy-model-save-error{color:var(--dswba-red);font-size:12px}
+/* 能力子页 */
+.dswba-unified-workbuddy .dsm-workbuddy-prefs{gap:10px;padding:0}
+.dswba-unified-workbuddy .dsm-workbuddy-pref{padding:12px 14px;border:1px solid var(--dswba-border-soft);border-radius:12px;background:var(--dswba-card)}
+.dswba-unified-workbuddy .dsm-workbuddy-pref-hint{color:var(--dswba-sub)}
+.dswba-unified-workbuddy .dsm-workbuddy-cnbase,.dswba-unified-workbuddy .dsm-workbuddy-upstream-pref{padding:12px 14px;border:1px solid var(--dswba-border-soft);border-radius:12px;background:var(--dswba-card)}
+.dswba-unified-workbuddy input[type=checkbox]{accent-color:var(--dswba-brand)}
+/* 诊断与 SDK 子页 */
+.dswba-unified-workbuddy .dsm-workbuddy-diag{padding:12px 14px;border:1px solid var(--dswba-border);border-radius:13px;background:var(--dswba-card)}
+.dswba-unified-workbuddy .dsm-workbuddy-diag-row{padding:9px 0;border-top-color:var(--dswba-border-soft)}
+.dswba-unified-workbuddy .dsm-workbuddy-diag-label{color:var(--dswba-sub)}
+.dswba-unified-workbuddy .dsm-workbuddy-diag-value{font-size:13px;font-weight:600}
+.dswba-unified-workbuddy .dsm-workbuddy-diag-bad{color:var(--dswba-red)}
+.dswba-unified-workbuddy .dsm-workbuddy-sdk-master{padding:12px 14px;border:1px solid var(--dswba-border);border-radius:13px;background:var(--dswba-card)}
+.dswba-unified-workbuddy .dsm-workbuddy-sdk-value{border:1px solid var(--dswba-border);border-radius:10px;background:var(--dswba-card-strong)}
+.dswba-unified-workbuddy .dsm-workbuddy-device-dialog{border:1px solid var(--dswba-border);border-radius:14px;background:var(--dswba-card-strong)}
+/* 统计子页（积分账本）：汇总格改为签到式信息卡 */
+.dswba-unified-workbuddy .dsm-workbuddy-ledger-summary{grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;border:0;border-radius:0;background:transparent}
+.dswba-unified-workbuddy .dsm-workbuddy-ledger-summary-cell{display:flex;flex-direction:column;gap:4px;padding:12px 14px;border:1px solid var(--dswba-border);border-radius:13px;background:var(--dswba-card)}
+.dswba-unified-workbuddy .dsm-workbuddy-ledger-summary-cell::before{content:"";width:6px;height:6px;border-radius:999px;background:var(--dswba-brand)}
+.dswba-unified-workbuddy .dsm-workbuddy-ledger-summary-label{color:var(--dswba-sub);font-size:12px}
+.dswba-unified-workbuddy .dsm-workbuddy-ledger-summary-value{font-size:21px;font-weight:680;line-height:1.3}
+.dswba-unified-workbuddy .dsm-workbuddy-ledger-head{margin-bottom:4px}
+.dswba-unified-workbuddy .dsm-workbuddy-ledger-refresh{border-radius:10px;border-color:var(--dswba-border);background:var(--dswba-card-strong);color:inherit;padding:6px 12px}
+.dswba-unified-workbuddy .dsm-workbuddy-ledger-table-wrap,.dswba-unified-workbuddy .dsm-workbuddy-ledger-expiries,.dswba-unified-workbuddy .dsm-workbuddy-ledger-empty,.dswba-unified-workbuddy .dsm-workbuddy-ledger-disabled{border:1px solid var(--dswba-border);border-radius:13px;background:var(--dswba-card)}
+`
 /**
  * Composer credit readout styles, injected by the readout component itself.
  *
