@@ -1,26 +1,27 @@
 /**
- * A hover/focus explanation card for action buttons.
+ * A hover/focus explanation card for switches and action buttons.
  *
- * Native `title` waits ~1s and cannot be styled, so the six top action buttons
- * and the transfer buttons use this immediate floating card instead. The card
- * has `pointer-events: none` so moving the pointer onto it never steals the
- * hover from the button, and it disappears as soon as the pointer leaves or
- * focus moves away.
+ * Native `title` waits ~1s and cannot be styled, so controls with a functional
+ * description use this immediate floating card instead. The card has
+ * `pointer-events: none` so moving the pointer onto it never steals the hover
+ * from the trigger, and it disappears as soon as the pointer leaves or focus
+ * moves away.
  *
- * The card is 250px wide while the buttons in a responsive grid can be as
- * narrow as 156px. Centering it on the trigger therefore pushes the leftmost
- * and rightmost cards outside the panel; on open, measure the panel bounds and
- * shift the card back inside without changing which button owns it.
+ * A 250px-wide card cannot be centered on a narrow switch without escaping the
+ * panel, so on open we measure the nearest boundary container
+ * (`.dswba-unified-settings`, `.dsm-workbuddy-pool`, `.dswba-hover-bound`) and
+ * clamp horizontally, flipping below the trigger when the top edge would be
+ * clipped and back above when the bottom edge would be clipped.
  *
  * @module dsh-workbuddy-account/client/HoverCard
  */
 
 import { createElement as h, useLayoutEffect, useRef, useState } from 'react'
-import type { ReactElement } from 'react'
+import type { CSSProperties, ReactElement } from 'react'
 import { C } from './GlobalCheckinPanel.tsx'
 
 export interface HoverCardProps {
-  /** Short heading, e.g. the button's action name. */
+  /** Short heading, e.g. the switch or button label. */
   title: string
   /** One or two lines explaining scope, credits and side effects. */
   body: string
@@ -30,15 +31,20 @@ export interface HoverCardProps {
   align?: 'start' | 'center' | 'end'
 }
 
+const BOUND_SELECTOR = '.dswba-unified-settings, .dsm-workbuddy-pool, .dswba-hover-bound'
+const CARD_WIDTH = 250
+
 export function HoverCard({ title, body, align, children }: HoverCardProps): ReactElement {
   const [open, setOpen] = useState(false)
   const [shiftX, setShiftX] = useState(0)
+  const [flipDown, setFlipDown] = useState(false)
   const wrapRef = useRef<HTMLSpanElement>(null)
   const tipRef = useRef<HTMLSpanElement>(null)
 
   useLayoutEffect(() => {
     if (!open || align !== undefined) {
       setShiftX(current => current === 0 ? current : 0)
+      setFlipDown(current => current === false ? current : false)
       return
     }
     const wrap = wrapRef.current
@@ -46,16 +52,23 @@ export function HoverCard({ title, body, align, children }: HoverCardProps): Rea
     if (!wrap || !tip) return
     const wrapRect = wrap.getBoundingClientRect()
     const tipRect = tip.getBoundingClientRect()
-    // Zero-sized rects (e.g. detached node or jsdom without mocked geometry)
-    // mean there is nothing to clamp against; keep the default centering.
+    // Zero-sized rects (detached node or jsdom without mocked geometry) mean
+    // there is nothing to clamp against; keep the default centering above.
     if (tipRect.width === 0) return
-    const panel = wrap.closest('.dswba-unified-settings, .dsm-workbuddy-pool, .dswba-hover-bound') as HTMLElement | null
-    const bounds = panel?.getBoundingClientRect()
+    const bounds = (wrap.closest(BOUND_SELECTOR) as HTMLElement | null)?.getBoundingClientRect()
     if (!bounds || bounds.width === 0 || bounds.width < tipRect.width + 8) return
     const centeredLeft = wrapRect.left + wrapRect.width / 2 - tipRect.width / 2
     const clampedLeft = Math.min(Math.max(centeredLeft, bounds.left + 4), bounds.right - 4 - tipRect.width)
-    const next = clampedLeft - centeredLeft
-    setShiftX(current => Math.abs(current - next) > 0.5 ? next : current)
+    const nextShift = clampedLeft - centeredLeft
+    setShiftX(current => Math.abs(current - nextShift) > 0.5 ? nextShift : current)
+    // Flip below when a card ABOVE the trigger would cross the panel's top
+    // edge; flip back above when BELOW would cross the bottom edge.
+    const fitsAbove = wrapRect.top - tipRect.height - 8 >= bounds.top + 4
+    const fitsBelow = wrapRect.bottom + tipRect.height + 8 <= bounds.bottom - 4
+    // Prefer below whenever the card would cross the panel's top edge and it
+    // fits there; otherwise keep it above (or below if above is impossible).
+    const nextFlip = !fitsAbove && fitsBelow
+    setFlipDown(current => current === nextFlip ? current : nextFlip)
   }, [open, align])
 
   if (children === undefined) return h('span', null)
@@ -63,11 +76,14 @@ export function HoverCard({ title, body, align, children }: HoverCardProps): Rea
   const transform = align === 'start' ? 'none'
     : align === 'end' ? 'translateX(-100%)'
     : `translateX(calc(-50% + ${shiftX}px))`
+  const positionStyle: CSSProperties = flipDown
+    ? { top: 'calc(100% + 8px)', bottom: 'auto' }
+    : { bottom: 'calc(100% + 8px)', top: 'auto' }
   return h(
     'span',
     {
       ref: wrapRef,
-      className: 'dswba-hover-card-wrap',
+      className: `dswba-hover-card-wrap${flipDown ? ' dswba-hover-card-below' : ''}`,
       onMouseEnter: () => setOpen(true),
       onMouseLeave: () => setOpen(false),
       onFocus: () => setOpen(true),
@@ -81,12 +97,11 @@ export function HoverCard({ title, body, align, children }: HoverCardProps): Rea
             ref: tipRef,
             className: 'dswba-hover-card',
             role: 'tooltip',
-            style: {
+            style: Object.assign({
               position: 'absolute',
-              bottom: 'calc(100% + 8px)',
               left,
               transform,
-              width: 250,
+              width: CARD_WIDTH,
               maxWidth: 'calc(100vw - 40px)',
               zIndex: 30,
               pointerEvents: 'none',
@@ -102,7 +117,7 @@ export function HoverCard({ title, body, align, children }: HoverCardProps): Rea
               whiteSpace: 'normal',
               fontWeight: 400,
               lineHeight: 1.5,
-            },
+            }, positionStyle),
           },
           h('span', { style: { fontSize: 12.5, fontWeight: 650, color: C.brand } }, title),
           h('span', { style: { fontSize: 12, color: C.sub } }, body),

@@ -615,4 +615,69 @@ describe('the redesigned single settings page', () => {
     expect(actions.querySelectorAll('.dswba-hover-card-wrap')).toHaveLength(6)
     await m.unmount()
   })
+
+  it('gives every switch in 通用设置 its own hover explanation card', async () => {
+    const { m } = await mountUnified()
+    const general = m.container.querySelector('.dswba-unified-general')!
+    // 7 shared switches + 6 region toggles x 2 regions = 19 switch hover cards.
+    const toggles = Array.from(general.querySelectorAll('.dswba-unified-general-toggle'))
+    expect(toggles).toHaveLength(19)
+    const wraps = Array.from(general.querySelectorAll<HTMLElement>('.dswba-hover-card-wrap'))
+    expect(wraps.length).toBeGreaterThanOrEqual(19)
+    // Every toggle is inside a hover card whose body is its own hint, not a shared placeholder.
+    const hintKeys = [
+      'row.cliBridgeHint', 'row.webSearchHint', 'row.sidebarPanelHint', 'row.usageIdentityHint',
+      'row.keepPromptLastHint', 'row.sessionTitleHint', 'row.dropAllThinkingHint',
+      'row.poolEnabledHint', 'row.poolRefreshCredentialsHint', 'row.poolGrowthRedeemHint',
+      'row.poolGrowthActivityHint', 'row.imageToolHint', 'row.showNewModelsHint',
+    ]
+    const texts = wraps.map(wrap => wrap.querySelector('[role=tooltip]')?.textContent ?? '')
+    // Hover each distinct toggle and confirm a specific hint appears, then hides.
+    const checked = new Set<string>()
+    for (const wrap of wraps) {
+      if (!wrap.querySelector('.dswba-unified-general-toggle')) continue
+      await act(async () => {
+        wrap.dispatchEvent(new MouseEvent('mouseover', { bubbles: true, relatedTarget: document.body }))
+      })
+      const tip = wrap.querySelector('[role=tooltip]')
+      expect(tip).not.toBeNull()
+      const matched = hintKeys.find(key => tip?.textContent?.includes(key))
+      expect(matched, `tip missing a specific hint: ${tip?.textContent}`).toBeDefined()
+      checked.add(matched!)
+      await act(async () => {
+        wrap.dispatchEvent(new MouseEvent('mouseout', { bubbles: true, relatedTarget: document.body }))
+      })
+      expect(wrap.querySelector('[role=tooltip]')).toBeNull()
+    }
+    expect(checked.size).toBe(hintKeys.length)
+    void texts
+    await m.unmount()
+  })
+
+  it('flips a top-edge hover card below the trigger instead of escaping the panel', async () => {
+    const { m } = await mountUnified()
+    const general = m.container.querySelector('.dswba-unified-general')!
+    const wrap = general.querySelector('.dswba-unified-general-toggle')!.closest<HTMLElement>('.dswba-hover-card-wrap')!
+    const rect = (left: number, top: number, width: number, height: number) => ({
+      left, right: left + width, top, bottom: top + height, width, height,
+      x: left, y: top, toJSON: () => ({}),
+    }) as DOMRect
+    // Panel starts at y=0; the first switch sits at y=10 with a 60px-tall card
+    // above it, so an upward card would cross the top edge by 50px.
+    const rects = new Map<HTMLElement, DOMRect>()
+    rects.set(general, rect(0, 0, 520, 800))
+    rects.set(wrap, rect(20, 10, 80, 22))
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      return rects.get(this) ?? (this.classList.contains('dswba-hover-card') ? rect(0, 0, 250, 60) : rect(0, 0, 0, 0))
+    })
+    await act(async () => {
+      wrap.dispatchEvent(new MouseEvent('mouseover', { bubbles: true, relatedTarget: document.body }))
+    })
+    const tip = wrap.querySelector<HTMLElement>('[role=tooltip]')!
+    expect(tip).not.toBeNull()
+    expect(tip.style.top).toBe('calc(100% + 8px)')
+    expect(tip.style.bottom).toBe('auto')
+    expect(wrap.classList.contains('dswba-hover-card-below')).toBe(true)
+    await m.unmount()
+  })
 })

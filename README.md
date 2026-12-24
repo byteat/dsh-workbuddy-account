@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/assets/dsh-workbuddy-account-usage-card.png" width="640" alt="dsh-workbuddy-account 设置卡：模型目录与倍率、图片与可关闭思考开关、活动标签（本页不含任何账号信息）" />
+  <img src="docs/assets/dsh-workbuddy-account-usage-card.png" width="640" alt="dsh-workbuddy-account 设置页：每天自动签到开关、四张信息卡片、六个等宽操作按钮、通用设置与 OAuth 登录引导（示例账号，无真实账号信息）" />
 </p>
 
 <h1 align="center">dsh-workbuddy-account</h1>

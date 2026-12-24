@@ -16,6 +16,7 @@
  */
 
 import { createElement as h } from 'react'
+import { HoverCard } from './HoverCard.tsx'
 import {
   cliBridgeEnabledOf,
   pollIntervalMsOf,
@@ -121,41 +122,48 @@ export function GeneralSettings(props: GeneralSettingsProps) {
     await writer(settingsScope, region, field, next(current, region, field))
   })
 
-  const row = (key: string, label: string, hint: string, controls: ReturnType<typeof h>[]) =>
+  const row = (key: string, label: string, hint: string, controls: ReturnType<typeof h>[], tip?: string) =>
     h('div', { key, className: 'dswba-unified-general-row', style: { display: 'flex', flexDirection: 'column', gap: 6, padding: '8px 0', borderTop: `1px solid ${C.borderSoft}` } },
       h('div', null,
-        h('div', { style: { fontSize: 13, fontWeight: 550 } }, label),
+        tip === undefined
+          ? h('div', { style: { fontSize: 13, fontWeight: 550 } }, label)
+          : h(HoverCard, { title: label, body: tip }, h('div', { style: { fontSize: 13, fontWeight: 550, cursor: 'help' } }, label)),
         h('div', { style: Object.assign({}, subStyle, { marginTop: 2 }) }, hint),
       ),
       h('div', { className: 'dswba-unified-general-controls', style: { display: 'flex', gap: 16, flexWrap: 'wrap', alignItems: 'center' } }, controls),
     )
 
-  const toggle = (label: string, checked: boolean, onChange: (next: boolean) => void, key: string) =>
-    h('span', {
-      key,
-      className: 'dswba-unified-general-toggle dsm-workbuddy-pool-switchrow',
-      style: { display: 'inline-flex', alignItems: 'center', gap: 8, cursor: disabled ? 'default' : 'pointer' },
-    },
-      h('label', { className: 'sw' },
-        h('input', {
-          type: 'checkbox',
-          checked,
-          disabled,
-          onChange: (event: { currentTarget: { checked: boolean } }) => onChange(event.currentTarget.checked),
-        }),
-        h('span', { className: 'sw-track' }),
-      ),
-      h('span', { style: { fontSize: 12.5, fontWeight: 550 } }, label),
-    )
+  const toggle = (label: string, checked: boolean, onChange: (next: boolean) => void, key: string, tip: string) =>
+    h(HoverCard, { key, title: label, body: tip },
+      h('span', {
+        className: 'dswba-unified-general-toggle dsm-workbuddy-pool-switchrow',
+        style: { display: 'inline-flex', alignItems: 'center', gap: 8, cursor: disabled ? 'default' : 'pointer' },
+      },
+        h('label', { className: 'sw' },
+          h('input', {
+            type: 'checkbox',
+            checked,
+            disabled,
+            onChange: (event: { currentTarget: { checked: boolean } }) => onChange(event.currentTarget.checked),
+          }),
+          h('span', { className: 'sw-track' }),
+        ),
+        h('span', { style: { fontSize: 12.5, fontWeight: 550 } }, label),
+      ))
 
   /** One control per region, each tagged and bound to its own region key. */
-  const regionToggle = (label: string, key: (region: WorkBuddyWebRegion) => boolean, onChange: (region: WorkBuddyWebRegion, next: boolean) => void, id: string) =>
-    row(id, label, t('unified.general.regionHint'), REGIONS.map(region =>
-      h('span', { key: region, className: `dswba-unified-general-region dswba-unified-general-region-${region}`, style: { display: 'inline-flex', alignItems: 'center', gap: 6 } },
-        h('span', { className: 'dswba-unified-general-tag', style: { fontSize: 11, fontWeight: 600, color: region === 'cn' ? C.brand : C.green } },
-          region === 'cn' ? t('unified.region.cn') : t('unified.region.global')),
-        toggle(t('unified.general.enable'), key(region), next => onChange(region, next), `${id}-${region}`),
-      )))
+  const regionToggle = (
+    label: string,
+    key: (region: WorkBuddyWebRegion) => boolean,
+    onChange: (region: WorkBuddyWebRegion, next: boolean) => void,
+    id: string,
+    tip: string,
+  ) => row(id, label, t('unified.general.regionHint'), REGIONS.map(region =>
+    h('span', { key: region, className: `dswba-unified-general-region dswba-unified-general-region-${region}`, style: { display: 'inline-flex', alignItems: 'center', gap: 6 } },
+      h('span', { className: 'dswba-unified-general-tag', style: { fontSize: 11, fontWeight: 600, color: region === 'cn' ? C.brand : C.green } },
+        region === 'cn' ? t('unified.region.cn') : t('unified.region.global')),
+      toggle(t('unified.general.enable'), key(region), next => onChange(region, next), `${id}-${region}`, tip),
+    )), tip)
 
   // ---- Shared keys: one control, both regions read/write the same key ----
   const sharedRows = [
@@ -180,13 +188,13 @@ export function GeneralSettings(props: GeneralSettingsProps) {
       }, [10, 30, 60, 120].map(minutes => h('option', { key: minutes, value: minutes }, ct('settings.minutes', { n: minutes })))),
     ]),
     row('sharedSwitches', t('unified.general.sharedTitle'), t('unified.general.sharedHint'), [
-      toggle(t('row.cliBridgeLabel'), cliBridgeEnabledOf(config), next => void commit(() => writeCliBridgeEnabled(settingsScope!, next)), 'cliBridge'),
-      toggle(t('row.webSearchLabel'), webSearchEnabledOf(config), next => void commit(() => writeWebSearchEnabled(settingsScope!, next)), 'webSearch'),
-      toggle(t('row.sidebarPanelLabel'), sidebarPanelEnabledOf(config), next => void commit(() => writeSidebarPanelEnabled(settingsScope!, next)), 'sidebarPanel'),
-      toggle(t('row.usageIdentityLabel'), upstreamSwitchOf(config, 'usageIdentity'), next => void commit(() => writeUpstreamSwitch(settingsScope!, 'usageIdentity', next)), 'usageIdentity'),
-      toggle(t('row.keepPromptLastLabel'), upstreamSwitchOf(config, 'keepPromptLast'), next => void commit(() => writeUpstreamSwitch(settingsScope!, 'keepPromptLast', next)), 'keepPromptLast'),
-      toggle(t('row.sessionTitleLabel'), sessionTitleOf(config).enabled, next => void commit(() => writeUpstreamSwitch(settingsScope!, 'sessionTitle', { ...sessionTitleOf(settingsScope!.getSnapshot().value), enabled: next })), 'sessionTitle'),
-      toggle(t('row.dropAllThinkingLabel'), upstreamSwitchOf(config, 'dropAllThinking'), next => void commit(() => writeUpstreamSwitch(settingsScope!, 'dropAllThinking', next)), 'dropAllThinking'),
+      toggle(t('row.cliBridgeLabel'), cliBridgeEnabledOf(config), next => void commit(() => writeCliBridgeEnabled(settingsScope!, next)), 'cliBridge', t('row.cliBridgeHint')),
+      toggle(t('row.webSearchLabel'), webSearchEnabledOf(config), next => void commit(() => writeWebSearchEnabled(settingsScope!, next)), 'webSearch', t('row.webSearchHint')),
+      toggle(t('row.sidebarPanelLabel'), sidebarPanelEnabledOf(config), next => void commit(() => writeSidebarPanelEnabled(settingsScope!, next)), 'sidebarPanel', t('row.sidebarPanelHint')),
+      toggle(t('row.usageIdentityLabel'), upstreamSwitchOf(config, 'usageIdentity'), next => void commit(() => writeUpstreamSwitch(settingsScope!, 'usageIdentity', next)), 'usageIdentity', t('row.usageIdentityHint')),
+      toggle(t('row.keepPromptLastLabel'), upstreamSwitchOf(config, 'keepPromptLast'), next => void commit(() => writeUpstreamSwitch(settingsScope!, 'keepPromptLast', next)), 'keepPromptLast', t('row.keepPromptLastHint')),
+      toggle(t('row.sessionTitleLabel'), sessionTitleOf(config).enabled, next => void commit(() => writeUpstreamSwitch(settingsScope!, 'sessionTitle', { ...sessionTitleOf(settingsScope!.getSnapshot().value), enabled: next })), 'sessionTitle', t('row.sessionTitleHint')),
+      toggle(t('row.dropAllThinkingLabel'), upstreamSwitchOf(config, 'dropAllThinking'), next => void commit(() => writeUpstreamSwitch(settingsScope!, 'dropAllThinking', next)), 'dropAllThinking', t('row.dropAllThinkingHint')),
     ]),
     row('pollInterval', t('row.pollIntervalLabel'), t('row.pollIntervalHint'), [
       h('select', {
@@ -202,12 +210,12 @@ export function GeneralSettings(props: GeneralSettingsProps) {
 
   // ---- Region-scoped keys: one entry, two explicitly marked controls ----
   const regionRows = [
-    regionToggle(t('row.poolEnabled'), r => regionPoolPrefs(config, r).enabled, (r, v) => void patchPool(r, { enabled: v }), 'poolEnabled'),
-    regionToggle(t('row.poolRefreshCredentials'), r => regionPoolPrefs(config, r).refreshCredentials, (r, v) => void patchPool(r, { refreshCredentials: v }), 'refreshCredentials'),
-    regionToggle(t('row.poolGrowthRedeem'), r => regionPoolPrefs(config, r).growthRedeem, (r, v) => void patchPool(r, { growthRedeem: v }), 'growthRedeem'),
-    regionToggle(t('row.poolGrowthActivity'), r => regionPoolPrefs(config, r).growthActivity, (r, v) => void patchPool(r, { growthActivity: v }), 'growthActivity'),
-    regionToggle(t('row.imageToolLabel'), r => regionImageToolEnabledOf(config, r), (r, v) => void patchRegionSlot(r, writeRegionImageToolEnabled, nextRegionImageToolEnabled, v), 'imageTool'),
-    regionToggle(t('row.showNewModels'), r => regionNewModelsShownOf(config, r), (r, v) => void patchRegionSlot(r, writeRegionNewModelsShown, nextRegionNewModelsShown, v), 'showNewModels'),
+    regionToggle(t('row.poolEnabled'), r => regionPoolPrefs(config, r).enabled, (r, v) => void patchPool(r, { enabled: v }), 'poolEnabled', t('row.poolEnabledHint')),
+    regionToggle(t('row.poolRefreshCredentials'), r => regionPoolPrefs(config, r).refreshCredentials, (r, v) => void patchPool(r, { refreshCredentials: v }), 'refreshCredentials', t('row.poolRefreshCredentialsHint')),
+    regionToggle(t('row.poolGrowthRedeem'), r => regionPoolPrefs(config, r).growthRedeem, (r, v) => void patchPool(r, { growthRedeem: v }), 'growthRedeem', t('row.poolGrowthRedeemHint')),
+    regionToggle(t('row.poolGrowthActivity'), r => regionPoolPrefs(config, r).growthActivity, (r, v) => void patchPool(r, { growthActivity: v }), 'growthActivity', t('row.poolGrowthActivityHint')),
+    regionToggle(t('row.imageToolLabel'), r => regionImageToolEnabledOf(config, r), (r, v) => void patchRegionSlot(r, writeRegionImageToolEnabled, nextRegionImageToolEnabled, v), 'imageTool', t('row.imageToolHint')),
+    regionToggle(t('row.showNewModels'), r => regionNewModelsShownOf(config, r), (r, v) => void patchRegionSlot(r, writeRegionNewModelsShown, nextRegionNewModelsShown, v), 'showNewModels', t('row.showNewModelsHint')),
     row('targetModel', t('row.poolTargetLabel'), t('row.poolTargetHint'), REGIONS.map(region => {
       const current = regionPoolPrefs(config, region).targetModelId
       const catalog = catalogByRegion[region] ?? []
@@ -265,7 +273,7 @@ export function GeneralSettings(props: GeneralSettingsProps) {
 
   return h(
     'div',
-    { className: 'dswba-unified-general', style: { display: 'flex', flexDirection: 'column', gap: 6, border: `1px solid ${C.border}`, borderRadius: 14, background: C.card, padding: '12px 14px' } },
+    { className: 'dswba-unified-general dswba-hover-bound', style: { display: 'flex', flexDirection: 'column', gap: 6, border: `1px solid ${C.border}`, borderRadius: 14, background: C.card, padding: '12px 14px' } },
     h('div', { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' } },
       h('div', { style: { fontSize: 14, fontWeight: 600 } }, t('unified.general.title')),
       h('div', { style: Object.assign({}, subStyle, { fontSize: 12 }) }, t('unified.general.shared')),
