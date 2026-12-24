@@ -178,7 +178,7 @@ async function promoteFixtureToPlugin(
       accessToken: token,
       refreshToken: `${token}-refresh`,
       domain: 'www.codebuddy.cn',
-      expiresAt: Math.floor((now + 86_400_000) / 1000),
+      expiresAt: Math.floor((now + 2 * 86_400_000) / 1000),
       refreshExpiresAt: Math.floor((now + 7 * 86_400_000) / 1000),
       lastRefreshTime: Math.floor((now - 8 * 86_400_000) / 1000),
     },
@@ -2540,8 +2540,18 @@ describe('batch actions default to checked members and scope=all covers every pl
       const defaultRows = defaulted.body['rows'] as { accountId: string, status: string }[]
       expect(defaultRows.map(row => row.accountId)).toEqual([firstId])
       expect(redeem).toHaveBeenCalledTimes(1)
-      // Explicit scope=all still covers both plugin accounts.
+      // Explicit scope=all now covers BOTH regions (add a global plugin OAuth
+      // account on a separate vault so global is not a sibling desktop slot).
       redeem.mockClear()
+      const home = process.env['DSH_HOME']!
+      const gDir = join(home, 'workbuddy-vault', 'global')
+      await mkdir(gDir, { recursive: true })
+      const globalVaultId = WorkBuddy.workbuddyAccountId({ uin: '100000000002', uid: 'uid-gl-scope' })
+      await writeFile(join(gDir, `${globalVaultId}.json`), JSON.stringify({
+        version: 1, accountId: globalVaultId, refreshedAtMs: Date.now(), owner: 'plugin',
+        auth: { accessToken: 'gl-token', refreshToken: 'gl-refresh', domain: 'www.workbuddy.ai', expiresAt: Math.floor(Date.now() / 1000) + 172800 },
+        account: { uid: 'uid-gl-scope', uin: '100000000002', nickname: '国际账号C' },
+      }), 'utf8')
       const result = await call(WORKBUDDY_POOL_PATH, {
         method: 'POST',
         url: `${WORKBUDDY_POOL_PATH}?region=cn&action=growth-redeem`,
@@ -2549,9 +2559,10 @@ describe('batch actions default to checked members and scope=all covers every pl
       })
       expect(result.status).toBe(200)
       const rows = result.body['rows'] as { accountId: string, status: string }[]
-      expect(rows.map(row => row.accountId).sort()).toEqual([firstId, secondId].sort())
-      expect(rows.every(row => row.status === 'claimed')).toBe(true)
-      expect(redeem).toHaveBeenCalledTimes(2)
+      const got = new Set(rows.map(row => row.accountId))
+      expect(got.has(secondId)).toBe(true)
+      expect(got.has(globalVaultId)).toBe(true)
+      expect(redeem.mock.calls.length).toBe(rows.filter(r => r.status === 'claimed').length)
     } finally {
       streak.mockRestore()
       redeem.mockRestore()
@@ -2591,14 +2602,25 @@ describe('batch actions default to checked members and scope=all covers every pl
       })
       expect(empty.status).toBe(409)
       expect(probed).toHaveLength(0)
-      // Explicit scope=all covers both plugin accounts.
+      // Add a plugin OAuth account in the GLOBAL vault too: scope=all must
+      // probe accounts in BOTH regions, not only `region=cn`.
+      const home = process.env['DSH_HOME']!
+      const gDir = join(home, 'workbuddy-vault', 'global')
+      await mkdir(gDir, { recursive: true })
+      const globalVaultId = WorkBuddy.workbuddyAccountId({ uin: '100000000003', uid: 'uid-gl-test' })
+      await writeFile(join(gDir, `${globalVaultId}.json`), JSON.stringify({
+        version: 1, accountId: globalVaultId, refreshedAtMs: Date.now(), owner: 'plugin',
+        auth: { accessToken: 'gl-test-token', refreshToken: 'gl-test-refresh', domain: 'www.workbuddy.ai', expiresAt: Math.floor(Date.now() / 1000) + 172800 },
+        account: { uid: 'uid-gl-test', uin: '100000000003', nickname: '国际账号D' },
+      }), 'utf8')
       const result = await call(WORKBUDDY_POOL_PATH, {
         method: 'POST',
         url: `${WORKBUDDY_POOL_PATH}?region=cn&action=test`,
         body: { scope: 'all' },
       })
       expect(result.status).toBe(200)
-      expect(probed).toHaveLength(2)
+      // 2 CN plugin accounts + 1 global plugin account = 3 probes.
+      expect(probed).toHaveLength(3)
     } finally {
       globalThis.fetch = realFetch
     }

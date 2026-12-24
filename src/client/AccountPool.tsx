@@ -290,7 +290,7 @@ export interface AccountPoolProps {
   batchButtonsHoisted?: boolean
   /** Register the batch runner for the unified top action row. */
   onBatchControl?: (control: {
-    run: (action: 'growth-redeem' | 'growth-activity' | 'test') => void
+    run: (action: 'growth-redeem' | 'growth-activity' | 'test', scopeAll?: boolean) => void
     busy: string | undefined
     hasMembers: boolean
   } | undefined) => void
@@ -878,7 +878,7 @@ export function AccountPool(props: AccountPoolProps): ReturnType<typeof h> | nul
   }, [editDraft, pool])
 
   /** Run one batch action against the Host. */
-  const runAction = useCallback(async (action: 'checkin' | 'test' | 'growth-redeem' | 'growth-activity'): Promise<void> => {
+  const runAction = useCallback(async (action: 'checkin' | 'test' | 'growth-redeem' | 'growth-activity', scopeAll = false): Promise<void> => {
     setBusy(action)
     setActionError(undefined)
     // Count what the batch will ACTUALLY run on — the same set the Host itself
@@ -943,8 +943,9 @@ export function AccountPool(props: AccountPoolProps): ReturnType<typeof h> | nul
       // host route's default); only an explicit `scope:'all'` caller widens it.
       const response = await fetch(resolveRequestUrl(withWorkBuddyRegionAndAction(WORKBUDDY_POOL_PATH, region, action)), {
         method: 'POST',
-        headers: { accept: 'application/json' },
+        headers: scopeAll ? { accept: 'application/json', 'content-type': 'application/json' } : { accept: 'application/json' },
         credentials: 'same-origin',
+        ...scopeAll ? { body: JSON.stringify({ scope: 'all' }) } : {},
       })
       // The TEST route answers with NDJSON, one line per account, so each result
       // can be reported as it lands. Check-in still answers in one document, and
@@ -1110,7 +1111,7 @@ export function AccountPool(props: AccountPoolProps): ReturnType<typeof h> | nul
     // Depend only on the stable registration callback and `busy`: `runAction`
     // closes over `onRefresh`, which the card recreates each render, so putting
     // it in the deps would loop parent setState → child render → setState.
-    onBatchControl({ run: next => { void runActionRef.current(next) }, busy, hasMembers: effectiveMembers.length > 0 })
+    onBatchControl({ run: (next, scopeAll) => { void runActionRef.current(next, scopeAll) }, busy, hasMembers: effectiveMembers.length > 0 })
     return () => { onBatchControl(undefined) }
   }, [onBatchControl, busy, effectiveMembers.length])
 

@@ -4582,53 +4582,45 @@ export function apply(ctx: Context, config: Config): void {
        */
       growthRun: async (region, action, scope) => {
         const cap: GrowthCapability = action === 'growth-redeem' ? 'growth-redeem' : 'growth-activity'
-        const key = growthKey(cap, region)
-        const nowMs = Date.now()
-        const stored = growthState[key] ?? await readGrowthState(cap, region)
-        const state = stored === undefined || stored.day !== localDayKey(nowMs)
-          ? emptyAutoCheckinState(localDayKey(nowMs))
-          : stored
-        // `scope=all` covers EVERY plugin OAuth account in this region, not
-        // just the checked pool members; the owner=plugin gate still holds.
-        const members = scope === 'all' ? await allPluginAccounts(region) : await poolMemberAccounts(region)
-        const all: GrowthTarget[] = members
-          .filter(account => account.credentialOwner === 'plugin')
-          .map(account => ({
-          accountId: account.id,
-          accountName: account.accountName,
-        }))
-        // #501: a manual batch over desktop/import accounts used to filter them
-        // out before running, returning `rows: []`. The card then printed only
-        // a generic "done" line with zero rows, so the button looked dead.
-        // Report them as explicit skipped rows (still no writes, no chat, no
-        // vault changes) so the user sees WHY nothing was redeemed or lit up.
-        const readonlyRows = readonlyGrowthSkipRows(members)
-        const rows = await runGrowthBatch(cap, region, all)
-        // #378: a REDEEM that found no unlocked tier is `skipped`, not done —
-        // the gateway's "today" is only counted after the activation tick, which
-        // runs on its own timer and can land seconds after this one. Marking it
-        // settled would burn the day's only attempt (issue #378). Leave it in
-        // the pending set so the next 30-minute tick retries after activation.
-        // Activity's `skipped` means "already active today" — that IS achieved,
-        // so it stays settled.
-        const settledIds = settledGrowthIds(rows, cap)
-        // The card still shows a stable "已兑换/已点亮 X/Y" count: fold only the
-        // genuinely settled accounts, never a skipped redeem.
-        // Read-only skipped rows are NOT settled: if the user later signs in
-        // with plugin OAuth, the next batch must still try those accounts.
-        const folded = foldGrowthAttempt(state, settledIds, members.length, nowMs)
-        growthState[key] = folded
-        await writeGrowthState(cap, region, folded)
-        // Persist the same settled set for the row stamps.
-        await markDoneToday(cap, region, settledIds)
-        const mapped: WorkBuddyPoolCheckinRow[] = rows.map(row => ({
-          accountId: row.accountId,
-          accountName: row.accountName,
-          status: row.status === 'done' ? 'claimed' : row.status === 'skipped' ? 'already' : 'failed',
-          ...row.credit === undefined ? {} : { credit: row.credit },
-          ...row.message === undefined ? {} : { message: row.message },
-        }))
-        return [...mapped, ...readonlyRows]
+        const mapped: WorkBuddyPoolCheckinRow[] = []
+        // `scope=all`: redeem / light up EVERY plugin OAuth account across
+        // BOTH regions (`cn` + `global`), not just the current region.
+        const regions: WorkBuddyRegion[] = scope === 'all' ? ['cn', 'global'] : [region]
+        for (const targetRegion of regions) {
+          const key = growthKey(cap, targetRegion)
+          const nowMs = Date.now()
+          const stored = growthState[key] ?? await readGrowthState(cap, targetRegion)
+          const state = stored === undefined || stored.day !== localDayKey(nowMs)
+            ? emptyAutoCheckinState(localDayKey(nowMs))
+            : stored
+          const members = scope === 'all' ? await allPluginAccounts(targetRegion) : await poolMemberAccounts(targetRegion)
+          const all: GrowthTarget[] = members
+            .filter(account => account.credentialOwner === 'plugin')
+            .map(account => ({
+              accountId: account.id,
+              accountName: account.accountName,
+            }))
+          const readonlyRows = readonlyGrowthSkipRows(members)
+          const rows = await runGrowthBatch(cap, targetRegion, all)
+          const settledIds = settledGrowthIds(rows, cap)
+          const folded = foldGrowthAttempt(state, settledIds, members.length, nowMs)
+          growthState[key] = folded
+          await writeGrowthState(cap, targetRegion, folded)
+          await markDoneToday(cap, targetRegion, settledIds)
+          for (const row of rows) {
+            mapped.push({
+              accountId: row.accountId,
+              accountName: row.accountName,
+              status: row.status === 'done' ? 'claimed' : row.status === 'skipped' ? 'already' : 'failed',
+              ...row.credit === undefined ? {} : { credit: row.credit },
+              ...row.message === undefined ? {} : { message: row.message },
+            })
+          }
+          mapped.push(...readonlyRows)
+          await poolMembersOf(targetRegion).catch(() => undefined)
+        }
+        await applyPoolSelection(region).catch(() => undefined)
+        return mapped
       },
       checkin: async region => {
         // Delegated to the SAME unified check-in engine as the Settings page:
@@ -4653,6 +4645,31 @@ export function apply(ctx: Context, config: Config): void {
         return rows
       },
       test: async (region, modelId, onRow, scope) => {
+        // `scope=all`: probe EVERY plugin OAuth account in BOTH regions on each
+        // region's own resolved target model; owner=plugin gate is enforced by
+        // `allPluginAccounts` and the runner.
+        if (scope === 'all') {
+          const merged: Awaited<ReturnType<typeof testAllAccounts>> = []
+          for (const targetRegion of ['cn', 'global'] as const) {
+            const accounts = await allPluginAccounts(targetRegion)
+            if (accounts.length === 0) continue
+            const target = resolveProbeModel(
+              displayModels(current(), targetRegion),
+              poolPreferencesOf(current(), targetRegion).targetModelId,
+              observedModelFor(targetRegion),
+            )
+            const model = target.modelId ?? modelId
+            const targets: WorkBuddyPoolTarget[] = accounts.map(account => ({
+              accountId: account.id,
+              accountName: account.accountName,
+              credentialOwner: 'plugin',
+            }))
+            const part = await testAllAccounts(targets, model, poolRunnerDeps(targetRegion), onRow)
+            await writePoolProbes(targetRegion, probeUpdatesOf(part))
+            merged.push(...part)
+          }
+          return merged
+        }
         const targets = scope === 'all'
           ? (await allPluginAccounts(region)).map(account => ({
               accountId: account.id,
@@ -4873,11 +4890,16 @@ export function apply(ctx: Context, config: Config): void {
         // plus every persistable setting. Tokens stay in the HTTP response only
         // (generated when the user clicks export, never logged or cached).
         const records: WorkBuddyTransferRecord[] = []
+        const wanted = options?.accountIdsProvided === true ? new Set(accountIds) : undefined
+        const exportedIds = new Set<string>()
         for (const target of TRANSFER_REGION_KEYS) {
           const store = stacks[target].store
           for (const account of await store.accounts().catch(() => [])) {
+            if (wanted !== undefined && !wanted.has(account.id)) continue
+            if (exportedIds.has(account.id)) continue
             const credential = await store.credentialForUse(account.id).catch(() => undefined)
             if (credential === undefined) continue
+            exportedIds.add(account.id)
             records.push(fullTransferRecordOf(credential, {
               auth: {
                 accessToken: credential.accessToken,
@@ -5817,7 +5839,9 @@ export function apply(ctx: Context, config: Config): void {
   /** EVERY plugin OAuth account in a region, independent of pool membership. */
   async function allPluginAccounts(region: WorkBuddyRegion) {
     const pluginIds = await workbuddyPluginVaultAccountIds(region)
-    return (await stacks[region].store.accounts()).filter(account => pluginIds.has(account.id))
+    return (await stacks[region].store.accounts()).filter(
+      account => pluginIds.has(account.id) && account.credentialOwner === 'plugin',
+    )
   }
 
   /** The batch runner's view of one region's pool members. */
@@ -5922,17 +5946,23 @@ export function apply(ctx: Context, config: Config): void {
   /** Guards against a second tick landing while one is still running. */
   const autoCheckinRunning: Partial<Record<WorkBuddyRegion, boolean>> = {}
 
-  /** One tick: let the region's engine decide, claim if due, then re-arm. */
+  /**
+   * One tick: when EITHER region's schedule is due, run the check-in for BOTH
+   * regions. Each engine skips its own accounts that are already checked in
+   * today (`checkinOne` returns `already` without a second claim).
+   */
   async function autoCheckinTick(region: WorkBuddyRegion): Promise<void> {
     if (autoCheckinRunning[region] === true) return
     autoCheckinRunning[region] = true
     try {
       const decision = await checkinEngines[region].tick()
-      // A run that claimed credits can clear the pool's depleted probes and
-      // refresh routing balances; otherwise a successful automatic check-in
-      // would leave the account marked out-of-credit until the next manual test.
+      const other: WorkBuddyRegion = region === 'cn' ? 'global' : 'cn'
       if (decision?.action === 'run') {
-        await poolMembersOf(region).catch(() => undefined)
+        await checkinEngines[other].runCheckin({ trigger: 'auto' })
+        await Promise.all([
+          poolMembersOf(region).catch(() => undefined),
+          poolMembersOf(other).catch(() => undefined),
+        ])
         await applyPoolSelection(region).catch(() => undefined)
       }
       const waitMs = decision?.nextRunAtMs === null || decision?.nextRunAtMs === undefined

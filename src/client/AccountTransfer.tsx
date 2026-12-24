@@ -86,7 +86,9 @@ function downloadJson(fileName: string, data: unknown): void {
 
 export function AccountTransfer({ t, region, accounts, allAccounts, settingsCategories, onChanged }: AccountTransferProps): ReactElement {
   const full = allAccounts !== undefined
-  const list: readonly { id: string, accountName: string, region?: 'cn' | 'global' }[] = allAccounts ?? accounts
+  const rawList: readonly { id: string, accountName: string, region?: 'cn' | 'global' }[] = allAccounts ?? accounts
+  const seenIds = new Set<string>()
+  const list = rawList.filter(entry => seenIds.has(entry.id) ? false : (seenIds.add(entry.id), true))
   const label = (key: string): string => (t as unknown as (k: string) => string)(key)
   const [phase, setPhase] = useState<Phase>({ kind: 'idle' })
   const [dialog, setDialog] = useState<'export' | 'import' | undefined>(undefined)

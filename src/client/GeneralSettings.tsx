@@ -122,22 +122,29 @@ export function GeneralSettings(props: GeneralSettingsProps) {
     await writer(settingsScope, region, field, next(current, region, field))
   })
 
-  const row = (key: string, label: string, hint: string, controls: ReturnType<typeof h>[], tip?: string) =>
-    h('div', { key, className: 'dswba-unified-general-row', style: { display: 'flex', flexDirection: 'column', gap: 6, padding: '8px 0', borderTop: `1px solid ${C.borderSoft}` } },
-      h('div', null,
+  const row = (key: string, label: string, hint: string, controls: ReturnType<typeof h>[], tip?: string, inline = false) =>
+    h('div', {
+      key,
+      className: 'dswba-unified-general-row',
+      'data-setting': key,
+      style: inline
+        ? { display: 'flex', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8, padding: '6px 0', borderTop: `1px solid ${C.borderSoft}` }
+        : { display: 'flex', flexDirection: 'column', gap: 6, padding: '8px 0', borderTop: `1px solid ${C.borderSoft}` },
+    },
+      h('div', { style: inline ? { flex: '1 1 170px', minWidth: 0 } : undefined },
         tip === undefined
           ? h('div', { style: { fontSize: 13, fontWeight: 550 } }, label)
           : h(HoverCard, { title: label, body: tip }, h('div', { style: { fontSize: 13, fontWeight: 550, cursor: 'help' } }, label)),
-        h('div', { style: Object.assign({}, subStyle, { marginTop: 2 }) }, hint),
+        hint ? h('div', { style: Object.assign({}, subStyle, { marginTop: 2 }) }, hint) : null,
       ),
-      h('div', { className: 'dswba-unified-general-controls', style: { display: 'flex', gap: 16, flexWrap: 'wrap', alignItems: 'center' } }, controls),
+      h('div', { className: 'dswba-unified-general-controls', style: { display: 'flex', gap: 14, flexWrap: 'wrap', alignItems: 'center' } }, controls),
     )
 
-  const toggle = (label: string, checked: boolean, onChange: (next: boolean) => void, key: string, tip: string) =>
+  const toggle = (label: string, checked: boolean, onChange: (next: boolean) => void, key: string, tip: string, showText = true) =>
     h(HoverCard, { key, title: label, body: tip },
       h('span', {
         className: 'dswba-unified-general-toggle dsm-workbuddy-pool-switchrow',
-        style: { display: 'inline-flex', alignItems: 'center', gap: 8, cursor: disabled ? 'default' : 'pointer' },
+        style: { display: 'inline-flex', alignItems: 'center', gap: 6, cursor: disabled ? 'default' : 'pointer' },
       },
         h('label', { className: 'sw' },
           h('input', {
@@ -148,22 +155,27 @@ export function GeneralSettings(props: GeneralSettingsProps) {
           }),
           h('span', { className: 'sw-track' }),
         ),
-        h('span', { style: { fontSize: 12.5, fontWeight: 550 } }, label),
+        showText ? h('span', { style: { fontSize: 12.5, fontWeight: 550 } }, label) : null,
       ))
 
-  /** One control per region, each tagged and bound to its own region key. */
+  /** One compact line per setting: setting name + CN switch + global switch. */
   const regionToggle = (
     label: string,
     key: (region: WorkBuddyWebRegion) => boolean,
     onChange: (region: WorkBuddyWebRegion, next: boolean) => void,
     id: string,
     tip: string,
-  ) => row(id, label, t('unified.general.regionHint'), REGIONS.map(region =>
-    h('span', { key: region, className: `dswba-unified-general-region dswba-unified-general-region-${region}`, style: { display: 'inline-flex', alignItems: 'center', gap: 6 } },
-      h('span', { className: 'dswba-unified-general-tag', style: { fontSize: 11, fontWeight: 600, color: region === 'cn' ? C.brand : C.green } },
-        region === 'cn' ? t('unified.region.cn') : t('unified.region.global')),
-      toggle(t('unified.general.enable'), key(region), next => onChange(region, next), `${id}-${region}`, tip),
-    )), tip)
+  ) => row(id, label, '', REGIONS.map(region => {
+      const tag = region === 'cn' ? t('unified.region.cn') : t('unified.region.global')
+      return h('span', {
+        key: region,
+        className: `dswba-unified-general-region dswba-unified-general-region-${region}`,
+        style: { display: 'inline-flex', alignItems: 'center', gap: 6 },
+      },
+        h('span', { className: 'dswba-unified-general-tag', style: { fontSize: 12, fontWeight: 600, color: region === 'cn' ? C.brand : C.green } }, tag),
+        toggle(label, key(region), next => onChange(region, next), `${id}-${region}`, tip, false),
+      )
+    }), tip, true)
 
   // ---- Shared keys: one control, both regions read/write the same key ----
   const sharedRows = [
@@ -216,11 +228,24 @@ export function GeneralSettings(props: GeneralSettingsProps) {
     regionToggle(t('row.poolGrowthActivity'), r => regionPoolPrefs(config, r).growthActivity, (r, v) => void patchPool(r, { growthActivity: v }), 'growthActivity', t('row.poolGrowthActivityHint')),
     regionToggle(t('row.imageToolLabel'), r => regionImageToolEnabledOf(config, r), (r, v) => void patchRegionSlot(r, writeRegionImageToolEnabled, nextRegionImageToolEnabled, v), 'imageTool', t('row.imageToolHint')),
     regionToggle(t('row.showNewModels'), r => regionNewModelsShownOf(config, r), (r, v) => void patchRegionSlot(r, writeRegionNewModelsShown, nextRegionNewModelsShown, v), 'showNewModels', t('row.showNewModelsHint')),
-    row('targetModel', t('row.poolTargetLabel'), t('row.poolTargetHint'), REGIONS.map(region => {
+    row('targetModel', t('row.poolTargetLabel'), '', REGIONS.map(region => {
       const current = regionPoolPrefs(config, region).targetModelId
       const catalog = catalogByRegion[region] ?? []
-      const options = catalog.some(model => model.id === current) || current === ''
-        ? catalog : [...catalog, { id: current, name: current }]
+      // Options come straight from this region's enabledModelIds in the
+      // settings snapshot so the dropdown is populated immediately without
+      // waiting for an upstream catalog refresh. When enabledModelIds is empty
+      // (meaning "all models enabled"), fall back to the known catalog.
+      const slot = regionSlot(config, region)
+      const enabledRaw = slot['enabledModelIds']
+      const enabledIds = Array.isArray(enabledRaw)
+        ? enabledRaw.filter((id): id is string => typeof id === 'string' && id !== '')
+        : []
+      const byId = new Map(catalog.map(model => [model.id, model]))
+      const base = enabledIds.length > 0
+        ? enabledIds.map(id => byId.get(id) ?? { id, name: id })
+        : catalog
+      const options = base.some(model => model.id === current) || current === ''
+        ? base : [...base, { id: current, name: current }]
       return h('span', { key: region, className: `dswba-unified-general-region dswba-unified-general-region-${region}`, style: { display: 'inline-flex', alignItems: 'center', gap: 6 } },
         h('span', { className: 'dswba-unified-general-tag', style: { fontSize: 11, fontWeight: 600, color: region === 'cn' ? C.brand : C.green } },
           region === 'cn' ? t('unified.region.cn') : t('unified.region.global')),
@@ -235,8 +260,8 @@ export function GeneralSettings(props: GeneralSettingsProps) {
           ...options.map(model => h('option', { key: model.id, value: model.id },
             model.creditMultiplier === undefined ? model.name : `${model.name} (x${model.creditMultiplier.toFixed(2)})`))),
       )
-    })),
-    row('probeSize', t('row.poolProbeSizeLabel'), t('row.poolProbeSizeHint'), REGIONS.map(region =>
+    }), '', true),
+    row('probeSize', t('row.poolProbeSizeLabel'), '', REGIONS.map(region =>
       h('span', { key: region, className: `dswba-unified-general-region dswba-unified-general-region-${region}`, style: { display: 'inline-flex', alignItems: 'center', gap: 6 } },
         h('span', { className: 'dswba-unified-general-tag', style: { fontSize: 11, fontWeight: 600, color: region === 'cn' ? C.brand : C.green } },
           region === 'cn' ? t('unified.region.cn') : t('unified.region.global')),
@@ -250,8 +275,8 @@ export function GeneralSettings(props: GeneralSettingsProps) {
           h('option', { value: '0' }, t('row.poolProbeSizeDefault')),
           ...PROBE_INPUT_TOKEN_CHOICES.map(tokens => h('option', { key: tokens, value: String(tokens) },
             t('row.poolProbeSizeOption', { tokens: String(tokens / 1000) })))),
-      ))),
-    row('creditFloor', t('row.poolCreditFloorLabel'), t('row.poolCreditFloorHint'), REGIONS.map(region =>
+      )), '', true),
+    row('creditFloor', t('row.poolCreditFloorLabel'), '', REGIONS.map(region =>
       h('span', { key: region, className: `dswba-unified-general-region dswba-unified-general-region-${region}`, style: { display: 'inline-flex', alignItems: 'center', gap: 6 } },
         h('span', { className: 'dswba-unified-general-tag', style: { fontSize: 11, fontWeight: 600, color: region === 'cn' ? C.brand : C.green } },
           region === 'cn' ? t('unified.region.cn') : t('unified.region.global')),
@@ -268,7 +293,7 @@ export function GeneralSettings(props: GeneralSettingsProps) {
             void patchPool(region, { creditFloor: Number.isFinite(n) && n > 0 ? n : 0 })
           },
         }),
-      ))),
+      )), '', true),
   ]
 
   return h(

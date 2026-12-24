@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Render 4 real 1.0.1 component screenshots into docs/assets/.
+# Render 4 real 1.0.2 component screenshots into docs/assets/.
 # Usage: bash tools/release-shots.sh
 set -eu
 cd "$(dirname "$0")/.."

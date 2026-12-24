@@ -1698,17 +1698,18 @@ describe('the mode bar draws both switches the same way', () => {
     const m = await mount(AccountPool, baseProps())
     expect(m.button('row.poolGrowthRedeemRun'), 'redeem-now button present').toBeDefined()
     expect(m.button('row.poolGrowthActivityRun'), 'activate-now button present').toBeDefined()
-    // The buttons act on the checked pool members and say "账号" / "accounts"
-    // (no 全部/所有 or all accounts).
+    // The button labels say "账号" / "accounts" (no 全部/所有 in labels), while
+    // redeem/activate/test now act on all plugin OAuth accounts across both
+    // regions per user request (1.0.2).
     expect(zh['row.poolGrowthRedeemRun']).toBe('兑换账号')
     expect(zh['row.poolGrowthActivityRun']).toBe('点亮账号')
     expect(zh['row.poolTestAll']).toBe('测试账号')
     expect(zh['row.accountsRescan']).toBe('重新检测账号')
     expect(en['row.poolGrowthRedeemRun']).toBe('Redeem accounts')
     expect(en['row.poolGrowthActivityRun']).toBe('Activate accounts')
-    expect(zh['unified.tip.redeemAll']).toContain('已勾选')
-    expect(zh['unified.tip.activateAll']).toContain('已勾选')
-    expect(zh['unified.tip.testAll']).toContain('已勾选')
+    expect(zh['unified.tip.redeemAll']).toContain('全部插件 OAuth 账号')
+    expect(zh['unified.tip.activateAll']).toContain('全部插件 OAuth 账号')
+    expect(zh['unified.tip.testAll']).toContain('全部插件 OAuth 账号')
     await m.unmount()
   })
 

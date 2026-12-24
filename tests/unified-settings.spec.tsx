@@ -232,8 +232,8 @@ describe('the redesigned single settings page', () => {
 
   it('uses equal-width non-overflowing grid cells for the six buttons', () => {
     const css = WORKBUDDY_CARD_CSS
-    expect(css).toContain('.dswba-unified-head-actions{width:100%;display:grid;grid-template-columns:repeat(auto-fit,minmax(156px,1fr));gap:8px}')
-    expect(css).toContain('.dswba-unified-head-actions button{width:100%;min-width:0;box-sizing:border-box;justify-content:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis')
+    expect(css).toContain('.dswba-unified-head-actions{width:100%;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}')
+    expect(css).toContain('.dswba-unified-head-actions button{width:100%;min-width:0;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;gap:4px;height:30px;min-height:30px;padding:4px 6px;font-size:12px;line-height:16px')
   })
 
   it('shows a hover/focus explanation card and hides it on leave/blur', async () => {
@@ -284,16 +284,18 @@ describe('the redesigned single settings page', () => {
     // redeem/activate/test act on the checked pool members.
     expect(zh['unified.tip.checkinAll']).toContain('全部插件 OAuth 账号')
     for (const key of ['unified.tip.redeemAll', 'unified.tip.activateAll', 'unified.tip.testAll'] as const) {
-      expect(zh[key]).toContain('已勾选')
-      expect(en[key]).toContain('checked')
+      expect(zh[key]).toContain('国内版与国际版全部插件 OAuth 账号')
+      expect(en[key]).toContain('both domestic and international')
     }
+    expect(zh['unified.tip.checkinAll']).toContain('国内版与国际版全部插件 OAuth 账号')
   })
 
-  it('disables the three checked-member batch buttons when the pool has no members', async () => {
-    const { m } = await mountUnified(fakeScope(), { noMembers: true })
+  it('disables batch buttons when there are no plugin accounts in either region', async () => {
+    const { m } = await mountUnified(fakeScope(), { empty: true })
     const actions = m.container.querySelector('.dswba-unified-head-actions')!
     const buttons = Array.from(actions.querySelectorAll<HTMLButtonElement>('button'))
     expect(buttons).toHaveLength(6)
+    expect(buttons[0]?.disabled).toBe(true)
     for (const index of [2, 3, 4]) expect(buttons[index]?.disabled).toBe(true)
     await m.unmount()
   })
@@ -465,9 +467,10 @@ describe('the redesigned single settings page', () => {
     await m.unmount()
   })
 
-  it('uses a two-column grid for shared and region switch rows when wide enough', () => {
-    expect(WORKBUDDY_CARD_CSS).toContain(
-      '.dswba-unified-general .dswba-unified-general-shared,.dswba-unified-general .dswba-unified-general-regions{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:6px;align-items:start}')
+  it('uses a two-column grid for shared switches and single-line non-duplicated region rows', () => {
+    const css = WORKBUDDY_CARD_CSS
+    expect(css).toContain('.dswba-unified-general .dswba-unified-general-shared{display:grid;')
+    expect(css).toContain('.dswba-unified-general .dswba-unified-general-regions{display:flex;flex-direction:column;gap:2px}')
   })
 
   it('drops unused OAuth guide and duplicate provider locale keys', () => {
@@ -610,8 +613,8 @@ describe('the redesigned single settings page', () => {
     expect(en['unified.action.checkinAllDone']).toBe('All checked in')
     // Six equal-width grid cells with enough minimum width for the longest label.
     const css = WORKBUDDY_CARD_CSS
-    expect(css).toContain('grid-template-columns:repeat(auto-fit,minmax(156px,1fr))')
-    expect(css).toContain('.dswba-unified-head-actions button{width:100%;min-width:0;box-sizing:border-box;justify-content:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis')
+    expect(css).toContain('grid-template-columns:repeat(6,minmax(0,1fr))')
+    expect(css).toContain('.dswba-unified-head-actions button{width:100%;min-width:0;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;gap:4px;height:30px;min-height:30px;padding:4px 6px;font-size:12px;line-height:16px')
     expect(actions.querySelectorAll('.dswba-hover-card-wrap')).toHaveLength(6)
     await m.unmount()
   })
@@ -679,5 +682,99 @@ describe('the redesigned single settings page', () => {
     expect(tip.style.bottom).toBe('auto')
     expect(wrap.classList.contains('dswba-hover-card-below')).toBe(true)
     await m.unmount()
+  })
+
+  it('renders six compact 30px buttons with matching 14px linear icons (stroke 1.8)', async () => {
+    const { m } = await mountUnified()
+    const actions = m.container.querySelector('.dswba-unified-head-actions')!
+    const buttons = Array.from(actions.querySelectorAll<HTMLButtonElement>('button'))
+    expect(buttons).toHaveLength(6)
+    const icons = actions.querySelectorAll('svg.dswba-action-icon')
+    expect(icons).toHaveLength(6)
+    for (const svg of Array.from(icons)) {
+      expect(svg.getAttribute('width')).toBe('14')
+      expect(svg.getAttribute('height')).toBe('14')
+      expect(svg.getAttribute('fill')).toBe('none')
+      for (const path of Array.from(svg.querySelectorAll('path'))) {
+        expect(path.getAttribute('stroke')).toBe('currentColor')
+        expect(path.getAttribute('stroke-width')).toBe('1.8')
+      }
+    }
+    for (const button of buttons) {
+      expect(button.style.height).toBe('30px')
+      expect(button.style.padding).toBe('4px 6px')
+      expect(button.style.fontSize).toBe('12px')
+      expect(button.style.flexWrap !== 'wrap').toBe(true)
+    }
+    // CSS single row of 6 equal columns + narrow card fallback to clean 3 columns.
+    expect(WORKBUDDY_CARD_CSS).toContain('grid-template-columns:repeat(6,minmax(0,1fr))')
+    expect(WORKBUDDY_CARD_CSS).toContain('@container (max-width: 639px)')
+    await m.unmount()
+  })
+
+  it('keeps the sub-tab bar non-sticky and unclipped inside the unified surface', () => {
+    const css = WORKBUDDY_CARD_CSS
+    expect(css).toContain('.dswba-unified-workbuddy .dsm-workbuddy-panels{position:relative;top:auto;')
+    expect(css).toContain('.dswba-unified-workbuddy,.dswba-unified-workbuddy .dsm-workbuddy-page,.dswba-unified-workbuddy .dsm-workbuddy-page-body{overflow:visible}')
+    expect(css).toContain('.dswba-unified-workbuddy .dsm-workbuddy-usage{overflow:visible;')
+  })
+
+  it('renders each region setting once in its own row (no duplicate identical switch blocks)', async () => {
+    const { m } = await mountUnified()
+    const container = m.container.querySelector('.dswba-unified-general-regions')!
+    const rows = Array.from(container.querySelectorAll('.dswba-unified-general-row'))
+    expect(rows.length).toBeGreaterThanOrEqual(6)
+    const keys = rows.map(r => r.getAttribute('data-setting'))
+    expect(new Set(keys).size).toBe(keys.length)
+    for (const row of rows.filter(r => r.querySelector('.dswba-unified-general-toggle'))) {
+      expect(row.querySelectorAll('.dswba-unified-general-region-cn')).toHaveLength(1)
+      expect(row.querySelectorAll('.dswba-unified-general-region-global')).toHaveLength(1)
+      expect(row.querySelectorAll('input[type=checkbox]')).toHaveLength(2)
+    }
+    await m.unmount()
+  })
+
+  it('manual check-in posts region=all (both regions together) and uses the shared done label', async () => {
+    const { m, calls } = await mountUnified()
+    const checkinBtn = m.container.querySelector<HTMLButtonElement>('button[data-action=checkinAll]')!
+    expect(checkinBtn).not.toBeNull()
+    expect(checkinBtn.disabled).toBe(false)
+    await m.click(checkinBtn)
+    const posts = calls.filter(c => c.url.includes('global-checkin/checkin') && c.init?.method === 'POST')
+    expect(posts.length).toBeGreaterThanOrEqual(1)
+    expect(posts[0]!.url).toContain('region=all')
+    await m.unmount()
+  })
+
+  it('lists target model options from enabledModelIds in settingsScope without catalog refresh', async () => {
+    const scope = fakeScope({
+      regions: {
+        cn: {
+          enabled: true,
+          enabledModelIds: ['local-model-1', 'local-model-2'],
+          pool: { enabled: true, targetModelId: 'local-model-2', memberAccountIds: [], orderAccountIds: [] },
+        },
+        global: { enabled: true, enabledModelIds: [], pool: { enabled: true, memberAccountIds: [], orderAccountIds: [] } },
+      },
+    })
+    const { m } = await mountUnified(scope)
+    const row = m.container.querySelector('.dswba-unified-general-row[data-setting=targetModel]')!
+    const cnSelect = row.querySelector<HTMLSelectElement>('select[aria-label*="cn"]')!
+    expect(cnSelect).not.toBeNull()
+    const values = Array.from(cnSelect.querySelectorAll('option')).map(o => o.value)
+    expect(values).toEqual(['', 'local-model-1', 'local-model-2'])
+    expect(cnSelect.value).toBe('local-model-2')
+    await m.unmount()
+  })
+
+  it('renames the hour setting to 自动签到时间 and updates descriptions for unified logic', async () => {
+    const source = readFileSync(resolve(process.cwd(), 'src/client/GlobalCheckinPanel.tsx'), 'utf8')
+    expect(source).toContain('"settings.hour": "自动签到时间"')
+    expect(source).not.toContain('"settings.hour": "每日目标时间"')
+    expect(source).not.toContain('"accounts.title": "国际版账号"')
+    expect(source).not.toContain('为全部国际版账号签到一次')
+    expect(zh['unified.autoCheckinHintGlobal']).toContain('手动与自动签到都会同时处理两区全部插件 OAuth 账号')
+    expect(zh['unified.tip.checkinAll']).toContain('自动跳过')
+    await mountUnified().then(r => r.m.unmount())
   })
 })

@@ -1824,13 +1824,17 @@ export const WORKBUDDY_CARD_CSS = `
 .dswba-unified-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap;border:1px solid var(--dswba-border);border-radius:14px;background:var(--dswba-card);padding:10px 12px}
 .dswba-unified-settings .dswba-unified-head-switch{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0;padding:8px 12px;border:1px solid var(--dswba-border);border-radius:14px;background:var(--dswba-card)}
 .dswba-unified-head-hint{flex:1 1 100%;margin:0;padding-top:2px;color:var(--dswba-sub);font-size:12px;line-height:1.55}
-.dswba-unified-head-actions{width:100%;display:grid;grid-template-columns:repeat(auto-fit,minmax(156px,1fr));gap:8px}
-.dswba-unified-head-actions>*,.dswba-unified-head-actions .dswba-hover-card-wrap{width:100%;min-width:0}
-.dswba-unified-head-actions button{width:100%;min-width:0;box-sizing:border-box;justify-content:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-left:8px;padding-right:8px;font-size:12.5px}
+.dswba-unified-head-actions{width:100%;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
+@container (max-width: 639px){
+  .dswba-unified-head-actions{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+.dswba-unified-head-actions>*,.dswba-unified-head-actions .dswba-hover-card-wrap{width:100%;min-width:0;display:flex}
+.dswba-unified-head-actions button{width:100%;min-width:0;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;gap:4px;height:30px;min-height:30px;padding:4px 6px;font-size:12px;line-height:16px;border-radius:9px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .dswba-hover-card-wrap{position:relative;display:inline-flex;min-width:0}
 .dswba-hover-card{user-select:none}
 .dswba-unified-general select,.dswba-unified-general input[type=number]{border:1px solid var(--dswba-border);border-radius:10px;background:var(--dswba-card-strong);padding:5px 8px;font-size:12.5px;color:inherit;max-width:240px}
-.dswba-unified-general .dswba-unified-general-shared,.dswba-unified-general .dswba-unified-general-regions{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:6px;align-items:start}
+.dswba-unified-general .dswba-unified-general-shared{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:6px 14px;align-items:start}
+.dswba-unified-general .dswba-unified-general-regions{display:flex;flex-direction:column;gap:2px}
 .dswba-unified-head .sw,.dswba-unified-general .sw,.dswba-unified-workbuddy .dsm-workbuddy-pool .sw{position:relative;display:inline-block;width:38px;height:22px;flex:none;cursor:pointer}
 .dswba-unified-head .sw input,.dswba-unified-general .sw input,.dswba-unified-workbuddy .dsm-workbuddy-pool .sw input{position:absolute;opacity:0;width:0;height:0}
 .dswba-unified-head .sw-track,.dswba-unified-general .sw-track,.dswba-unified-workbuddy .dsm-workbuddy-pool .sw-track{position:absolute;inset:0;border-radius:999px;background:var(--dswba-border-strong,#3a3d45);transition:background .18s}
@@ -1860,9 +1864,11 @@ export const WORKBUDDY_CARD_CSS = `
 .dswba-unified-workbuddy .dsm-workbuddy-tab-cell:has(.dsm-workbuddy-tab-active){border:2px solid var(--dswba-brand);background:rgba(47,124,246,.14);box-shadow:0 2px 10px rgba(47,124,246,.16);opacity:1}
 .dswba-unified-workbuddy .dsm-workbuddy-tab-active{color:var(--dswba-brand);font-weight:700}
 /* 六个子页签：圆角分段容器 + 选中态蓝色 */
-.dswba-unified-workbuddy .dsm-workbuddy-panels{margin:0;gap:6px;padding:5px;border:1px solid var(--dswba-border);border-bottom:1px solid var(--dswba-border);border-radius:12px;background:var(--dswba-card)}
+.dswba-unified-workbuddy .dsm-workbuddy-panels{position:relative;top:auto;z-index:1;flex-wrap:wrap;margin:0 0 4px;gap:6px;padding:5px;border:1px solid var(--dswba-border);border-radius:12px;background:var(--dswba-card)}
 .dswba-unified-workbuddy .dsm-workbuddy-usage .dsm-workbuddy-panels,
-.dswba-unified-workbuddy .dsm-workbuddy-page-body .dsm-workbuddy-usage .dsm-workbuddy-panels{margin:0;gap:6px;padding:5px;border:1px solid var(--dswba-border);border-bottom:1px solid var(--dswba-border);border-radius:12px;background:var(--dswba-card)}
+.dswba-unified-workbuddy .dsm-workbuddy-page-body .dsm-workbuddy-usage .dsm-workbuddy-panels{position:relative;top:auto;z-index:1;flex-wrap:wrap;margin:0 0 4px;gap:6px;padding:5px;border:1px solid var(--dswba-border);border-bottom:1px solid var(--dswba-border);border-radius:12px;background:var(--dswba-card)}
+.dswba-unified-workbuddy,.dswba-unified-workbuddy .dsm-workbuddy-page,.dswba-unified-workbuddy .dsm-workbuddy-page-body{overflow:visible}
+.dswba-unified-workbuddy .dsm-workbuddy-usage{overflow:visible;background:var(--dsw-alias-bg-layer-2,transparent);--dsm-workbuddy-surface:var(--dsw-alias-bg-layer-2)}
 .dswba-unified-workbuddy .dsm-workbuddy-panel-tab{margin-bottom:0;border:0;border-bottom:0;border-radius:9px;padding:7px 12px;font-size:13px;font-weight:600;color:var(--dswba-sub)}
 .dswba-unified-workbuddy .dsm-workbuddy-panel-tab-active{margin-bottom:0;border:0;border-bottom:0;background:rgba(47,124,246,.12);color:var(--dswba-brand);border-radius:9px}
 /* 统一按钮原语：主按钮蓝色、次按钮描边、10px 圆角 */

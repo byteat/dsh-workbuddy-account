@@ -81,4 +81,23 @@ describe('full account + settings transfer dialog', () => {
     expect(view.container.querySelector('[role=tooltip]')).toBeNull()
     await view.unmount()
   })
+
+  it('deduplicates repeated account ids in the export count and selection', async () => {
+    stubFetch(() => ({ body: { accounts: [{ access_token: 'at-1' }] } }))
+    const view = await mount(AccountTransfer, {
+      t, region: 'cn', accounts: [{ id: 'same-1', accountName: '账号A' }],
+      allAccounts: [
+        { id: 'same-1', accountName: '账号A', region: 'cn' },
+        { id: 'same-1', accountName: '账号A', region: 'global' },
+        { id: 'other-2', accountName: '账号B', region: 'cn' },
+      ],
+    })
+    // 2 unique accounts, not 3.
+    expect(view.container.textContent).toContain('（2）')
+    await view.click(view.button('row.transferExport'))
+    expect(view.container.textContent).toContain('row.transferExportPick')
+    const list = view.container.querySelector('.dsm-workbuddy-transfer-list')!
+    expect(list.querySelectorAll('input[type=checkbox]').length).toBe(2)
+    await view.unmount()
+  })
 })

@@ -28,6 +28,14 @@
 
 插件本身不提供账号、不共享凭据、不绕过计费：每次调用都消耗**你自己账号**的额度，按上游给出的倍率真实扣费，插件从不修改账号状态。
 
+## 1.0.2 更新说明
+
+- **布局与图标**：顶部「立即签到 / 刷新状态 / 兑换账号 / 点亮账号 / 测试账号 / 重新检测账号」六个等宽按钮配同风格线性图标、紧凑单行排列（完成态显示「已全部签到」且不溢出）；修复子页签栏裁切与通用设置区域开关重复显示；市场截图改为浅色模式。
+- **签到跨两区**：手动「立即签到」与自动签到都同时覆盖国内版与国际版全部插件 OAuth 账号，签到时已签到的自动跳过。
+- **批量动作跨两区**：「兑换账号」「点亮账号」「测试账号」作用于国内版与国际版全部插件 OAuth 账号（不再局限于当前区域或池勾选成员）。
+- **模型下拉与导出计数**：「当前使用的模型（全池统一）」下拉直接列出对应地区已开启的模型，无需等待目录刷新；修复「导出所有账号与设置（N）」因合并两区重复计数的问题，按账号 id 去重。
+- **文案对齐**：「每日目标时间」改为「自动签到时间」，并同步更新下方说明文案与最新逻辑一致。
+
 ## 1.0.0 首个正式版
 
 本项目 fork 自 [`dingminhua/dsh-connect-workbuddy`](https://github.com/dingminhua/dsh-connect-workbuddy)（v5.43.1），在其基础上合并国际版全账号每日签到（`workbuddy-global-checkin` 1.3.1）、统一两区签到引擎与设置页并整体改名而成；1.0.0 是 `byteat/dsh-workbuddy-account` 的首个正式发布版本。
@@ -54,7 +62,7 @@
 dsh plugin --profile desktop add github:byteat/dsh-workbuddy-account
 
 # 或安装对应版本的 Release 预构建包（安装后需重启 DSH）
-dsh plugin --profile desktop add https://github.com/byteat/dsh-workbuddy-account/releases/download/v1.0.0/dsh-workbuddy-account-1.0.0.tgz
+dsh plugin --profile desktop add https://github.com/byteat/dsh-workbuddy-account/releases/download/v1.0.2/dsh-workbuddy-account-1.0.2.tgz
 
 dsh plugin --profile desktop exec dsh-workbuddy-account doctor   # 第一行确认版本
 ```

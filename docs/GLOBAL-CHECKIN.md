@@ -9,7 +9,7 @@
 | 覆盖范围 | `$DSH_HOME/workbuddy-vault/{cn,global}/*.json` 中 **仅 `owner=plugin`** 的对应区域 OAuth 账号（CN：`codebuddy.cn` 域；国际版：`workbuddy.ai` / `codebuddy.ai` 域），通过上游 `WorkBuddyCredentialStore` 只读枚举；不切换账号，不刷新或轮换 token |
 | 自动时机 | 本地时间 `checkinHour:00` 为中心 ±30 分钟内按本地日期 + 区域盐确定性随机取一次；启动补签，失败每 `retryMinutes` 重试；当天已签即止 |
 | 已签即止 | 当天已确认签到只刷新可用积分（`fetchCredits`），不再请求签到状态或领取 |
-| 设置页 | 设置 →「WorkBuddy」：页头只保留独占一行的「每天自动签到」开关（开关 + 标签 + 状态 + 说明）；四张信息卡片合并两区数据并附分区明细（今日已签、今日签到积分、可用积分合计、自动签到状态/下次运行）；「立即签到」作用于当前区域全部插件账号（完成态显示「已全部签到」），「刷新状态」一次刷新两区；「通用设置」插在账号切换卡片内、紧贴在「更多设置」之前（签到时间、重试间隔、账号范围、区域开关等一处修改两区同时生效，宽屏双列显示）；登录入口收在账号池「账号工具」中；下方保留六个子页签（账号 / 模型 / 能力 / 诊断 / 统计 / SDK）的全部既有功能 |
+| 设置页 | 设置 →「WorkBuddy」：页头只保留独占一行的「每天自动签到」开关（开关 + 标签 + 状态 + 说明）；四张信息卡片合并两区数据并附分区明细（今日已签、今日签到积分、可用积分合计、自动签到状态/下次运行）；「立即签到」同时作用于国内版与国际版全部插件 OAuth 账号、已签到跳过（完成态显示「已全部签到」），「刷新状态」一次刷新两区；「通用设置」插在账号切换卡片内、紧贴在「更多设置」之前（签到时间、重试间隔、账号范围、区域开关等一处修改两区同时生效，宽屏双列显示）；登录入口收在账号池「账号工具」中；下方保留六个子页签（账号 / 模型 / 能力 / 诊断 / 统计 / SDK）的全部既有功能 |
 | 签到设置 | `autoCheckin`、`checkinHour`、`retryMinutes`、`minSpacingMs`、`includeAccountIds`、`excludeAccountIds`；两区共用同一份设置对象 |
 | Agent 工具 | `dsh_workbuddy_account`，`action=status|checkin`，可选 `region=cn|global`（默认 `global`）与 `accountId` |
 | CLI | `dsh-workbuddy-account checkin [--status] [--account <id>] [--region cn|global] [--json]`；`status` / `doctor` 同时输出凭据与设备诊断 |

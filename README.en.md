@@ -31,6 +31,14 @@ It is worth stating what this plugin is actually for: **saving you the trip back
 
 It depends on the WorkBuddy client's own endpoints (not a public API), so the plugin may need to follow along when upstream changes them — that is normal for a tool of this kind, and it is the reason this notice exists. **Judge the account risk yourself before deciding to install.**
 
+## 1.0.2 release notes
+
+- **Layout and icons**: the six top buttons ("Check in now", "Refresh status", "Redeem accounts", "Activate accounts", "Test accounts", "Detect accounts") use matching linear icons in a compact single row (completion state shows "已全部签到" / "All checked in" without overflow); fixed sub-tab bar clipping and duplicate region switches in General settings; marketplace screenshots switched to light mode.
+- **Cross-region check-in**: both manual "Check in now" and automatic check-in cover all plugin OAuth accounts in both CN and international regions, skipping accounts already checked in.
+- **Cross-region batch actions**: "Redeem accounts", "Activate accounts" and "Test accounts" act on all plugin OAuth accounts across both regions (no longer limited to the selected region or checked pool members).
+- **Model picker and export count**: the unified target-model dropdown lists each region's already-enabled models immediately without waiting for a catalog refresh; fixed the "(N)" count in "Export all accounts & settings" double-counting accounts shared across regions by deduplicating by account id.
+- **Copy alignment**: "Daily target time" renamed to "Automatic check-in time", with descriptions updated to match the new logic.
+
 ## 1.0.0 first stable release
 
 This project is a fork of [`dingminhua/dsh-connect-workbuddy`](https://github.com/dingminhua/dsh-connect-workbuddy) (v5.43.1), extended with the international all-accounts daily check-in (`workbuddy-global-checkin` 1.3.1), a unified check-in engine and settings surface for both regions, and renamed to `dsh-workbuddy-account`. Version 1.0.0 is its first stable release.
@@ -332,7 +340,7 @@ dsh plugin --profile desktop add github:byteat/dsh-workbuddy-account
 Or install the prebuilt tarball from the GitHub Release `.tgz` asset:
 
 ```sh
-dsh plugin --profile desktop add https://github.com/byteat/dsh-workbuddy-account/releases/download/v1.0.0/dsh-workbuddy-account-1.0.0.tgz
+dsh plugin --profile desktop add https://github.com/byteat/dsh-workbuddy-account/releases/download/v1.0.2/dsh-workbuddy-account-1.0.2.tgz
 ```
 
 > This plugin is distributed via GitHub Releases (tarball). The `npm` commands further down this document are kept as reference only.

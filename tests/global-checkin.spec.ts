@@ -439,4 +439,51 @@ describe('domestic and international share one check-in policy', () => {
     expect(global.calls.status).toBe(1)
     expect(cn.calls.status).toBe(0)
   })
+
+
+describe('region=all cross-region manual check-in', () => {
+  it('checks in both regions together and skips already checked-in accounts on repeat', async () => {
+    const root = await tempRoot()
+    const cn = harness({
+      stateDir: join(root, 'cn'),
+      region: 'cn',
+      accounts: [
+        { id: '0bffb2aaefc9b482a67ea374', name: '国内插件A', owner: 'plugin' },
+        { id: '1cffb2aaefc9b482a67ea375', name: '国内桌面B', owner: 'desktop' },
+      ],
+    })
+    const global = harness({
+      stateDir: join(root, 'global'),
+      region: 'global',
+      accounts: [{ id: '2cffb2aaefc9b482a67ea376', name: '国际插件C', owner: 'plugin' }],
+    })
+    const { handlers, webCtx } = collectRoutes()
+    registerGlobalCheckinRoutes(webCtx as never, { cn: cn.engine, global: global.engine }, () => [])
+    const checkin = handlers.get(GLOBAL_CHECKIN_ROUTES.checkin)!
+    const first = await invokeRoute(checkin, {
+      method: 'POST',
+      url: `${GLOBAL_CHECKIN_ROUTES.checkin}?region=all`,
+      body: {},
+    })
+    expect(first.status).toBe(200)
+    const summary = (first.body['run'] as { summary: { total: number, claimed: number } }).summary
+    // Only the 2 plugin accounts (desktop skipped); both regions together.
+    expect(summary.total).toBe(2)
+    expect(summary.claimed).toBe(2)
+    expect(cn.calls.claim).toBe(1)
+    expect(global.calls.claim).toBe(1)
+
+    // Second click: both already checked in → NO new claim in either region.
+    const second = await invokeRoute(checkin, {
+      method: 'POST',
+      url: `${GLOBAL_CHECKIN_ROUTES.checkin}?region=all`,
+      body: {},
+    })
+    const secondSummary = (second.body['run'] as { summary: { already: number, claimed: number } }).summary
+    expect(secondSummary.claimed).toBe(0)
+    expect(secondSummary.already).toBe(2)
+    expect(cn.calls.claim).toBe(1)
+    expect(global.calls.claim).toBe(1)
+  })
+})
 })

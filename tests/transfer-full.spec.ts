@@ -211,6 +211,20 @@ describe('full export and restore of all accounts and settings', () => {
     expect(imported.body['settingsApplied']).toContain('sidebarPanel')
     expect((imported.body['settingsErrors'] as string[]).some(msg => msg.includes('checkin.cn'))).toBe(true)
   })
+
+  it('full export deduplicates accounts by id across regions and respects accountIds selection', async () => {
+    await writeVault('cn', 'shared-id', 'uid-shared', 'www.codebuddy.cn', 'token-cn-shared')
+    await mount({})
+    const first = await call('export', { all: true })
+    expect(first.status).toBe(200)
+    const accounts = first.body['accounts'] as { access_token: string }[]
+    const ids = accounts.map(a => a.access_token)
+    expect(ids.length).toBe(1)
+    // Explicit selection filter also applies in full export.
+    const none = await call('export', { all: true, accountIds: ['missing-id'] })
+    expect(none.status).toBe(409)
+  })
+
 })
 
 async function readdirSafe(dir: string): Promise<string[]> {

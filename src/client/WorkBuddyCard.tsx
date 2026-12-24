@@ -187,7 +187,7 @@ export type WorkBuddyCardProps =
     generalSettingsSlot?: ReactNode
     /** Unified top action row drives the batch actions. */
     onBatchControl?: (control: {
-      run: (action: 'growth-redeem' | 'growth-activity' | 'test') => void
+      run: (action: 'growth-redeem' | 'growth-activity' | 'test', scopeAll?: boolean) => void
       busy: string | undefined
       hasMembers: boolean
     } | undefined) => void
@@ -3115,12 +3115,18 @@ function WorkBuddyCardBody({
         accounts={status.status === 'error'
           ? []
           : status.accounts.map(account => ({ id: account.id, accountName: account.accountName }))}
-        allAccounts={WORKBUDDY_REGIONS.flatMap(item => {
-          const snapshot = statusByRegion[item]
-          return snapshot === undefined || snapshot.status === 'error'
-            ? []
-            : snapshot.accounts.map(account => ({ id: account.id, accountName: account.accountName, region: item }))
-        })}
+        allAccounts={(() => {
+          const merged = WORKBUDDY_REGIONS.flatMap(item => {
+            const snapshot = statusByRegion[item]
+            return snapshot === undefined || snapshot.status === 'error'
+              ? []
+              : snapshot.accounts.map(account => ({ id: account.id, accountName: account.accountName, region: item }))
+          })
+          // Dedupe by account id: one sign-in can appear in more than one
+          // region's snapshot and must count once in the export dialog.
+          const seen = new Set<string>()
+          return merged.filter(entry => seen.has(entry.id) ? false : (seen.add(entry.id), true))
+        })()}
         settingsCategories={['shared', 'regions', 'accounts', 'checkin']}
       />
     </>

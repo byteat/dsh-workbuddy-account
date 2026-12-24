@@ -16,31 +16,31 @@ import { WORKBUDDY_CARD_CSS, WORKBUDDY_COMPOSER_CSS } from '../src/client/styles
 
 const OUT = '/tmp/wb-release-shots'
 
-const DARK_TOKENS = `
-:root{
-  --dsw-alias-label-primary:#e8e9ed;
-  --dsw-alias-label-secondary:#a6abb4;
-  --dsw-alias-label-tertiary:#8a8f99;
-  --dsw-alias-label-dimmed:#70757f;
-  --dsw-alias-border-l1:rgba(255,255,255,.09);
-  --dsw-alias-border-l2:rgba(255,255,255,.15);
-  --dsw-alias-bg-base:#1e2024;
-  --dsw-alias-bg-layer-1:#24262b;
-  --dsw-alias-bg-layer-2:#2b2d32;
-  --dsw-alias-bg-layer-3:#33363c;
-  --dsw-alias-bg-secondary:#25272c;
-  --dsw-specific-menu:#2b2d32;
+const LIGHT_TOKENS = `
+:root{color-scheme:light;
+  --dsw-alias-label-primary:#1f2329;
+  --dsw-alias-label-secondary:#5f6570;
+  --dsw-alias-label-tertiary:#8a9099;
+  --dsw-alias-label-dimmed:#9aa0a8;
+  --dsw-alias-border-l1:rgba(0,0,0,.08);
+  --dsw-alias-border-l2:rgba(0,0,0,.13);
+  --dsw-alias-bg-base:#ffffff;
+  --dsw-alias-bg-layer-1:#f7f8fa;
+  --dsw-alias-bg-layer-2:#f5f6f8;
+  --dsw-alias-bg-layer-3:#eef0f4;
+  --dsw-alias-bg-secondary:#f7f8fa;
+  --dsw-specific-menu:#ffffff;
   --dsw-radius-lg:14px;
-  --dsw-alias-bg-mask-1:rgba(0,0,0,.45);
+  --dsw-alias-bg-mask-1:rgba(0,0,0,.35);
   --dsw-alias-brand-primary:#2F7CF6;
-  --dsw-alias-interactive-bg-hover:rgba(255,255,255,.06);
+  --dsw-alias-interactive-bg-hover:rgba(0,0,0,.04);
   --dsw-alias-state-success-primary:#12A150;
   --dsw-alias-state-warn-primary:#D97706;
   --dsw-alias-state-error-primary:#E5484D;
-  --dsw-alias-elevation-prominent:0 8px 24px rgba(0,0,0,.35);
+  --dsw-alias-elevation-prominent:0 8px 24px rgba(0,0,0,.10);
 }
 *{box-sizing:border-box}
-html,body{margin:0;background:#1e2024;color:#e8e9ed;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+html,body{margin:0;background:#ffffff;color:#1f2329;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
 .shot{padding:20px;width:100%;margin:0 auto}
 .shot-narrow{max-width:560px}
 .shot-medium{max-width:980px}
@@ -56,7 +56,7 @@ const t = translate as never
 // GlobalCheckinPanel's own zh namespace (only the keys used by 通用设置 and
 // the summary cards), so the real `ct` translator renders Chinese labels.
 const CHECKIN_ZH: Record<string, string> = {
-  'settings.hour': '签到时间',
+  'settings.hour': '自动签到时间',
   'settings.hourHint': '每天在这个时间前后 30 分钟内随机选一个时刻签到。电脑没开机时，下次启动会自动补签。',
   'settings.retry': '重试间隔',
   'settings.retryHint': '有账号失败时，隔多久重试一次；全部成功后当天不再运行。',
@@ -147,7 +147,7 @@ function checkinState(region: 'cn' | 'global', checkedIn: number, total: number,
 }
 
 function html(body: string, extraCss = ''): string {
-  return `<!doctype html><html lang="zh"><head><meta charset="utf-8"><style>${DARK_TOKENS}\n${WORKBUDDY_CARD_CSS.replace(/<\/style/gi, '<\\/style')}\n${extraCss}</style></head><body>${body}</body></html>`
+  return `<!doctype html><html lang="zh"><head><meta charset="utf-8"><style>${LIGHT_TOKENS}\n${WORKBUDDY_CARD_CSS.replace(/<\/style/gi, '<\\/style')}\n${extraCss}</style></head><body>${body}</body></html>`
 }
 
 function write(name: string, content: string): void {

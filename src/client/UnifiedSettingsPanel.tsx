@@ -30,7 +30,7 @@ import { WorkBuddyCard } from './WorkBuddyCard.tsx'
 import { GeneralSettings } from './GeneralSettings.tsx'
 import { HoverCard } from './HoverCard.tsx'
 import {
-  API, C, BoltGlyph, CheckGlyph, LockGlyph, RefreshGlyph,
+  API, C, CheckGlyph, LockGlyph,
   cardStyle, disabledStyle, formatDateTime,
   formatNext, formatNumber, makeTranslator, pad2, primaryButton,
   secondaryButton, subStyle, triggerLabel,
@@ -46,13 +46,36 @@ export type UnifiedSettingsPanelProps = WorkBuddyCardInjected & {
 
 const React = { createElement: h, Fragment }
 
+/** Six matching 14px linear icons for the action row (same 1.8 stroke, currentColor). */
+function ActionIcon({ kind }: { kind: 'checkin' | 'done' | 'refresh' | 'redeem' | 'activate' | 'test' | 'rescan' }) {
+  const paths: Record<string, string[]> = {
+    checkin: ['M13 2.5 4.8 13.2h5.4L11.2 21.5l8.2-10.7h-5.4L13 2.5z'],
+    done: ['M4 12.5l5 5L20 6.5'],
+    refresh: ['M19.5 8.5A8 8 0 1 0 20 14.5', 'M19.5 3.5v5h-5'],
+    redeem: [
+      'M4 11h16v9.5H4z', 'M3 7.5h18v3.5H3z', 'M12 7.5v13',
+      'M12 7.5c-2.6 0-4.5-1.2-4.5-2.9C7.5 3.3 8.7 2.6 10 2.8c1.2.2 2 1.8 2 4.7z',
+      'M12 7.5c2.6 0 4.5-1.2 4.5-2.9 0-1.3-1.2-2-2.5-1.8-1.2.2-2 1.8-2 4.7z',
+    ],
+    activate: ['M12 2.8l2.7 6.1 6.6.7-4.9 4.4 1.4 6.5L12 17.2l-5.8 3.3 1.4-6.5-4.9-4.4 6.6-.7L12 2.8z'],
+    test: ['M9.5 3h5', 'M10.5 3v6l-5.6 9.3A1.6 1.6 0 0 0 6.3 21h11.4a1.6 1.6 0 0 0 1.4-2.7L13.5 9V3', 'M8 15h8'],
+    rescan: ['M21 11a9 9 0 1 1-2.8-6.5', 'M21 3.5V9h-5.5', 'M8.5 12.5h.01M15.5 12.5h.01'],
+  }
+  return h('svg', {
+    width: 14, height: 14, viewBox: '0 0 24 24', fill: 'none', 'aria-hidden': 'true',
+    className: `dswba-action-icon dswba-action-icon-${kind}`, style: { flex: '0 0 auto' },
+  }, ...(paths[kind] ?? []).map((d, i) => h('path', {
+    key: i, d, stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round', strokeLinejoin: 'round',
+  })))
+}
+
 type RegionState = any
 
 function resolveUrl(path: string): string {
   return resolveRequestUrl(`/${String(path).replace(/^\/+/, '')}`)
 }
 
-function withRegion(path: string, region: WorkBuddyWebRegion): string {
+function withRegion(path: string, region: WorkBuddyWebRegion | 'all'): string {
   return `${path}?region=${region}`
 }
 
@@ -96,7 +119,7 @@ export function UnifiedSettingsPanel(props: UnifiedSettingsPanelProps) {
   const [region, setRegion] = useState<WorkBuddyWebRegion>('cn')
   const [states, setStates] = useState<{ cn?: RegionState, global?: RegionState }>({})
   const [usageByRegion, setUsageByRegion] = useState<Partial<Record<WorkBuddyWebRegion, WorkBuddyWebUsage>>>({})
-  const [batchControl, setBatchControl] = useState<{ run: (action: 'growth-redeem' | 'growth-activity' | 'test') => void, busy: string | undefined, hasMembers: boolean } | undefined>(undefined)
+  const [batchControl, setBatchControl] = useState<{ run: (action: 'growth-redeem' | 'growth-activity' | 'test', scopeAll?: boolean) => void, busy: string | undefined, hasMembers: boolean } | undefined>(undefined)
   const [rescanControl, setRescanControl] = useState<{ run: () => void, busy: boolean } | undefined>(undefined)
   const onUsageSnapshot = useCallback((usage: WorkBuddyWebUsage | undefined) => {
     if (usage !== undefined) setUsageByRegion(previous => ({ ...previous, [regionRef.current]: usage }))
@@ -163,7 +186,14 @@ export function UnifiedSettingsPanel(props: UnifiedSettingsPanelProps) {
           }
           setNotice(t('unified.notice.refreshDone', { ok, failed }))
         } else if (kind === 'checkin') {
-          const body = await request(withRegion(API.checkin, currentRegion), {
+          // Manual check-in checks in ALL plugin OAuth accounts across BOTH
+          // regions (already checked-in accounts are skipped by the engine).
+          // A single-account click still passes its explicit accountId and
+          // region for the current region only.
+          const targetUrl = payload['accountId'] === undefined
+            ? withRegion(API.checkin, 'all')
+            : withRegion(API.checkin, currentRegion)
+          const body = await request(targetUrl, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(payload ?? {}),
@@ -299,14 +329,15 @@ export function UnifiedSettingsPanel(props: UnifiedSettingsPanelProps) {
   // "Check in all now" acts on the SELECTED region; "Refresh status" is shared
   // and refreshes both regions in one click. Both buttons live INSIDE the same
   // card as the daily auto check-in switch (no separate action row).
-  const regionSummary = (checkinState && checkinState.summary) || EMPTY_SUMMARY
-  const allChecked = regionSummary.total > 0 && regionSummary.checkedIn === regionSummary.total
-  const checkinDisabled = Boolean(busy) || loading || regionSummary.total === 0 || allChecked
+  // Both regions share the check-in action: "已全部签到" only when every
+  // plugin OAuth account in BOTH regions is checked in today.
+  const allChecked = summary.total > 0 && summary.checkedIn === summary.total
+  const checkinDisabled = Boolean(busy) || loading || summary.total === 0 || allChecked
   const refreshDisabled = Boolean(busy) || loading || summary.total === 0
-  const batchDisabled = batchControl === undefined || !batchControl.hasMembers || Boolean(batchControl.busy) || Boolean(busy) || loading
+  const batchDisabled = batchControl === undefined || Boolean(batchControl.busy) || Boolean(busy) || loading || summary.total === 0
   const rescanDisabled = rescanControl === undefined || rescanControl.busy || Boolean(busy) || loading
   const actionButton = (key: string, label: string, tipTitle: string, tipBody: string, params: {
-    onClick: () => void, disabled: boolean, primary?: boolean, done?: boolean, busy?: boolean, icon?: any, title?: string | undefined
+    onClick: () => void, disabled: boolean, primary?: boolean, done?: boolean, busy?: boolean, iconKind: 'checkin' | 'done' | 'refresh' | 'redeem' | 'activate' | 'test' | 'rescan', title?: string | undefined
   }) => h(
     HoverCard,
     { key, title: tipTitle, body: tipBody },
@@ -316,16 +347,22 @@ export function UnifiedSettingsPanel(props: UnifiedSettingsPanelProps) {
         type: 'button',
         onClick: params.onClick,
         disabled: params.disabled,
+        'data-action': key,
         className: params.primary ? 'dswba-action-primary' : undefined,
         style: Object.assign(
           {},
           params.primary ? primaryButton : secondaryButton,
+          {
+            height: 30, minHeight: 30, padding: '4px 6px', fontSize: 12, lineHeight: '16px',
+            display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 4,
+            borderRadius: 9, boxSizing: 'border-box',
+          },
           params.disabled ? disabledStyle : {},
           params.done ? { background: 'rgba(18,161,80,.14)', color: C.green, border: '1px solid rgba(18,161,80,.3)', opacity: 1, cursor: 'default' } : {},
         ),
       },
-      params.icon ?? null,
-      params.busy ? `${label}…` : label,
+      h(ActionIcon, { kind: params.iconKind }),
+      h('span', { style: { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } }, params.busy ? `${label}…` : label),
     ),
   )
 
@@ -336,37 +373,38 @@ export function UnifiedSettingsPanel(props: UnifiedSettingsPanelProps) {
       t('unified.action.checkinAll'), t('unified.tip.checkinAll'), {
         onClick: () => void runAction('checkin', {}, 'all'),
         disabled: checkinDisabled,
-        primary: true,
+        primary: !allChecked,
         done: allChecked,
-        icon: allChecked ? h(CheckGlyph, { size: 14 }) : h(BoltGlyph, { size: 14 }),
+        iconKind: allChecked ? 'done' : 'checkin',
       }),
     actionButton('refresh', busy === 'refresh' ? t('unified.action.refreshBusy') : t('unified.action.refresh'),
       t('unified.action.refresh'), t('unified.tip.refresh'), {
         onClick: () => void runAction('refresh', {}, 'refresh'),
         disabled: refreshDisabled,
-        icon: h(RefreshGlyph, { size: 14 }),
+        iconKind: 'refresh',
       }),
     actionButton('redeem', batchControl?.busy === 'growth-redeem' ? t('row.poolGrowthRedeemRunning') : t('row.poolGrowthRedeemRun'),
       t('row.poolGrowthRedeemRun'), t('unified.tip.redeemAll'), {
-        onClick: () => batchControl?.run('growth-redeem'),
+        onClick: () => batchControl?.run('growth-redeem', true),
         disabled: batchDisabled,
-        title: batchControl?.hasMembers === false ? t('row.poolNoneSelectedHint') : undefined,
+        iconKind: 'redeem',
       }),
     actionButton('activate', batchControl?.busy === 'growth-activity' ? t('row.poolGrowthActivityRunning') : t('row.poolGrowthActivityRun'),
       t('row.poolGrowthActivityRun'), t('unified.tip.activateAll'), {
-        onClick: () => batchControl?.run('growth-activity'),
+        onClick: () => batchControl?.run('growth-activity', true),
         disabled: batchDisabled,
-        title: batchControl?.hasMembers === false ? t('row.poolNoneSelectedHint') : undefined,
+        iconKind: 'activate',
       }),
     actionButton('test', batchControl?.busy === 'test' ? t('row.poolTesting') : t('row.poolTestAll'),
       t('row.poolTestAll'), t('unified.tip.testAll'), {
-        onClick: () => batchControl?.run('test'),
+        onClick: () => batchControl?.run('test', true),
         disabled: batchDisabled,
-        title: batchControl?.hasMembers === false ? t('row.poolNoneSelectedHint') : undefined,
+        iconKind: 'test',
       }),
     actionButton('rescan', t('row.accountsRescan'), t('row.accountsRescan'), t('unified.tip.rescanAll'), {
       onClick: () => rescanControl?.run(),
       disabled: rescanDisabled,
+      iconKind: 'rescan',
     }),
   )
 
@@ -433,8 +471,8 @@ export function UnifiedSettingsPanel(props: UnifiedSettingsPanelProps) {
     ...settingsScope === undefined ? {} : { settingsScope },
     checkinState,
     catalogByRegion: {
-      cn: usageByRegion.cn?.status === 'signed-in' ? usageByRegion.cn.pool?.catalog ?? [] : [],
-      global: usageByRegion.global?.status === 'signed-in' ? usageByRegion.global.pool?.catalog ?? [] : [],
+      cn: usageByRegion.cn?.status === 'signed-in' ? (usageByRegion.cn.pool?.catalog ?? usageByRegion.cn.models ?? []) : [],
+      global: usageByRegion.global?.status === 'signed-in' ? (usageByRegion.global.pool?.catalog ?? usageByRegion.global.models ?? []) : [],
     },
     onCheckinSettings: patch => { void runAction('settings', patch, 'general') },
     onChanged: () => { void loadCheckin(true) },

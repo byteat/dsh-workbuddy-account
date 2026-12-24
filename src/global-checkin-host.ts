@@ -38,6 +38,35 @@ function engineOf(selector: EngineSelector, region: WorkBuddyRegion): GlobalChec
   return 'runCheckin' in selector ? selector : selector[region]
 }
 
+function isAllRegions(url: string | null | undefined): boolean {
+  try {
+    const raw = String(url ?? '')
+    const query = raw.slice(raw.indexOf('?') + 1)
+    return new URLSearchParams(query).get('region') === 'all'
+  } catch {
+    return false
+  }
+}
+
+function enginesOf(selector: EngineSelector): GlobalCheckinEngine[] {
+  return 'runCheckin' in selector ? [selector] : [selector.cn, selector.global]
+}
+
+/** Combine two regions' runs into one summary for the shared button's notice. */
+function mergeRuns(runs: readonly unknown[]) {
+  const present = runs.filter((r): r is Record<string, unknown> => typeof r === 'object' && r !== null)
+  const rows = present.flatMap(r => Array.isArray(r['rows']) ? r['rows'] as unknown[] : [])
+  const summary: Record<string, number> = {}
+  for (const key of ['total', 'claimed', 'already', 'failed', 'skipped', 'ok', 'creditsGained', 'todayCredits', 'totalCredits', 'availableCredits', 'availableCreditsKnown']) {
+    summary[key] = present.reduce((sum, r) => {
+      const s = r['summary']
+      return sum + (s && typeof s === 'object' ? Number((s as Record<string, unknown>)[key]) || 0 : 0)
+    }, 0)
+  }
+  const first = present[0] ?? {}
+  return { ...first, scope: 'both-regions', rows, summary, accountCount: summary['total'] ?? 0 }
+}
+
 export const GLOBAL_CHECKIN_BASE_PATH = `/plugins/${PLUGIN_ID}/global-checkin`
 export const GLOBAL_CHECKIN_ROUTES = Object.freeze({
   health: `${GLOBAL_CHECKIN_BASE_PATH}/health`,
@@ -307,13 +336,33 @@ export function registerGlobalCheckinRoutes(
     json(res, 200, await engineFor(_req).getState())
   })
   raw({ path: GLOBAL_CHECKIN_ROUTES.checkin, method: 'POST' }, async (req, res) => {
-    const engine = engineFor(req)
     const body = await readJsonBody(req)
     if (body['accountId'] !== undefined && typeof body['accountId'] !== 'string') {
       return json(res, 400, { ok: false, error: 'accountId 必须是字符串' })
     }
     const accountId = typeof body['accountId'] === 'string' && body['accountId'].trim() !== ''
       ? body['accountId'].trim() : undefined
+    // `region=all` (and omitted accountId): check in ALL plugin OAuth accounts
+    // across BOTH regions. Each engine's `checkinOne` skips accounts already
+    // checked in today (`already`, no second claim).
+    if (isAllRegions(req.url) && accountId === undefined) {
+      const engines = enginesOf(selector)
+      const results = []
+      for (const target of engines) results.push(await target.runCheckin({ trigger: 'manual' }))
+      const failed = results.find(r => !r.ok && !r.run)
+      const run = mergeRuns(results.map(r => r.run))
+      if (failed && !failed.busy && failed.code !== 'NOT_FOUND') {
+        return json(res, 400, { ok: false, error: failed.error, run })
+      }
+      return json(res, 200, {
+        ok: true,
+        run,
+        runs: results.map(r => r.run).filter(Boolean),
+        state: await engines[0]!.getState(),
+        ...'runCheckin' in selector ? {} : { states: { cn: await selector.cn.getState(), global: await selector.global.getState() } },
+      })
+    }
+    const engine = engineFor(req)
     const result = await engine.runCheckin({ accountId, trigger: 'manual' })
     if (!result.ok) {
       return json(res, result.busy ? 409 : result.code === 'NOT_FOUND' ? 404 : 400, {
@@ -323,13 +372,23 @@ export function registerGlobalCheckinRoutes(
     json(res, 200, { ...result, state: await engine.getState() })
   })
   raw({ path: GLOBAL_CHECKIN_ROUTES.refresh, method: 'POST' }, async (req, res) => {
-    const engine = engineFor(req)
     const body = await readJsonBody(req)
     if (body['accountId'] !== undefined && typeof body['accountId'] !== 'string') {
       return json(res, 400, { ok: false, error: 'accountId 必须是字符串' })
     }
     const accountId = typeof body['accountId'] === 'string' && body['accountId'].trim() !== ''
       ? body['accountId'].trim() : undefined
+    if (isAllRegions(req.url) && accountId === undefined) {
+      const engines = enginesOf(selector)
+      const results = []
+      for (const target of engines) results.push(await target.refreshStatuses({}))
+      return json(res, 200, {
+        ok: true,
+        run: mergeRuns(results.map(r => r.run)),
+        state: await engines[0]!.getState(),
+      })
+    }
+    const engine = engineFor(req)
     const result = await engine.refreshStatuses({ accountId })
     if (!result.ok) {
       return json(res, result.busy ? 409 : result.code === 'NOT_FOUND' ? 404 : 400, {

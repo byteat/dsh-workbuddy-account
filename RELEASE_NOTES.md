@@ -1,21 +1,27 @@
-# 1.0.1 — 真实界面截图与开关悬停说明 / Real UI screenshots and switch hover explanations
+# 1.0.2 — 跨区签到与批量、紧凑图标按钮行、浅色截图 / Cross-region check-in & batch actions, compact icon buttons, light-mode screenshots
 
 ## 中文
 
-本项目 fork 自 [`dingminhua/dsh-connect-workbuddy`](https://github.com/dingminhua/dsh-connect-workbuddy)（v5.43.1），在其基础上合并国际版全账号每日签到（`workbuddy-global-checkin` 1.3.1）、统一两区签到引擎与设置页并整体改名；1.0.0 是 `byteat/dsh-workbuddy-account` 的首个正式发布版本，1.0.1 为该正式版的界面与交互修订。
+本项目 fork 自 [`dingminhua/dsh-connect-workbuddy`](https://github.com/dingminhua/dsh-connect-workbuddy)（v5.43.1），合并 `workbuddy-global-checkin` 1.3.1 并统一两区签到引擎与设置页而成。1.0.2 是在 1.0.0 / 1.0.1 基础上的功能与体验修正。
 
-- **四项市场截图全部重截**：由当前 1.0.1 真实 React 组件与 `WORKBUDDY_CARD_CSS` 渲染生成（`tools/release-shots.tsx` + `tools/release-shots.sh` 可复现），替换 fork 时的旧界面图；示例账号统一使用「账号A / 账号B / 账号C」占位符，无真实账号信息、无旧标题与旧按钮文案。
-- **所有开关补齐悬停说明卡片**：「通用设置」中 7 个共享开关与 6 组国内版 / 国际版区域开关、顶部「每天自动签到」开关，悬浮标题或开关立即弹出各自的中英功能说明，移开或失焦消失；`HoverCard` 按面板边界水平夹紧，顶部空间不足时自动改为向下弹出，不越界、不抖动。
-- **保持 1.0.1 既有布局与口径**：顶部「立即签到 / 刷新状态 / 兑换账号 / 点亮账号 / 测试账号 / 重新检测账号」六个等宽按钮与完成态「已全部签到」防溢出；「立即签到」覆盖当前区域全部插件 OAuth 账号，兑换 / 点亮 / 测试作用于账号池中已勾选的插件账号；「通用设置」合并共用设置、区域设置按各自标记读写；全量账户与设置导入导出、两区统一签到引擎与插件 OAuth 写权限口径均不变。
+- **手动与自动签到同时覆盖两区全部插件账号**：无论手动点击「立即签到」还是自动签到触发，都同时处理国内版与国际版全部 `owner=plugin` 的 OAuth 账号；签到时已签到的账号自动跳过、不重复领取。
+- **兑换/点亮/测试覆盖所有区域**：「兑换账号」「点亮账号」「测试账号」改为作用于国内版与国际版全部插件 OAuth 账号（`scope=all` 汇总两区），不再限于当前区域；桌面/导入只读凭据仍不参与写操作。
+- **六按钮紧凑单行与同风格图标**：六个按钮缩小到与文本高度匹配的尺寸，配统一的 14px 线性图标，单行 6 列均匀排列，完成态「已全部签到」不溢出；修复模型等子页签栏裁切、通用设置中区域开关重复显示的问题。
+- **模型下拉立即列出已开启模型**：「当前使用的模型（全池统一）」下拉框直接读取对应地区已开启的模型列表，无需等待上游目录刷新。
+- **导出计数去重**：修复「导出所有账号与设置（N）」合并两区列表时同一账号被重复计数的问题，按账号 id 去重后显示真实数量；全量导入导出逻辑不变。
+- **文案与市场截图**：「每日目标时间」改为「自动签到时间」，下方账号描述同步最新逻辑；README 与插件市场的四张界面截图全部重新渲染为**浅色模式**的真实界面。
 
 详见 [README.md](README.md) 与 [docs/GLOBAL-CHECKIN.md](docs/GLOBAL-CHECKIN.md)。
 
 ## English
 
-This project is a fork of [`dingminhua/dsh-connect-workbuddy`](https://github.com/dingminhua/dsh-connect-workbuddy) (v5.43.1), extended with the international all-accounts daily check-in (`workbuddy-global-checkin` 1.3.1), a unified check-in engine and settings surface for both regions, and renamed to `dsh-workbuddy-account`. Version 1.0.0 was its first stable release; 1.0.1 refines its screenshots and switch interactions.
+This project is a fork of [`dingminhua/dsh-connect-workbuddy`](https://github.com/dingminhua/dsh-connect-workbuddy) (v5.43.1), extended with `workbuddy-global-checkin` 1.3.1 and a unified check-in engine and settings surface for both regions. 1.0.2 is a feature and polish update on top of 1.0.0 / 1.0.1.
 
-- **All four marketplace screenshots regenerated**: rendered from the real 1.0.1 React components and `WORKBUDDY_CARD_CSS` (reproducible via `tools/release-shots.tsx` and `tools/release-shots.sh`), replacing the upstream-era images. Example accounts use placeholders only (账号A / 账号B / 账号C); no real account data, old title or old button wording remains.
-- **Hover explanations on every switch**: the 7 shared switches and 6 CN / international region switch groups in General settings, plus the top daily auto check-in switch, now show their own bilingual functional description on hover or focus and hide immediately on leave or blur. `HoverCard` clamps horizontally to the panel and flips below the trigger when there is no room above, so it never clips or jitters.
-- **Existing 1.0.1 layout and semantics unchanged**: six equal-width top buttons ("Check in now", "Refresh status", "Redeem accounts", "Activate accounts", "Test accounts", "Detect accounts") with a non-overflowing "已全部签到" done state; check-in covers all plugin OAuth accounts in the current region while redeem/activate/test act on checked pool members; General settings merges shared keys and writes region keys to their own slots; full account and settings import/export, the unified check-in engine and the owner=plugin write gate are unchanged.
+- **Manual and automatic check-in cover both regions**: both clicking "Check in now" and automatic runs handle all plugin OAuth (`owner=plugin`) accounts in CN and international regions at once, skipping accounts already checked in.
+- **Redeem/activate/test cover all regions**: "Redeem accounts", "Activate accounts" and "Test accounts" now act on all plugin OAuth accounts across CN and international regions (`scope=all` aggregates both), not just the selected region; desktop/import read-only credentials still never write.
+- **Compact six-button row with matching icons**: all six buttons shrink to match text height with a consistent 14px linear icon set in one 6-column row; completion text "已全部签到" / "All checked in" never overflows. Fixed sub-tab bar clipping and duplicate region switches in General settings.
+- **Model dropdown lists enabled models immediately**: the unified target-model dropdown reads each region's enabled models straight from settings without waiting for an upstream catalog refresh.
+- **Export count deduplicated**: fixed the "(N)" count in "Export all accounts & settings" double-counting the same account across regions — it now deduplicates by account id. Full import/export behaviour is unchanged.
+- **Copy and light-mode screenshots**: "Daily target time" is renamed to "Automatic check-in time", and descriptions match the new logic. All four marketplace screenshots are re-rendered in **light mode** from the real 1.0.2 UI.
 
-See [README.en.md](README.en.md) and [docs/GLOBAL-CHECKIN.md](docs/GLOBAL-CHECKIN.md).
+See [README.md](README.md) and [docs/GLOBAL-CHECKIN.md](docs/GLOBAL-CHECKIN.md).
