@@ -2822,7 +2822,7 @@ export interface WorkBuddyWebPoolCheckinRow {
   credit?: number
   streakDays?: number
   message?: string
-  reason?: 'read-only'
+  reason?: 'read-only' | 'unsupported'
 }
 
 /** One account's test row, as the card renders it. */
