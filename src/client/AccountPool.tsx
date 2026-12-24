@@ -284,8 +284,11 @@ export interface AccountPoolProps {
   autoCheckinHoisted?: boolean
   /** 把草稿开关状态报给页头，供提升后的同形开关显示与标「未保存」。 */
   onAutoCheckinDraft?: (state: { checked: boolean, dirty: boolean, disabled: boolean }) => void
-  /** 页头同形开关改值时写入同一份草稿，随后仍由账号池「保存」提交。 */
-  onSetAutoCheckinDraft?: (checked: boolean) => void
+  /**
+   * 把写入同一份草稿的函数交给页头：页头开关改值时调用它，随后仍由账号池
+   * 「保存」提交。注册的是稳定函数，内部读最新 `editDraft`，避免重建依赖环。
+   */
+  onAutoCheckinDraftControl?: (control: ((checked: boolean) => void) | undefined) => void
 }
 
 /** How many activity lines are kept; the oldest are dropped. */
@@ -380,7 +383,7 @@ function formatClock(value: number): string {
 export function AccountPool(props: AccountPoolProps): ReturnType<typeof h> | null {
   const { t, region, pool, settingsScope, siblingBusy, onBusyChange, onSaved, onRefresh, onRescan, rescanning, onSelectAccount, selectingAccount, accountTools } = props
   const { deviceMode, deviceProfiles, deviceDerived, onDeviceModeChange, onSaveDeviceProfile, realTier } = props
-  const { autoCheckinHoisted, onAutoCheckinDraft, onSetAutoCheckinDraft } = props
+  const { autoCheckinHoisted, onAutoCheckinDraft, onAutoCheckinDraftControl } = props
   /**
    * 「真实值」能不能用。`undefined`（老 Host 没这一项）必须落到 `true`——读不到就
    * 禁用等于替用户取消一个可能可用的功能。
@@ -592,6 +595,14 @@ export function AccountPool(props: AccountPoolProps): ReturnType<typeof h> | nul
     listedIds,
     dirty,
   })
+  /** 有效成员中真正参与每日签到的账号（企业账号无签到，排除）。 */
+  const allCheckedInToday = (() => {
+    const targets = effectiveMembers
+      .map(id => pool?.accounts.find(account => account.accountId === id))
+      .filter((account): account is WorkBuddyWebPoolAccount =>
+        account !== undefined && account.enterprise !== true)
+    return targets.length > 0 && targets.every(account => account.checkedInToday === true)
+  })()
   /**
    * Saved ids with no matching sign-in; surfaced rather than silently ignored.
    *
@@ -683,6 +694,17 @@ export function AccountPool(props: AccountPoolProps): ReturnType<typeof h> | nul
       return edit(draftBaseFor(previous, draftRegion, region, savedRef.current))
     })
   }, [draftRegion, region])
+  // Hoisted header switch writes into THIS component's draft, so the pool's
+  // `dirty` computation and Save button stay the single source of truth.
+  const editDraftRef = useRef(editDraft)
+  useLayoutEffect(() => { editDraftRef.current = editDraft })
+  const hoistedAutoCheckinSetter = useCallback((checked: boolean): void => {
+    editDraftRef.current(current => ({ ...current, autoCheckin: checked }))
+  }, [])
+  useEffect(() => {
+    onAutoCheckinDraftControl?.(hoistedAutoCheckinSetter)
+    return () => { onAutoCheckinDraftControl?.(undefined) }
+  }, [onAutoCheckinDraftControl, hoistedAutoCheckinSetter])
 
   const discard = useCallback((): void => {
     setDraft(null)
@@ -1896,9 +1918,11 @@ export function AccountPool(props: AccountPoolProps): ReturnType<typeof h> | nul
             ? h('button', {
                 type: 'button',
                 className: 'dsm-btn dsm-btn-primary',
-                // Disabled with an EMPTY pool: the buttons act on checked accounts
-                // only, so a pool with nothing checked has nothing to run.
-                disabled: busy !== undefined || effectiveMembers.length === 0,
+                // Disabled with an EMPTY pool, and once every eligible member is
+                // already checked in today: the button would only re-read status
+                // and claim credits that were already claimed.
+                disabled: busy !== undefined || effectiveMembers.length === 0 || allCheckedInToday,
+                title: allCheckedInToday ? t('row.poolCheckinAllDoneTitle') : undefined,
                 onClick: () => { void runAction('checkin') },
               }, busy === 'checkin' ? t('row.poolCheckingIn') : t('row.poolCheckinAll'))
             : null,

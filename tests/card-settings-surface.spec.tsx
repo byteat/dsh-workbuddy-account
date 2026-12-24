@@ -75,13 +75,13 @@ describe('settings surface: chrome belongs to the shell', () => {
     expect(m.container.querySelector('.dsm-workbuddy-settings')).not.toBeNull()
   })
 
-  it('names itself at the top: title and one-line description', async () => {
-    // Without this the page opens on a table of accounts and a row of switches
-    // with nothing saying what either belongs to.
+  it('leaves the title and description to the unified page header', async () => {
+    // The duplicate 「接入使用 WorkBuddy 积分与模型」 row was removed from the
+    // Settings surface: UnifiedSettingsPanel's header summarises the copy once.
     const m = await mountSurface('settings')
-    expect(m.container.querySelector('.dsm-workbuddy-settings-head')).not.toBeNull()
-    expect(m.container.querySelector('.dsm-workbuddy-page-title')?.textContent).toBeTruthy()
-    expect(m.container.querySelector('.dsm-workbuddy-page-desc')?.textContent).toBeTruthy()
+    expect(m.container.querySelector('.dsm-workbuddy-settings-head')).toBeNull()
+    expect(m.container.querySelector('.dsm-workbuddy-page-title')).toBeNull()
+    expect(m.container.querySelector('.dsm-workbuddy-page-desc')).toBeNull()
   })
 
   it('shows the same sub-tabs the other surfaces show', async () => {

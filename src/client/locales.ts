@@ -13,7 +13,7 @@
 export const en = {
   'nav.panel': 'WorkBuddy',
   'unified.headerTitle': 'WorkBuddy account & check-in',
-  'unified.headerSubtitle': 'One interface for domestic and international: daily auto check-in, credits overview, account pool and model settings.',
+  'unified.headerSubtitle': 'Use WorkBuddy models in DSH: credit multipliers from the upstream catalog, per-model image input, account switching or pool rotation, plus daily auto check-in and a credits overview. Domestic and international are independent providers with separate accounts that work together.',
   'unified.autoCheckinLabel': 'Daily auto check-in',
   'unified.autoCheckinOn': 'On',
   'unified.autoCheckinOff': 'Off',
@@ -438,6 +438,7 @@ export const en = {
   // in the table, which is exactly what makes "all" read as "every account I
   // have" rather than "every account in the pool".
   'row.poolCheckinAll': 'Check in selected',
+  'row.poolCheckinAllDoneTitle': 'Every eligible selected account is already checked in today',
   'row.poolCheckingIn': 'Checking in…',
   'row.poolTestAll': 'Test selected',
   'row.poolTesting': 'Testing…',
@@ -1410,6 +1411,7 @@ export const zh: Record<WorkBuddySettingsKey, string> = {
   // 与禁用条件（一个都没勾就置灰）和成员区那句「只有勾选的账号参与轮换、
   // 签到与测试」都对不上。
   'row.poolCheckinAll': '签到勾选的账号',
+  'row.poolCheckinAllDoneTitle': '勾选的账号今日已全部签到，无需重复领取',
   'row.poolCheckingIn': '签到中…',
   'row.poolTestAll': '测试勾选的账号',
   'row.poolTesting': '测试中…',

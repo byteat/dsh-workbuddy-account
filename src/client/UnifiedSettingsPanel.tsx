@@ -19,7 +19,7 @@
  * @module dsh-workbuddy-account/client/UnifiedSettingsPanel
  */
 
-import { Fragment, createElement as h, useCallback, useEffect, useMemo, useState } from 'react'
+import { Fragment, createElement as h, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { WorkBuddyCardInjected } from './WorkBuddyCard.tsx'
 import { WorkBuddyCard } from './WorkBuddyCard.tsx'
 import {
@@ -78,7 +78,8 @@ export function UnifiedSettingsPanel(props: UnifiedSettingsPanelProps) {
   }, [checkinT])
   const [region, setRegion] = useState<WorkBuddyWebRegion>('cn')
   const [usage, setUsage] = useState<WorkBuddyWebUsage | undefined>(undefined)
-  const [cnDraft, setCnDraft] = useState<{ checked: boolean, dirty: boolean, disabled: boolean } | undefined>(undefined)
+  const [cnAutoState, setCnAutoState] = useState<{ checked: boolean, dirty: boolean, disabled: boolean } | undefined>(undefined)
+  const cnDraftControl = useRef<((checked: boolean) => void) | undefined>(undefined)
   const [checkinState, setCheckinState] = useState<any>(null)
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState('')
@@ -157,13 +158,18 @@ export function UnifiedSettingsPanel(props: UnifiedSettingsPanelProps) {
     setRegion(previous => previous === next ? previous : next)
   }, [])
   const onAutoCheckinDraft = useCallback((next: { checked: boolean, dirty: boolean, disabled: boolean }) => {
-    setCnDraft(previous => previous !== undefined
+    setCnAutoState(previous => previous !== undefined
       && previous.checked === next.checked
       && previous.dirty === next.dirty
       && previous.disabled === next.disabled ? previous : next)
   }, [])
-  const onSetAutoCheckinDraft = useCallback((checked: boolean) => {
-    setCnDraft(previous => ({ checked, dirty: true, disabled: previous?.disabled ?? false }))
+  const onAutoCheckinDraftControl = useCallback((control: ((checked: boolean) => void) | undefined) => {
+    cnDraftControl.current = control
+  }, [])
+  const onHoistedAutoCheckinChange = useCallback((checked: boolean) => {
+    // Write into AccountPool's OWN draft so `dirty` and the pool's Save button
+    // persist the value; the reported state then flows back via onAutoCheckinDraft.
+    cnDraftControl.current?.(checked)
   }, [])
 
   const refreshCn = useCallback(async () => {
@@ -200,9 +206,9 @@ export function UnifiedSettingsPanel(props: UnifiedSettingsPanelProps) {
   const cnAccounts = pool?.accounts ?? []
   const cnKnown = cnAccounts.filter(a => typeof a.credits === 'number' && Number.isFinite(a.credits))
   const cnCredits = cnKnown.reduce((sum, a) => sum + (Number(a.credits) || 0), 0)
-  const cnAuto = cnDraft?.checked ?? pool?.autoCheckin ?? false
-  const cnAutoDirty = cnDraft?.dirty ?? false
-  const cnAutoDisabled = cnDraft?.disabled ?? true
+  const cnAuto = cnAutoState?.checked ?? pool?.autoCheckin ?? false
+  const cnAutoDirty = cnAutoState?.dirty ?? false
+  const cnAutoDisabled = cnAutoState?.disabled ?? true
 
   const summaryCards = isGlobal
     ? (() => {
@@ -285,11 +291,12 @@ export function UnifiedSettingsPanel(props: UnifiedSettingsPanelProps) {
   const autoDisabled = isGlobal ? Boolean(busy) || loading : cnAutoDisabled
   const autoOnChange = (checked: boolean) => {
     if (isGlobal) void runGlobalAction('settings', { autoCheckin: checked }, 'auto')
-    else onSetAutoCheckinDraft(checked)
+    else onHoistedAutoCheckinChange(checked)
   }
 
-  // One switch DOM shape for both regions: `dsm-workbuddy-pool-switchrow` +
-  // `label.sw > input + span.sw-track`, identical to AccountPool's domestic switch.
+  // The header introduces the page; the daily auto check-in switch and its
+  // description sit in their OWN row directly below, so label, status and hint
+  // never compete with the title for width.
   const header = h(
     'div',
     { className: 'dswba-unified-head' },
@@ -307,30 +314,33 @@ export function UnifiedSettingsPanel(props: UnifiedSettingsPanelProps) {
     ),
     h(
       'div',
-      { style: { flex: '1 1 260px', minWidth: 0 } },
+      { className: 'dswba-unified-head-copy', style: { flex: '1 1 260px', minWidth: 0 } },
       h('div', { style: { fontSize: 18, fontWeight: 650, lineHeight: 1.35 } }, t('unified.headerTitle')),
       h('div', { style: { color: C.sub, fontSize: 13, lineHeight: 1.55, marginTop: 3 } }, t('unified.headerSubtitle')),
     ),
-    h(
-      'div',
-      { className: 'dswba-unified-head-switch dsm-workbuddy-pool-switchrow' },
-      h('label', { className: 'sw' },
-        h('input', {
-          type: 'checkbox',
-          checked: autoChecked,
-          disabled: autoDisabled,
-          'aria-label': t('unified.autoCheckinLabel'),
-          onChange: (event: { currentTarget: { checked: boolean } }) => autoOnChange(event.currentTarget.checked),
-        }),
-        h('span', { className: 'sw-track' }),
-      ),
-      h('b', { className: 'dsm-workbuddy-pool-modebar-label' }, t('unified.autoCheckinLabel')),
-      h('span', { className: 'dsm-workbuddy-pool-modebar-state' },
-        autoChecked ? t('unified.autoCheckinOn') : t('unified.autoCheckinOff')),
-      !isGlobal && cnAutoDirty
-        ? h('span', { className: 'dsm-workbuddy-pool-dirty' }, t('unified.autoCheckinUnsaved'))
-        : null,
+  )
+
+  // One switch DOM shape for both regions: `dsm-workbuddy-pool-switchrow` +
+  // `label.sw > input + span.sw-track`, identical to AccountPool's domestic switch.
+  const switchRow = h(
+    'div',
+    { className: 'dswba-unified-head-switch dsm-workbuddy-pool-switchrow' },
+    h('label', { className: 'sw' },
+      h('input', {
+        type: 'checkbox',
+        checked: autoChecked,
+        disabled: autoDisabled,
+        'aria-label': t('unified.autoCheckinLabel'),
+        onChange: (event: { currentTarget: { checked: boolean } }) => autoOnChange(event.currentTarget.checked),
+      }),
+      h('span', { className: 'sw-track' }),
     ),
+    h('b', { className: 'dsm-workbuddy-pool-modebar-label' }, t('unified.autoCheckinLabel')),
+    h('span', { className: 'dsm-workbuddy-pool-modebar-state' },
+      autoChecked ? t('unified.autoCheckinOn') : t('unified.autoCheckinOff')),
+    !isGlobal && cnAutoDirty
+      ? h('span', { className: 'dsm-workbuddy-pool-dirty' }, t('unified.autoCheckinUnsaved'))
+      : null,
     h('p', { className: 'dsm-workbuddy-pool-note dswba-unified-head-hint' },
       isGlobal ? t('unified.autoCheckinHintGlobal') : t('unified.autoCheckinHintCn')),
   )
@@ -617,6 +627,7 @@ export function UnifiedSettingsPanel(props: UnifiedSettingsPanelProps) {
       style: { display: 'flex', flexDirection: 'column', gap: 12, color: 'inherit', width: '100%', boxSizing: 'border-box', paddingBottom: 8 },
     },
     header,
+    switchRow,
     summaryGrid,
     actionBar,
     banner,
@@ -630,7 +641,7 @@ export function UnifiedSettingsPanel(props: UnifiedSettingsPanelProps) {
         ...settingsScope === undefined ? {} : { settingsScope },
         autoCheckinHoisted: true,
         onAutoCheckinDraft,
-        onSetAutoCheckinDraft,
+        onAutoCheckinDraftControl,
         onRegionChange,
         onUsageSnapshot,
       }),

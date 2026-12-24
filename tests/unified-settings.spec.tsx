@@ -89,7 +89,7 @@ function checkinState(): Record<string, unknown> {
   }
 }
 
-async function mountUnified() {
+async function mountUnified(scope = fakeScope()) {
   const calls: { url: string, init: any }[] = []
   vi.stubGlobal('fetch', vi.fn(async (url: any, init: any) => {
     const target = String(url)
@@ -117,11 +117,11 @@ async function mountUnified() {
   const m = await mount(UnifiedSettingsPanel as never, {
     t,
     checkinT: t,
-    settingsScope: fakeScope(),
+    settingsScope: scope,
     surface: 'settings',
   })
   await m.settle()
-  return { m, calls }
+  return { m, calls, scope }
 }
 
 function headerSwitch(container: HTMLElement): HTMLInputElement {
@@ -157,8 +157,15 @@ describe('the redesigned single settings page', () => {
     await m.unmount()
   })
 
-  it('gives both regions the same switch DOM shape in the unified header', async () => {
+  it('gives both regions the same switch DOM shape in its own row', async () => {
     const { m, calls } = await mountUnified()
+    // The switch row is a SIBLING of the header, never inside its title line.
+    const head = m.container.querySelector('.dswba-unified-head')
+    const row = m.container.querySelector('.dswba-unified-head-switch')
+    expect(head).not.toBeNull()
+    expect(row).not.toBeNull()
+    expect(head?.contains(row!)).toBe(false)
+    expect(head?.parentElement).toBe(row?.parentElement)
     // CN: the domestic switch is hoisted to the header (no duplicate in the pool).
     const cnRow = m.container.querySelector('.dswba-unified-head-switch')
     expect(cnRow?.classList.contains('dsm-workbuddy-pool-switchrow')).toBe(true)
@@ -179,6 +186,21 @@ describe('the redesigned single settings page', () => {
     const posted = calls.find(c => c.url.includes('global-checkin/settings') && c.init?.method === 'POST')
     expect(posted).toBeDefined()
     expect(JSON.parse(String(posted!.init.body))).toEqual({ autoCheckin: false })
+    await m.unmount()
+  })
+
+  it('persists the domestic auto check-in switch through the pool Save button', async () => {
+    const { m, calls } = await mountUnified()
+    const save = m.container.querySelector<HTMLButtonElement>('.dsm-workbuddy-pool-save-buttons .dsm-btn-primary')
+    expect(save?.disabled).toBe(true)
+    await m.click(headerSwitch(m.container))
+    expect(headerSwitch(m.container).checked).toBe(false)
+    expect(m.container.textContent).toContain('unified.autoCheckinUnsaved')
+    expect(save?.disabled).toBe(false)
+    await m.click(m.button('row.poolSaved'))
+    const saved = calls.find(c => c.url.includes('/__save') && c.init?.method === 'POST')
+    expect(saved).toBeDefined()
+    expect(JSON.parse(String(saved!.init.body)).value.cn.pool.autoCheckin).toBe(false)
     await m.unmount()
   })
 
@@ -220,7 +242,8 @@ describe('the redesigned single settings page', () => {
     const { m } = await mountUnified()
     expect(m.container.querySelectorAll('.dsm-workbuddy-tab')).toHaveLength(2)
     expect(m.container.querySelectorAll('.dsm-workbuddy-panel-tab')).toHaveLength(6)
-    expect(m.container.querySelector('.dsm-workbuddy-settings-head')).not.toBeNull()
+    expect(m.container.querySelector('.dswba-unified-head')).not.toBeNull()
+    expect(m.container.querySelector('.dsm-workbuddy-settings-head')).toBeNull()
     expect(m.container.querySelector('.dsm-workbuddy-pool')).not.toBeNull()
     expect(m.container.querySelector('.dsm-workbuddy-models')).not.toBeNull()
     expect(m.container.querySelector('[id="dsm-workbuddy-panel-capabilities"]')).not.toBeNull()
@@ -253,9 +276,13 @@ describe('the redesigned single settings page', () => {
       '.dswba-unified-workbuddy .dsm-workbuddy-model-actions{',
       '.dswba-unified-workbuddy .dsm-btn-primary{',
       '.dswba-unified-workbuddy .dsm-btn-outline{',
+      '.dswba-unified-settings .dswba-unified-head-switch{',
     ]) {
       expect(overrides, `${expected} is missing from the check-in style overrides`).toContain(expected)
     }
+    // Bottom action bar must not be clipped by the settings column.
+    expect(overrides).toContain('.dswba-unified-settings{display:flex;flex-direction:column;gap:12px;width:100%;box-sizing:border-box;color:inherit;padding-bottom:24px}')
+    expect(overrides).toContain('margin:12px 0 16px;padding:12px 14px')
     // Every rule in the override block is scoped: plugin/page surfaces untouched.
     for (const line of overrides.split('\n')) {
       const at = line.indexOf('{')

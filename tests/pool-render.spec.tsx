@@ -23,6 +23,8 @@ afterEach(() => { vi.unstubAllGlobals() })
 
 const GENUINE_ACCOUNT = accountOf({ accountId: 'real-1', accountName: 'Real One', current: true })
 const GENUINE_ID = 'real-1'
+/** Same account with today's check-in still pending (for batch action tests). */
+const PENDING_ACCOUNT = accountOf({ accountId: GENUINE_ID, accountName: 'Real One', current: true, checkedInToday: false })
 
 /** Props for the common case: one live member, enabled pool, free model. */
 function baseProps(overrides: Record<string, unknown> = {}): Record<string, unknown> {
@@ -174,7 +176,12 @@ describe('a batch refreshes the card exactly once, only on success (M-4)', () =>
     const posts = stubFetch(() => ({
       body: { action: 'checkin', rows: [{ accountId: GENUINE_ID, accountName: 'Real One', status: 'already' }] },
     }))
-    const m = await mount(AccountPool, baseProps({ onRefresh }))
+    const m = await mount(AccountPool, baseProps({
+      onRefresh,
+      pool: poolOf({
+        memberAccountIds: [GENUINE_ID], effectiveMemberAccountIds: [GENUINE_ID], accounts: [PENDING_ACCOUNT],
+      }),
+    }))
     await m.click(m.button('row.poolCheckinAll'))
     expect(posts.length).toBe(1)
     expect(onRefresh).toHaveBeenCalledTimes(1)
@@ -187,7 +194,12 @@ describe('a batch refreshes the card exactly once, only on success (M-4)', () =>
   it('does NOT fire onRefresh when the batch fails (M-M4-finally mutant)', async () => {
     const onRefresh = vi.fn()
     stubFetch(() => ({ status: 503, body: { reason: 'pool-unavailable', error: 'no' } }))
-    const m = await mount(AccountPool, baseProps({ onRefresh }))
+    const m = await mount(AccountPool, baseProps({
+      onRefresh,
+      pool: poolOf({
+        memberAccountIds: [GENUINE_ID], effectiveMemberAccountIds: [GENUINE_ID], accounts: [PENDING_ACCOUNT],
+      }),
+    }))
     await m.click(m.button('row.poolCheckinAll'))
     expect(onRefresh).not.toHaveBeenCalled()
     expect(m.text()).toContain('row.poolLogBatchFailed')
@@ -202,7 +214,7 @@ describe('a batch refreshes the card exactly once, only on success (M-4)', () =>
       pool: poolOf({
         memberAccountIds: [GENUINE_ID, 'ghost-1'],
         effectiveMemberAccountIds: [GENUINE_ID],
-        accounts: [GENUINE_ACCOUNT],
+        accounts: [PENDING_ACCOUNT],
       }),
     }))
     await m.click(m.button('row.poolCheckinAll'))
@@ -225,7 +237,7 @@ describe('callbacks survive a prop change (D5 — the stale-closure class)', () 
     const refreshedPool = poolOf({
       memberAccountIds: [GENUINE_ID, 'ghost-1'],
       effectiveMemberAccountIds: [GENUINE_ID, 'ghost-1'],
-      accounts: [GENUINE_ACCOUNT, accountOf({ accountId: 'ghost-1', accountName: 'Ghost', member: true })],
+      accounts: [PENDING_ACCOUNT, accountOf({ accountId: 'ghost-1', accountName: 'Ghost', member: true, checkedInToday: false })],
     })
     await m.update({ ...props, pool: refreshedPool })
     await m.click(m.button('row.poolCheckinAll'))
@@ -245,7 +257,7 @@ describe('callbacks survive a prop change (D5 — the stale-closure class)', () 
     const props = baseProps({ pool: v1 })
     const m = await mount(AccountPool, props)
     // The poll delivers v2: second was unchecked elsewhere, genuine remains.
-    const secondRow = accountOf({ accountId: 'second-1', accountName: 'Second', member: false })
+    const secondRow = accountOf({ accountId: 'second-1', accountName: 'Second', member: false, checkedInToday: false })
     const v2 = poolOf({
       memberAccountIds: [GENUINE_ID],
       effectiveMemberAccountIds: [GENUINE_ID],
@@ -281,7 +293,7 @@ describe('callbacks survive a prop change (D5 — the stale-closure class)', () 
     const v1 = poolOf({
       memberAccountIds: [GENUINE_ID],
       effectiveMemberAccountIds: [GENUINE_ID],
-      accounts: [GENUINE_ACCOUNT, accountOf({ accountId: 'second-1', accountName: 'Second', member: false })],
+      accounts: [PENDING_ACCOUNT, accountOf({ accountId: 'second-1', accountName: 'Second', member: false, checkedInToday: false })],
     })
     const props = baseProps({ pool: v1 })
     const m = await mount(AccountPool, props)
@@ -298,7 +310,7 @@ describe('callbacks survive a prop change (D5 — the stale-closure class)', () 
     const v2 = poolOf({
       memberAccountIds: [GENUINE_ID],
       effectiveMemberAccountIds: [GENUINE_ID],
-      accounts: [GENUINE_ACCOUNT, accountOf({ accountId: 'second-1', accountName: 'Second', member: false })],
+      accounts: [PENDING_ACCOUNT, accountOf({ accountId: 'second-1', accountName: 'Second', member: false, checkedInToday: false })],
     })
     await m.update({ ...props, pool: v2 })
     // Edit 2: check the unsaved second account. The draft is dirty again, but
@@ -480,7 +492,7 @@ describe('the switch controls AUTOMATIC routing, not manual actions', () => {
       enabled: false,
       memberAccountIds: [GENUINE_ID],
       effectiveMemberAccountIds: [GENUINE_ID],
-      accounts: [GENUINE_ACCOUNT],
+      accounts: [PENDING_ACCOUNT],
     })
   }
 
@@ -2647,5 +2659,40 @@ describe('credential owner tag', () => {
       expect(tag?.getAttribute('data-credential-owner')).toBe(owner)
       await m.unmount()
     }
+  })
+})
+
+describe('batch check-in button after today’s check-in', () => {
+  it('disables 「签到勾选的账号」 when every eligible selected account is already checked in', async () => {
+    stubFetch(() => ({ body: {} }))
+    const checked = accountOf({ accountId: 'done-1', accountName: 'Done One', checkedInToday: true, member: true })
+    const m = await mount(AccountPool, baseProps({
+      pool: poolOf({
+        memberAccountIds: ['done-1'],
+        effectiveMemberAccountIds: ['done-1'],
+        accounts: [checked],
+      }),
+    }))
+    const button = m.button('row.poolCheckinAll')
+    expect(button.disabled).toBe(true)
+    expect(button.getAttribute('title')).toBe('row.poolCheckinAllDoneTitle')
+    await m.unmount()
+  })
+
+  it('keeps it enabled when an eligible selected account is still pending', async () => {
+    stubFetch(() => ({ body: {} }))
+    const checked = accountOf({ accountId: 'done-1', accountName: 'Done One', checkedInToday: true, member: true })
+    const pending = accountOf({ accountId: 'todo-1', accountName: 'Todo One', checkedInToday: false, member: true })
+    const m = await mount(AccountPool, baseProps({
+      pool: poolOf({
+        memberAccountIds: ['done-1', 'todo-1'],
+        effectiveMemberAccountIds: ['done-1', 'todo-1'],
+        accounts: [checked, pending],
+      }),
+    }))
+    const button = m.button('row.poolCheckinAll')
+    expect(button.disabled).toBe(false)
+    expect(button.getAttribute('title')).toBeNull()
+    await m.unmount()
   })
 })

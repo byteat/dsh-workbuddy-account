@@ -182,7 +182,7 @@ export type WorkBuddyCardProps =
     /** Hoist the pool's daily auto check-in switch into the unified page header. */
     autoCheckinHoisted?: boolean
     onAutoCheckinDraft?: (state: { checked: boolean, dirty: boolean, disabled: boolean }) => void
-    onSetAutoCheckinDraft?: (checked: boolean) => void
+    onAutoCheckinDraftControl?: (control: ((checked: boolean) => void) | undefined) => void
   }
 
 /**
@@ -737,7 +737,7 @@ export function WorkBuddyCard(props: WorkBuddyCardProps) {
 
 function WorkBuddyCardBody({
   t, settingsScope, view, surface, backToConversation,
-  onRegionChange, onUsageSnapshot, autoCheckinHoisted, onAutoCheckinDraft, onSetAutoCheckinDraft,
+  onRegionChange, onUsageSnapshot, autoCheckinHoisted, onAutoCheckinDraft, onAutoCheckinDraftControl,
 }: WorkBuddyCardProps) {
   if (t === undefined) throw new Error('WorkBuddy plugin card requires its translation function')
   const pageSurface = surface === 'page'
@@ -4039,7 +4039,9 @@ function WorkBuddyCardBody({
    * section is inside a dialog the shell closes for you — a back arrow there
    * would point at a place the reader did not come from.
    */
-  const pageHead = pageSurface || settingsSurface ? (
+  // Settings surface no longer draws its own title/description row: the unified
+  // page header already introduces the plugin and summarises its copy.
+  const pageHead = pageSurface ? (
     <div className={settingsSurface ? 'dsm-workbuddy-page-head dsm-workbuddy-settings-head' : 'dsm-workbuddy-page-head'}>
       {pageSurface && backToConversation !== undefined
         ? (
@@ -4393,7 +4395,7 @@ function WorkBuddyCardBody({
                       {...settingsScope === undefined ? {} : { settingsScope }}
                       {...autoCheckinHoisted === undefined ? {} : { autoCheckinHoisted }}
                       {...onAutoCheckinDraft === undefined ? {} : { onAutoCheckinDraft }}
-                      {...onSetAutoCheckinDraft === undefined ? {} : { onSetAutoCheckinDraft }}
+                      {...onAutoCheckinDraftControl === undefined ? {} : { onAutoCheckinDraftControl }}
                       // Account DISCOVERY lives with the pool now: the pool's
                       // member table is where accounts are chosen, so re-reading
                       // the local sign-ins belongs beside it rather than in the

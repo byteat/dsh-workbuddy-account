@@ -1804,10 +1804,10 @@ export const WORKBUDDY_CARD_CSS = `
    用户要求：图片上的各界面及子页面/选项全部按国际版签到面板改造。
    所有规则限定在 .dswba-unified-* 作用域内，不改内部类名与功能逻辑，也不影响
    插件页/侧边栏页。放在 seriesLayoutCss 之后，确保六个子页的内部控件真正生效。 */
-.dswba-unified-settings{display:flex;flex-direction:column;gap:12px;width:100%;box-sizing:border-box;color:inherit}
+.dswba-unified-settings{display:flex;flex-direction:column;gap:12px;width:100%;box-sizing:border-box;color:inherit;padding-bottom:24px}
 .dswba-unified-head{display:flex;align-items:center;gap:12px;flex-wrap:wrap;border:1px solid var(--dswba-border);border-radius:14px;background:var(--dswba-card);padding:14px 16px}
-.dswba-unified-head-switch{margin-left:auto;align-items:center;gap:10px}
-.dswba-unified-head-hint{flex:1 1 100%;margin:0;padding-top:2px}
+.dswba-unified-settings .dswba-unified-head-switch{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0;padding:12px 16px;border:1px solid var(--dswba-border);border-radius:14px;background:var(--dswba-card)}
+.dswba-unified-head-hint{flex:1 1 100%;margin:0;padding-top:2px;color:var(--dswba-sub);font-size:12px;line-height:1.55}
 .dswba-unified-head .sw,.dswba-unified-workbuddy .dsm-workbuddy-pool .sw{position:relative;display:inline-block;width:38px;height:22px;flex:none;cursor:pointer}
 .dswba-unified-head .sw input,.dswba-unified-workbuddy .dsm-workbuddy-pool .sw input{position:absolute;opacity:0;width:0;height:0}
 .dswba-unified-head .sw-track,.dswba-unified-workbuddy .dsm-workbuddy-pool .sw-track{position:absolute;inset:0;border-radius:999px;background:var(--dswba-border-strong,#3a3d45);transition:background .18s}
@@ -1824,13 +1824,13 @@ export const WORKBUDDY_CARD_CSS = `
   --dswba-card-strong:var(--dsw-alias-bg-layer-3,rgba(128,128,128,.1));
   --dswba-sub:var(--dsw-alias-label-secondary,rgba(128,128,128,.95));
   --dswba-brand:#2F7CF6;--dswba-green:#12A150;--dswba-amber:#D97706;--dswba-red:#E5484D;
-  border:1px solid var(--dswba-border);border-radius:14px;background:var(--dswba-card);padding:14px 16px;
+  border:1px solid var(--dswba-border);border-radius:14px;background:var(--dswba-card);padding:14px 16px 24px;
 }
 /* 页头与区域 tab */
 .dswba-unified-workbuddy .dsm-workbuddy-settings-head{display:flex;flex-direction:row;align-items:center;gap:12px;flex-wrap:wrap;border-radius:13px;padding:12px 14px;background:var(--dswba-card-strong);border:1px solid var(--dswba-border)}
 .dswba-unified-workbuddy .dsm-workbuddy-page-title{font-size:18px;font-weight:650;line-height:1.35}
 .dswba-unified-workbuddy .dsm-workbuddy-page-desc{font-size:13px;line-height:1.55;flex:1 1 260px;min-width:0;color:var(--dswba-sub)}
-.dswba-unified-workbuddy .dsm-workbuddy-page-body .dsm-workbuddy-usage{--dsm-workbuddy-surface:var(--dswba-card);padding:12px 0 0;border:0;border-radius:0;background:transparent}
+.dswba-unified-workbuddy .dsm-workbuddy-page-body .dsm-workbuddy-usage{--dsm-workbuddy-surface:var(--dswba-card);padding:12px 0 20px;border:0;border-radius:0;background:transparent}
 .dswba-unified-workbuddy .dsm-workbuddy-tabs{gap:10px}
 .dswba-unified-workbuddy .dsm-workbuddy-tab-cell{border-radius:13px;padding:10px 12px;background:var(--dswba-card);border:1px solid var(--dswba-border)}
 /* 六个子页签：圆角分段容器 + 选中态蓝色 */
@@ -1892,7 +1892,7 @@ export const WORKBUDDY_CARD_CSS = `
 .dswba-unified-workbuddy .dsm-workbuddy-model-probe-result-warn{color:var(--dswba-amber)}
 .dswba-unified-workbuddy .dsm-workbuddy-model-capability-note{color:var(--dswba-sub);font-size:12px}
 /* 底部操作栏（截图「鼓励一下 ★ / 放弃修改 / 保存」） */
-.dswba-unified-workbuddy .dsm-workbuddy-model-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:12px 0 2px;padding:10px 12px;border:1px solid var(--dswba-border);border-radius:12px;background:var(--dswba-card)}
+.dswba-unified-workbuddy .dsm-workbuddy-model-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:12px 0 16px;padding:12px 14px;border:1px solid var(--dswba-border);border-radius:12px;background:var(--dswba-card)}
 .dswba-unified-workbuddy .dsm-workbuddy-usage-cheer{color:var(--dswba-brand);font-size:13px;font-weight:550;text-decoration:none}
 .dswba-unified-workbuddy .dsm-workbuddy-usage-cheer:hover{text-decoration:underline}
 .dswba-unified-workbuddy .dsm-workbuddy-model-actions-buttons{display:flex;gap:8px;flex-wrap:wrap;margin-left:auto}

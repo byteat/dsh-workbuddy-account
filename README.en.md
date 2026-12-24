@@ -31,11 +31,11 @@ It is worth stating what this plugin is actually for: **saving you the trip back
 
 It depends on the WorkBuddy client's own endpoints (not a public API), so the plugin may need to follow along when upstream changes them — that is normal for a tool of this kind, and it is the reason this notice exists. **Judge the account risk yourself before deciding to install.**
 
-## 5.47.0 merge notes
+## 5.48.0 merge notes
 
 Forked from `dingminhua/dsh-connect-workbuddy` v5.43.1 with `workbuddy-global-checkin` v1.3.1 merged in and renamed to `dsh-workbuddy-account`. Credential vault, device salt, billing headers, scheduler, routes and state are shared — no second plugin, timer or state file. See [docs/GLOBAL-CHECKIN.md](docs/GLOBAL-CHECKIN.md) and [RELEASE_NOTES.md](RELEASE_NOTES.md).
 
-Since v5.45.0 the two Settings entries are merged into one (「WorkBuddy」), restyled after the international check-in panel: domestic and global share the header "Daily auto check-in" switch, summary card grid and action bar, while the CN / global region tabs remain. v5.46.0 fixes upstream issue #501: when all checked pool accounts use read-only `desktop`/`import` credentials, the batch buttons ("redeem", "activate", "test") now show per-account skipped reasons instead of silently no-oping, and "detect accounts again" reports when the list is unchanged. All read-only protections and write-gate rules stay intact.
+Since v5.45.0 the two Settings entries are merged into one (「WorkBuddy」), restyled after the international check-in panel: domestic and global share a dedicated "Daily auto check-in" switch row, summary card grid and action bar, while the CN / global region tabs remain. v5.46.0 fixes upstream issue #501: when all checked pool accounts use read-only `desktop`/`import` credentials, the batch buttons ("redeem", "activate", "test") now show per-account skipped reasons instead of silently no-oping, and "detect accounts again" reports when the list is unchanged. v5.48.0 fixes the domestic auto check-in save path, bottom action-bar clipping and re-checking already checked-in accounts, and removes the duplicate page title/description row. All read-only protections and write-gate rules stay intact.
 
 The only write-permission difference from upstream 5.43.1 is the international daily `claim`: every other write path still requires `owner=plugin`. With `allowDesktopGlobalCheckin=true` (default), international check-in may use an existing `desktop`/`import` accessToken without refreshing tokens, writing the vault or switching accounts. Evidence: on macOS this machine, three desktop accounts claimed +125 credits with no new desktop sign-out; upstream #492 observed a desktop sign-out after a claim on Windows 11 + WorkBuddy 5.13.2, so this exception is scoped to the international claim only and can be disabled in Settings → WorkBuddy → Global → Auto check-in settings.
 
@@ -329,7 +329,7 @@ dsh plugin --profile desktop add github:byteat/dsh-workbuddy-account
 Or install the prebuilt tarball from the GitHub Release `.tgz` asset:
 
 ```sh
-dsh plugin --profile desktop add https://github.com/byteat/dsh-workbuddy-account/releases/download/v5.47.0/dsh-workbuddy-account-5.47.0.tgz
+dsh plugin --profile desktop add https://github.com/byteat/dsh-workbuddy-account/releases/download/v5.48.0/dsh-workbuddy-account-5.48.0.tgz
 ```
 
 > This fork is not published to npm yet. The `npm` commands further down this document describe the upstream channels and are kept as reference only.

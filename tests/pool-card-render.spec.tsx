@@ -209,8 +209,10 @@ describe('the card implements the pool contract it hands down (M15, M18, M19)', 
 
   it('re-reads the usage after a successful batch (M18: onRefresh is not a no-op)', async () => {
     let batches = 0
+    const pendingUsage = usageOf()
+    ;(pendingUsage['pool'] as { accounts: { checkedInToday: boolean }[] })['accounts'][0]!.checkedInToday = false
     const calls = routeFetch([
-      [USAGE_PATH, () => ({ body: usageOf() })],
+      [USAGE_PATH, () => ({ body: pendingUsage })],
       ['/pool', () => {
         batches += 1
         return {
