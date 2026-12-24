@@ -1,6 +1,6 @@
 # WorkBuddy Ai签到（国内版 / 国际版统一签到引擎）
 
-国内版与国际版使用同一套签到引擎（`region: cn | global`）、同一套设置页与同一个写入者，不保留第二套插件、定时器或旧 CN 账号池签到链路。
+由 `workbuddy-global-checkin` 1.3.1 合并入 fork 自 `dingminhua/dsh-connect-workbuddy` 的本项目；国内版与国际版使用同一套签到引擎（`region: cn | global`）、同一套设置页与同一个写入者，不保留第二套插件、定时器或旧 CN 账号池签到链路。
 
 ## 功能
 

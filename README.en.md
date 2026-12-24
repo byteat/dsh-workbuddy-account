@@ -33,6 +33,8 @@ It depends on the WorkBuddy client's own endpoints (not a public API), so the pl
 
 ## 1.0.0 first stable release
 
+This project is a fork of [`dingminhua/dsh-connect-workbuddy`](https://github.com/dingminhua/dsh-connect-workbuddy) (v5.43.1), extended with the international all-accounts daily check-in (`workbuddy-global-checkin` 1.3.1), a unified check-in engine and settings surface for both regions, and renamed to `dsh-workbuddy-account`. Version 1.0.0 is its first stable release.
+
 `dsh-workbuddy-account` connects locally signed-in WorkBuddy models (CN and international) to DeepSeek Harness: one Settings entry, one unified check-in engine, plugin OAuth account pools, live credit multipliers and daily automatic check-in. Credential vault, device salt, billing headers and scheduler are shared — no second plugin, timer or state file. See [docs/GLOBAL-CHECKIN.md](docs/GLOBAL-CHECKIN.md) and [RELEASE_NOTES.md](RELEASE_NOTES.md).
 
 - **Single Settings entry**: CN / international region tabs in one check-in-style surface; four summary cards combine both regions' checked-in count, today's credits, available credits and auto-check-in status; the daily auto check-in switch sits on its own row, with six equal-width buttons ("Check in now", "Refresh status", "Redeem accounts", "Activate accounts", "Test accounts", "Detect accounts") evenly arranged with hover explanation cards; "Check in now" covers all plugin accounts in the current region while redeem/activate/test act on checked pool members; shared settings live in one "General settings" block, while region-specific keys are labelled CN / international and written to their own slots.

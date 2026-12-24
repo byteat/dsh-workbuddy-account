@@ -30,6 +30,8 @@
 
 ## 1.0.0 首个正式版
 
+本项目 fork 自 [`dingminhua/dsh-connect-workbuddy`](https://github.com/dingminhua/dsh-connect-workbuddy)（v5.43.1），在其基础上合并国际版全账号每日签到（`workbuddy-global-checkin` 1.3.1）、统一两区签到引擎与设置页并整体改名而成；1.0.0 是 `byteat/dsh-workbuddy-account` 的首个正式发布版本。
+
 `dsh-workbuddy-account` 把本机登录的 WorkBuddy 模型（国内版与国际版）接入 DeepSeek Harness：单一设置入口、统一签到引擎、插件 OAuth 账号池、实时积分倍率与每日自动签到。凭据库、设备盐、billing 请求头与调度框架统一复用，不保留第二套插件、定时器或状态文件。详见[国际版全账号每日自动签到](docs/GLOBAL-CHECKIN.md)与 [RELEASE_NOTES.md](RELEASE_NOTES.md)。
 
 - **单一设置入口**：国内版 / 国际版两个供应商在同一页签切换，统一签到风格界面；四张信息卡片汇总两区今日已签、今日签到积分、可用积分合计与自动签到状态；「每天自动签到」开关独占一行，「立即签到」「刷新状态」「兑换账号」「点亮账号」「测试账号」「重新检测账号」六个等宽按钮均匀排列并带悬停说明卡片；「立即签到」覆盖当前区域全部插件账号，兑换/点亮/测试作用于账号池中已勾选的插件账号；相同设置合并为「通用设置」一处生效，区域独有设置按「国内版 / 国际版」分别读写。

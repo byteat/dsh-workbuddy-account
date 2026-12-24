@@ -4,7 +4,7 @@
 
 ## 当前状态
 
-- **待提交**：`byteat/dsh-workbuddy-account` v1.0.0 的收录条目为 `byteat__dsh-workbuddy-account.yml`。
+- **待提交**：`byteat/dsh-workbuddy-account` v1.0.0 的收录条目为 `byteat__dsh-workbuddy-account.yml`；项目 fork 自 `dingminhua/dsh-connect-workbuddy`（v5.43.1）并合并了 `workbuddy-global-checkin` 1.3.1。
 - **说明**：上游 `dingminhua/dsh-connect-workbuddy` 的条目由上游维护者提交；这是本项目唯一的注册表条目。
 - **截图**：声明在**本项目自己仓库**的 [`screenshots.json`](../screenshots.json)，未修改注册表 `data/screenshots.json`（该文件是旧约定回退，禁止再加新键）。
 
