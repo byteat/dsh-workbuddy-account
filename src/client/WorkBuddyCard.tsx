@@ -184,7 +184,11 @@ export type WorkBuddyCardProps =
     /** Shared settings are hoisted into the unified 通用设置 block. */
     generalSettingsHoisted?: boolean
     /** Unified top action row drives the batch actions. */
-    onBatchControl?: (control: { run: (action: 'growth-redeem' | 'growth-activity' | 'test') => void, busy: string | undefined } | undefined) => void
+    onBatchControl?: (control: {
+      run: (action: 'growth-redeem' | 'growth-activity' | 'test') => void
+      busy: string | undefined
+      hasMembers: boolean
+    } | undefined) => void
     /** Unified top action row drives the full re-scan. */
     onRescanControl?: (control: { run: () => void, busy: boolean } | undefined) => void
     onAutoCheckinDraft?: (state: { checked: boolean, dirty: boolean, disabled: boolean }) => void

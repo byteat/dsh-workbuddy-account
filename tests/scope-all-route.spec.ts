@@ -58,8 +58,8 @@ async function post(handler: CapturedEntry['handler'], action: string, body: unk
   return { status: statusCode, body: payload }
 }
 
-describe('pool batch route scope=all', () => {
-  it('forwards scope all to growthRun even with an empty pool membership', async () => {
+describe('pool batch route default checked-members scope and explicit scope=all', () => {
+  it('defaults to checked members (refusing an empty pool) and forwards scope all only when explicitly requested', async () => {
     const growthRun = vi.fn(async (_region: string, _action: string, _scope?: string) => [{ accountId: 'a', accountName: 'A', status: 'done', credit: 10 }])
     const handler = await mountPoolRoute({
       preferences: () => ({ enabled: true, targetModelId: '', memberAccountIds: [], orderAccountIds: [] }),
@@ -72,12 +72,13 @@ describe('pool batch route scope=all', () => {
     expect(response.status).toBe(200)
     expect(growthRun).toHaveBeenCalledWith('cn', 'growth-redeem', 'all')
 
-    // Without scope=all the legacy membership guard still refuses an empty pool.
+    // The default (no scope) is the checked members: an empty pool is refused.
     const legacy = await post(handler, 'growth-redeem', {})
     expect(legacy.status).toBe(409)
+    expect(growthRun).toHaveBeenCalledTimes(1)
   })
 
-  it('forwards scope all to test even with an empty pool membership', async () => {
+  it('defaults test to checked members and forwards scope all only when explicitly requested', async () => {
     const test = vi.fn(async (_region: string, _modelId: string, _onRow?: unknown, _scope?: string) => [])
     const handler = await mountPoolRoute({
       preferences: () => ({ enabled: true, targetModelId: 'glm-5.3', memberAccountIds: [], orderAccountIds: [] }),
@@ -97,5 +98,6 @@ describe('pool batch route scope=all', () => {
 
     const legacy = await post(handler, 'test', {})
     expect(legacy.status).toBe(409)
+    expect(test).toHaveBeenCalledTimes(1)
   })
 })

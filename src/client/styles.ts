@@ -1824,9 +1824,9 @@ export const WORKBUDDY_CARD_CSS = `
 .dswba-unified-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap;border:1px solid var(--dswba-border);border-radius:14px;background:var(--dswba-card);padding:10px 12px}
 .dswba-unified-settings .dswba-unified-head-switch{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0;padding:8px 12px;border:1px solid var(--dswba-border);border-radius:14px;background:var(--dswba-card)}
 .dswba-unified-head-hint{flex:1 1 100%;margin:0;padding-top:2px;color:var(--dswba-sub);font-size:12px;line-height:1.55}
-.dswba-unified-head-actions{width:100%;display:grid;grid-template-columns:repeat(auto-fit,minmax(132px,1fr));gap:8px}
+.dswba-unified-head-actions{width:100%;display:grid;grid-template-columns:repeat(auto-fit,minmax(156px,1fr));gap:8px}
 .dswba-unified-head-actions>*,.dswba-unified-head-actions .dswba-hover-card-wrap{width:100%;min-width:0}
-.dswba-unified-head-actions button{width:100%;min-width:0;box-sizing:border-box;justify-content:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-left:6px;padding-right:6px}
+.dswba-unified-head-actions button{width:100%;min-width:0;box-sizing:border-box;justify-content:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-left:8px;padding-right:8px;font-size:12.5px}
 .dswba-hover-card-wrap{position:relative;display:inline-flex;min-width:0}
 .dswba-hover-card{user-select:none}
 .dswba-unified-general select,.dswba-unified-general input[type=number]{border:1px solid var(--dswba-border);border-radius:10px;background:var(--dswba-card-strong);padding:5px 8px;font-size:12.5px;color:inherit;max-width:240px}

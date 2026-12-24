@@ -87,7 +87,7 @@ function regionState(region: 'cn' | 'global', overrides: Record<string, unknown>
   return { ...base, ...overrides }
 }
 
-async function mountUnified(scope = fakeScope(), options: { empty?: boolean, history?: { cn?: any[], global?: any[] } } = {}) {
+async function mountUnified(scope = fakeScope(), options: { empty?: boolean, history?: { cn?: any[], global?: any[] }, noMembers?: boolean, allChecked?: boolean } = {}) {
   const calls: { url: string, init: any }[] = []
   vi.stubGlobal('fetch', vi.fn(async (url: any, init: any) => {
     const target = String(url)
@@ -100,7 +100,10 @@ async function mountUnified(scope = fakeScope(), options: { empty?: boolean, his
             accounts: [],
             summary: { total: 0, checkedIn: 0, pending: 0, failed: 0, todayCredits: 0, availableCredits: 0, availableCreditsKnown: 0 },
           })
-        : regionState(region, options.history?.[region] === undefined ? {} : { history: options.history[region] })
+        : regionState(region, {
+            ...options.history?.[region] === undefined ? {} : { history: options.history[region] },
+            ...options.allChecked === true ? { summary: { total: 2, checkedIn: 2, pending: 0, failed: 0, todayCredits: 100, availableCredits: 1000, availableCreditsKnown: 2 } } : {},
+          })
     } else if (target.includes('global-checkin/refresh') || target.includes('global-checkin/checkin')) {
       const region = target.includes('region=cn') ? 'cn' : 'global'
       body = { ok: true, run: { summary: { ok: 1, failed: 0, claimed: 0, already: 1, skipped: 0, creditsGained: 0 } }, state: regionState(region) }
@@ -108,7 +111,11 @@ async function mountUnified(scope = fakeScope(), options: { empty?: boolean, his
       const region = target.includes('region=cn') ? 'cn' : 'global'
       body = { ok: true, state: regionState(region) }
     } else if (target.includes('/usage')) {
-      body = usageOf()
+      const usage = usageOf()
+      if (options.noMembers === true) {
+        usage.pool = { ...(usage.pool as Record<string, unknown>), memberAccountIds: [], effectiveMemberAccountIds: [], accounts: [] }
+      }
+      body = usage
     } else {
       body = {}
     }
@@ -224,7 +231,7 @@ describe('the redesigned single settings page', () => {
 
   it('uses equal-width non-overflowing grid cells for the six buttons', () => {
     const css = WORKBUDDY_CARD_CSS
-    expect(css).toContain('.dswba-unified-head-actions{width:100%;display:grid;grid-template-columns:repeat(auto-fit,minmax(132px,1fr));gap:8px}')
+    expect(css).toContain('.dswba-unified-head-actions{width:100%;display:grid;grid-template-columns:repeat(auto-fit,minmax(156px,1fr));gap:8px}')
     expect(css).toContain('.dswba-unified-head-actions button{width:100%;min-width:0;box-sizing:border-box;justify-content:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis')
   })
 
@@ -257,13 +264,37 @@ describe('the redesigned single settings page', () => {
     await m.unmount()
   })
 
-  it('uses "all accounts" wording for the three batch actions and re-scan in both languages', () => {
-    for (const key of ['row.poolGrowthRedeemRun', 'row.poolGrowthActivityRun', 'row.poolTestAll', 'row.accountsRescan'] as const) {
-      expect(zh[key]).toContain('所有账号')
-      expect(zh[key]).not.toContain('勾选')
-      expect(en[key].toLowerCase()).toContain('all')
-      expect(en[key]).not.toContain('selected')
+  it('drops 全部/所有 from all six button labels in both languages', () => {
+    const keys = [
+      'unified.action.checkinAll', 'unified.action.refresh',
+      'row.poolGrowthRedeemRun', 'row.poolGrowthActivityRun', 'row.poolTestAll', 'row.accountsRescan',
+    ] as const
+    for (const key of keys) {
+      expect(zh[key]).not.toContain('全部')
+      expect(zh[key]).not.toContain('所有')
+      expect(en[key].toLowerCase()).not.toContain('all')
     }
+    expect(zh['unified.action.checkinAll']).toBe('立即签到')
+    expect(zh['row.poolGrowthRedeemRun']).toBe('兑换账号')
+    expect(zh['row.poolGrowthActivityRun']).toBe('点亮账号')
+    expect(zh['row.poolTestAll']).toBe('测试账号')
+    expect(zh['row.accountsRescan']).toBe('重新检测账号')
+    // Scope descriptions stay accurate: check-in covers all plugin accounts;
+    // redeem/activate/test act on the checked pool members.
+    expect(zh['unified.tip.checkinAll']).toContain('全部插件 OAuth 账号')
+    for (const key of ['unified.tip.redeemAll', 'unified.tip.activateAll', 'unified.tip.testAll'] as const) {
+      expect(zh[key]).toContain('已勾选')
+      expect(en[key]).toContain('checked')
+    }
+  })
+
+  it('disables the three checked-member batch buttons when the pool has no members', async () => {
+    const { m } = await mountUnified(fakeScope(), { noMembers: true })
+    const actions = m.container.querySelector('.dswba-unified-head-actions')!
+    const buttons = Array.from(actions.querySelectorAll<HTMLButtonElement>('button'))
+    expect(buttons).toHaveLength(6)
+    for (const index of [2, 3, 4]) expect(buttons[index]?.disabled).toBe(true)
+    await m.unmount()
   })
 
   it('shows four shared summary cards combining both regions with a per-region breakdown', async () => {
@@ -501,6 +532,22 @@ describe('the redesigned single settings page', () => {
     expect(rows).toHaveLength(2)
     expect(rows[0]?.textContent).toContain('unified.region.global')
     expect(rows[1]?.textContent).toContain('unified.region.cn')
+    await m.unmount()
+  })
+
+  it('keeps the done-state label 已全部签到 on one line without overflowing its equal-width cell', async () => {
+    const { m } = await mountUnified(fakeScope(), { allChecked: true })
+    const actions = m.container.querySelector('.dswba-unified-head-actions')!
+    const buttons = Array.from(actions.querySelectorAll<HTMLButtonElement>('button'))
+    expect(buttons).toHaveLength(6)
+    expect(buttons[0]?.textContent).toContain('unified.action.checkinAllDone')
+    expect(zh['unified.action.checkinAllDone']).toBe('已全部签到')
+    expect(en['unified.action.checkinAllDone']).toBe('All checked in')
+    // Six equal-width grid cells with enough minimum width for the longest label.
+    const css = WORKBUDDY_CARD_CSS
+    expect(css).toContain('grid-template-columns:repeat(auto-fit,minmax(156px,1fr))')
+    expect(css).toContain('.dswba-unified-head-actions button{width:100%;min-width:0;box-sizing:border-box;justify-content:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis')
+    expect(actions.querySelectorAll('.dswba-hover-card-wrap')).toHaveLength(6)
     await m.unmount()
   })
 })

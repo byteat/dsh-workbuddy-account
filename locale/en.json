@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "dsh-workbuddy-account",
-    "description": "Fork of dingminhua/dsh-connect-workbuddy 5.43.1 with workbuddy-global-checkin merged in. Connects locally signed-in WorkBuddy models (CN and international) to DSH, supports account switching and account pools, read-only credit overviews, and a unified daily automatic check-in engine for plugin OAuth accounts in both domestic and international regions with a settings panel, agent tool and CLI."
+    "description": "Connects locally signed-in WorkBuddy models (CN and international) to DeepSeek Harness with live credit multipliers, account pools, a unified daily automatic check-in engine for plugin OAuth accounts in both regions, a single check-in-style settings panel, full account and settings import/export, an agent tool and a CLI."
   }
 }

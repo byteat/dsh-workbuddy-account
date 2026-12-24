@@ -2516,8 +2516,8 @@ describe('request recovery regression boundaries', () => {
 
 })
 
-describe('scope=all batch actions cover every plugin account, not only pool members', () => {
-  it('growth redeem runs on all plugin OAuth accounts even with a one-member pool', async () => {
+describe('batch actions default to checked members and scope=all covers every plugin account', () => {
+  it('growth redeem defaults to checked members and scope=all covers all plugin OAuth accounts', async () => {
     const authFile = await writeAuthFixture(root)
     await writeSecondAuthFixture(root)
     const ids = await discoverAccountIds(authFile)
@@ -2531,6 +2531,17 @@ describe('scope=all batch actions cover every plugin account, not only pool memb
     const redeem = vi.spyOn(WorkBuddyUpstreamClient.prototype, 'redeemGrowthTier').mockResolvedValue({ tier: '7d', credit: 10 })
     try {
       await mount({ authFile, regions: { cn: { enabled: true, pool: { enabled: true, memberAccountIds: [firstId] } } } })
+      // Default: only the ONE checked member is redeemed.
+      const defaulted = await call(WORKBUDDY_POOL_PATH, {
+        method: 'POST',
+        url: `${WORKBUDDY_POOL_PATH}?region=cn&action=growth-redeem`,
+      })
+      expect(defaulted.status).toBe(200)
+      const defaultRows = defaulted.body['rows'] as { accountId: string, status: string }[]
+      expect(defaultRows.map(row => row.accountId)).toEqual([firstId])
+      expect(redeem).toHaveBeenCalledTimes(1)
+      // Explicit scope=all still covers both plugin accounts.
+      redeem.mockClear()
       const result = await call(WORKBUDDY_POOL_PATH, {
         method: 'POST',
         url: `${WORKBUDDY_POOL_PATH}?region=cn&action=growth-redeem`,
@@ -2547,7 +2558,7 @@ describe('scope=all batch actions cover every plugin account, not only pool memb
     }
   })
 
-  it('test runs on all plugin OAuth accounts even when none are checked into the pool', async () => {
+  it('test defaults to checked members and scope=all covers all plugin OAuth accounts', async () => {
     const authFile = await writeAuthFixture(root)
     await writeSecondAuthFixture(root)
     const ids = await discoverAccountIds(authFile)
@@ -2573,6 +2584,14 @@ describe('scope=all batch actions cover every plugin account, not only pool memb
           pool: { enabled: true, memberAccountIds: [] },
         } },
       })
+      // Default with an empty pool is refused (no hidden all-accounts fallback).
+      const empty = await call(WORKBUDDY_POOL_PATH, {
+        method: 'POST',
+        url: `${WORKBUDDY_POOL_PATH}?region=cn&action=test`,
+      })
+      expect(empty.status).toBe(409)
+      expect(probed).toHaveLength(0)
+      // Explicit scope=all covers both plugin accounts.
       const result = await call(WORKBUDDY_POOL_PATH, {
         method: 'POST',
         url: `${WORKBUDDY_POOL_PATH}?region=cn&action=test`,

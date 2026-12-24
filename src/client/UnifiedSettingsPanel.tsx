@@ -96,7 +96,7 @@ export function UnifiedSettingsPanel(props: UnifiedSettingsPanelProps) {
   const [region, setRegion] = useState<WorkBuddyWebRegion>('cn')
   const [states, setStates] = useState<{ cn?: RegionState, global?: RegionState }>({})
   const [usageByRegion, setUsageByRegion] = useState<Partial<Record<WorkBuddyWebRegion, WorkBuddyWebUsage>>>({})
-  const [batchControl, setBatchControl] = useState<{ run: (action: 'growth-redeem' | 'growth-activity' | 'test') => void, busy: string | undefined } | undefined>(undefined)
+  const [batchControl, setBatchControl] = useState<{ run: (action: 'growth-redeem' | 'growth-activity' | 'test') => void, busy: string | undefined, hasMembers: boolean } | undefined>(undefined)
   const [rescanControl, setRescanControl] = useState<{ run: () => void, busy: boolean } | undefined>(undefined)
   const onUsageSnapshot = useCallback((usage: WorkBuddyWebUsage | undefined) => {
     if (usage !== undefined) setUsageByRegion(previous => ({ ...previous, [regionRef.current]: usage }))
@@ -304,10 +304,10 @@ export function UnifiedSettingsPanel(props: UnifiedSettingsPanelProps) {
   const allChecked = regionSummary.total > 0 && regionSummary.checkedIn === regionSummary.total
   const checkinDisabled = Boolean(busy) || loading || regionSummary.total === 0 || allChecked
   const refreshDisabled = Boolean(busy) || loading || summary.total === 0
-  const batchDisabled = batchControl === undefined || Boolean(batchControl.busy) || Boolean(busy) || loading || summary.total === 0
+  const batchDisabled = batchControl === undefined || !batchControl.hasMembers || Boolean(batchControl.busy) || Boolean(busy) || loading
   const rescanDisabled = rescanControl === undefined || rescanControl.busy || Boolean(busy) || loading
   const actionButton = (key: string, label: string, tipTitle: string, tipBody: string, params: {
-    onClick: () => void, disabled: boolean, primary?: boolean, done?: boolean, busy?: boolean, icon?: any, title?: string
+    onClick: () => void, disabled: boolean, primary?: boolean, done?: boolean, busy?: boolean, icon?: any, title?: string | undefined
   }) => h(
     HoverCard,
     { key, title: tipTitle, body: tipBody },
@@ -351,16 +351,19 @@ export function UnifiedSettingsPanel(props: UnifiedSettingsPanelProps) {
       t('row.poolGrowthRedeemRun'), t('unified.tip.redeemAll'), {
         onClick: () => batchControl?.run('growth-redeem'),
         disabled: batchDisabled,
+        title: batchControl?.hasMembers === false ? t('row.poolNoneSelectedHint') : undefined,
       }),
     actionButton('activate', batchControl?.busy === 'growth-activity' ? t('row.poolGrowthActivityRunning') : t('row.poolGrowthActivityRun'),
       t('row.poolGrowthActivityRun'), t('unified.tip.activateAll'), {
         onClick: () => batchControl?.run('growth-activity'),
         disabled: batchDisabled,
+        title: batchControl?.hasMembers === false ? t('row.poolNoneSelectedHint') : undefined,
       }),
     actionButton('test', batchControl?.busy === 'test' ? t('row.poolTesting') : t('row.poolTestAll'),
       t('row.poolTestAll'), t('unified.tip.testAll'), {
         onClick: () => batchControl?.run('test'),
         disabled: batchDisabled,
+        title: batchControl?.hasMembers === false ? t('row.poolNoneSelectedHint') : undefined,
       }),
     actionButton('rescan', t('row.accountsRescan'), t('row.accountsRescan'), t('unified.tip.rescanAll'), {
       onClick: () => rescanControl?.run(),

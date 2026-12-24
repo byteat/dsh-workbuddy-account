@@ -287,7 +287,11 @@ export interface AccountPoolProps {
   /** Batch buttons moved to the unified top action row. */
   batchButtonsHoisted?: boolean
   /** Register the batch runner for the unified top action row. */
-  onBatchControl?: (control: { run: (action: 'growth-redeem' | 'growth-activity' | 'test') => void, busy: string | undefined } | undefined) => void
+  onBatchControl?: (control: {
+    run: (action: 'growth-redeem' | 'growth-activity' | 'test') => void
+    busy: string | undefined
+    hasMembers: boolean
+  } | undefined) => void
   /** 把草稿开关状态报给页头，供提升后的同形开关显示与标「未保存」。 */
   onAutoCheckinDraft?: (state: { checked: boolean, dirty: boolean, disabled: boolean }) => void
   /**
@@ -933,14 +937,12 @@ export function AccountPool(props: AccountPoolProps): ReturnType<typeof h> | nul
       }), outcomeOk(outcome) ? 'ok' : 'warn')
     }
     try {
-      // 兑换/点亮/测试 always act on ALL plugin OAuth accounts in this region,
-      // never on the pool's checked subset. Check-in keeps its own engine route.
-      const scopeAll = action !== 'checkin'
+      // 兑换/点亮/测试 act on the pool's checked plugin OAuth members (the
+      // host route's default); only an explicit `scope:'all'` caller widens it.
       const response = await fetch(resolveRequestUrl(withWorkBuddyRegionAndAction(WORKBUDDY_POOL_PATH, region, action)), {
         method: 'POST',
-        headers: scopeAll ? { accept: 'application/json', 'content-type': 'application/json' } : { accept: 'application/json' },
+        headers: { accept: 'application/json' },
         credentials: 'same-origin',
-        ...scopeAll ? { body: JSON.stringify({ scope: 'all' }) } : {},
       })
       // The TEST route answers with NDJSON, one line per account, so each result
       // can be reported as it lands. Check-in still answers in one document, and
@@ -1106,9 +1108,9 @@ export function AccountPool(props: AccountPoolProps): ReturnType<typeof h> | nul
     // Depend only on the stable registration callback and `busy`: `runAction`
     // closes over `onRefresh`, which the card recreates each render, so putting
     // it in the deps would loop parent setState → child render → setState.
-    onBatchControl({ run: next => { void runActionRef.current(next) }, busy })
+    onBatchControl({ run: next => { void runActionRef.current(next) }, busy, hasMembers: effectiveMembers.length > 0 })
     return () => { onBatchControl(undefined) }
-  }, [onBatchControl, busy])
+  }, [onBatchControl, busy, effectiveMembers.length])
 
 
   /** The account whose per-row action is in flight; gates every row's buttons. */
