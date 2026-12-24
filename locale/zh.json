@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "dsh-workbuddy-account",
-    "description": "基于 dingminhua/dsh-connect-workbuddy 5.43.1，合并 workbuddy-global-checkin 国际版全账号每日自动签到。将本机登录的 WorkBuddy 模型（国内版与国际版）接入 DSH，支持多账号切换、账号池、只读积分概览与国际版全账号每日自动签到（设置页、Agent 工具与 CLI）。"
+    "description": "基于 dingminhua/dsh-connect-workbuddy 5.43.1，合并 workbuddy-global-checkin 国际版全账号每日自动签到。将本机登录的 WorkBuddy 模型（国内版与国际版）接入 DSH，支持多账号切换、账号池、只读积分概览，以及国内版与国际版共用同一套引擎的插件 OAuth 账号每日自动签到（设置页、Agent 工具与 CLI）。"
   }
 }

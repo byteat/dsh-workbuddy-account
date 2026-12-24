@@ -1816,14 +1816,16 @@ export const WORKBUDDY_CARD_CSS = `
 .dswba-unified-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap;border:1px solid var(--dswba-border);border-radius:14px;background:var(--dswba-card);padding:10px 12px}
 .dswba-unified-settings .dswba-unified-head-switch{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0;padding:8px 12px;border:1px solid var(--dswba-border);border-radius:14px;background:var(--dswba-card)}
 .dswba-unified-head-hint{flex:1 1 100%;margin:0;padding-top:2px;color:var(--dswba-sub);font-size:12px;line-height:1.55}
-.dswba-unified-head .sw,.dswba-unified-workbuddy .dsm-workbuddy-pool .sw{position:relative;display:inline-block;width:38px;height:22px;flex:none;cursor:pointer}
-.dswba-unified-head .sw input,.dswba-unified-workbuddy .dsm-workbuddy-pool .sw input{position:absolute;opacity:0;width:0;height:0}
-.dswba-unified-head .sw-track,.dswba-unified-workbuddy .dsm-workbuddy-pool .sw-track{position:absolute;inset:0;border-radius:999px;background:var(--dswba-border-strong,#3a3d45);transition:background .18s}
-.dswba-unified-head .sw-track::after,.dswba-unified-workbuddy .dsm-workbuddy-pool .sw-track::after{content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:transform .18s;box-shadow:0 1px 3px rgba(0,0,0,.3)}
-.dswba-unified-head .sw input:checked+.sw-track,.dswba-unified-workbuddy .dsm-workbuddy-pool .sw input:checked+.sw-track{background:var(--dswba-brand)}
-.dswba-unified-head .sw input:checked+.sw-track::after,.dswba-unified-workbuddy .dsm-workbuddy-pool .sw input:checked+.sw-track::after{transform:translateX(16px)}
-.dswba-unified-head .sw input:disabled+.sw-track,.dswba-unified-workbuddy .dsm-workbuddy-pool .sw input:disabled+.sw-track{opacity:.4}
-.dswba-unified-head .sw input:disabled,.dswba-unified-workbuddy .dsm-workbuddy-pool .sw input:disabled{cursor:default}
+.dswba-unified-general select,.dswba-unified-general input[type=number]{border:1px solid var(--dswba-border);border-radius:10px;background:var(--dswba-card-strong);padding:5px 8px;font-size:12.5px;color:inherit;max-width:240px}
+.dswba-unified-general .dswba-unified-general-shared,.dswba-unified-general .dswba-unified-general-regions{display:flex;flex-direction:column}
+.dswba-unified-head .sw,.dswba-unified-general .sw,.dswba-unified-workbuddy .dsm-workbuddy-pool .sw{position:relative;display:inline-block;width:38px;height:22px;flex:none;cursor:pointer}
+.dswba-unified-head .sw input,.dswba-unified-general .sw input,.dswba-unified-workbuddy .dsm-workbuddy-pool .sw input{position:absolute;opacity:0;width:0;height:0}
+.dswba-unified-head .sw-track,.dswba-unified-general .sw-track,.dswba-unified-workbuddy .dsm-workbuddy-pool .sw-track{position:absolute;inset:0;border-radius:999px;background:var(--dswba-border-strong,#3a3d45);transition:background .18s}
+.dswba-unified-head .sw-track::after,.dswba-unified-general .sw-track::after,.dswba-unified-workbuddy .dsm-workbuddy-pool .sw-track::after{content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:transform .18s;box-shadow:0 1px 3px rgba(0,0,0,.3)}
+.dswba-unified-head .sw input:checked+.sw-track,.dswba-unified-general .sw input:checked+.sw-track,.dswba-unified-workbuddy .dsm-workbuddy-pool .sw input:checked+.sw-track{background:var(--dswba-brand)}
+.dswba-unified-head .sw input:checked+.sw-track::after,.dswba-unified-general .sw input:checked+.sw-track::after,.dswba-unified-workbuddy .dsm-workbuddy-pool .sw input:checked+.sw-track::after{transform:translateX(16px)}
+.dswba-unified-head .sw input:disabled+.sw-track,.dswba-unified-general .sw input:disabled+.sw-track,.dswba-unified-workbuddy .dsm-workbuddy-pool .sw input:disabled+.sw-track{opacity:.4}
+.dswba-unified-head .sw input:disabled,.dswba-unified-general .sw input:disabled,.dswba-unified-workbuddy .dsm-workbuddy-pool .sw input:disabled{cursor:default}
 .dswba-unified-workbuddy{
   --dswba-border:var(--dsw-alias-border-l2,rgba(128,128,128,.22));
   --dswba-border-soft:var(--dsw-alias-border-l1,rgba(128,128,128,.14));

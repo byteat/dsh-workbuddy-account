@@ -6,19 +6,20 @@
  *
  *   1. ONE `settings.section` and ONE `settings.section.icon`; no old two-page
  *      segmented buttons.
- *   2. ONE daily auto check-in switch row (switch + label + state + description
- *      only) in the same DOM shape as AccountPool's switch, shared by both
- *      regions: toggling posts `/global-checkin/settings`.
+ *   2. ONE daily auto check-in card holding the switch, its state/hint AND the
+ *      two action buttons ("立即全部签到" / "刷新状态"); no separate action row.
  *   3. FOUR shared summary cards with combined totals and a per-region
  *      breakdown — identical labels/structure for both regions.
  *   4. "Refresh status" refreshes BOTH regions in one click.
- *   5. Identical settings merged into ONE "通用设置" block placed lower on the
- *      page; changing a value posts settings once (host applies to both).
- *   6. The 1→2→3 OAuth guide + OAuthSignIn are always visible, with or without
+ *   5. ONE "通用设置" entry above "更多设置": shared keys use one control,
+ *      region-specific keys are marked 国内版 / 国际版 and read/write their own
+ *      region key; duplicated controls are removed from the sub-tabs.
+ *   6. "本池包含的账号" card sits above the "账号池" card; the per-region
+ *      "国际版账号 N 个" card is deleted; check-in history shows both regions
+ *      with region tags.
+ *   7. The 1→2→3 OAuth guide + OAuthSignIn are always visible, with or without
  *      plugin accounts, on both regions.
- *   7. All original WorkBuddy features stay in the DOM.
- *   8. Region tab active state and sub-tab active state are clean (no black
- *      bottom edge), and spacing is compact.
+ *   8. All original WorkBuddy features stay in the DOM; active states are clean.
  */
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
@@ -85,7 +86,7 @@ function regionState(region: 'cn' | 'global', overrides: Record<string, unknown>
   return { ...base, ...overrides }
 }
 
-async function mountUnified(scope = fakeScope(), options: { empty?: boolean } = {}) {
+async function mountUnified(scope = fakeScope(), options: { empty?: boolean, history?: { cn?: any[], global?: any[] } } = {}) {
   const calls: { url: string, init: any }[] = []
   vi.stubGlobal('fetch', vi.fn(async (url: any, init: any) => {
     const target = String(url)
@@ -98,7 +99,7 @@ async function mountUnified(scope = fakeScope(), options: { empty?: boolean } = 
             accounts: [],
             summary: { total: 0, checkedIn: 0, pending: 0, failed: 0, todayCredits: 0, availableCredits: 0, availableCreditsKnown: 0 },
           })
-        : regionState(region)
+        : regionState(region, options.history?.[region] === undefined ? {} : { history: options.history[region] })
     } else if (target.includes('global-checkin/refresh') || target.includes('global-checkin/checkin')) {
       const region = target.includes('region=cn') ? 'cn' : 'global'
       body = { ok: true, run: { summary: { ok: 1, failed: 0, claimed: 0, already: 1, skipped: 0, creditsGained: 0 } }, state: regionState(region) }
@@ -172,7 +173,7 @@ describe('the redesigned single settings page', () => {
     await m.unmount()
   })
 
-  it('renders the daily auto check-in switch in its own row: switch + label + state + description only', async () => {
+  it('puts the two action buttons INSIDE the daily auto check-in switch card', async () => {
     const { m, calls } = await mountUnified()
     const head = m.container.querySelector('.dswba-unified-head')
     const row = m.container.querySelector('.dswba-unified-head-switch')
@@ -182,12 +183,16 @@ describe('the redesigned single settings page', () => {
     expect(head?.parentElement).toBe(row?.parentElement)
     expect(row?.classList.contains('dsm-workbuddy-pool-switchrow')).toBe(true)
     expect(row?.querySelector('label.sw > input[type=checkbox] + span.sw-track')).not.toBeNull()
-    // The switch row holds ONLY switch/label/state/description — no buttons.
-    expect(row?.querySelectorAll('button')).toHaveLength(0)
     expect(row?.textContent).toContain('unified.autoCheckinLabel')
     expect(row?.textContent).toContain('unified.autoCheckinHintGlobal')
     expect(headerSwitch(m.container).checked).toBe(true)
-    // No duplicate check-in switch inside the pool.
+    // Both action buttons are inside the SAME card; no separate action row.
+    expect(m.container.querySelector('.dswba-unified-actions')).toBeNull()
+    expect(row?.querySelectorAll('button')).toHaveLength(2)
+    expect(row?.textContent).toContain('unified.action.checkinAll')
+    expect(row?.textContent).toContain('unified.action.refresh')
+    // No duplicate check-in switch inside the pool settings.
+    expect(m.container.querySelector('.dsm-workbuddy-pool-modebar')).toBeNull()
     expect(Array.from(m.container.querySelectorAll('.dsm-workbuddy-pool-auto-checkin .dsm-workbuddy-pool-switchrow b'))
       .some(b => b.textContent?.includes('row.poolAutoCheckin'))).toBe(false)
 
@@ -233,26 +238,65 @@ describe('the redesigned single settings page', () => {
     await m.unmount()
   })
 
-  it('merges identical settings into one lower "通用设置" block that applies to both regions', async () => {
-    const { m, calls } = await mountUnified()
+  it('merges shared and region-scoped settings into ONE 通用设置 entry ABOVE 更多设置', async () => {
+    const scope = fakeScope({
+      regions: {
+        cn: { enabled: true, pool: { enabled: true, refreshCredentials: true, growthRedeem: false, growthActivity: false, memberAccountIds: [], orderAccountIds: [] } },
+        global: { enabled: true, pool: { enabled: true, refreshCredentials: false, growthRedeem: true, growthActivity: false, memberAccountIds: [], orderAccountIds: [] } },
+      },
+    })
+    const { m, calls } = await mountUnified(scope)
     const general = m.container.querySelector('.dswba-unified-general')
     expect(general).not.toBeNull()
     expect(general?.textContent).toContain('unified.general.title')
     expect(general?.textContent).toContain('unified.general.shared')
-    // One copy of each setting, not one per region.
-    expect(m.container.querySelectorAll('.dswba-unified-general select')).toHaveLength(2)
     expect(m.container.querySelectorAll('.dswba-unified-general')).toHaveLength(1)
-    // The block sits lower on the page than the summary/switch/workbuddy sections.
+    // 通用设置 sits ABOVE the WorkBuddyCard (hence above 更多设置).
     const order = Array.from(m.container.querySelector('.dswba-unified-settings')?.children ?? [])
     const indexOfClass = (cls: string) => order.findIndex(node => node.classList.contains(cls))
-    expect(indexOfClass('dswba-unified-general')).toBeGreaterThan(indexOfClass('dswba-unified-workbuddy'))
-    expect(indexOfClass('dswba-unified-general')).toBeGreaterThan(indexOfClass('dswba-unified-summary'))
-    // Changing the target hour posts ONE shared settings patch (host applies both).
-    const hourSelect = general?.querySelectorAll('select')[0] as HTMLSelectElement
-    await m.choose(hourSelect, '9')
+    expect(indexOfClass('dswba-unified-general')).toBeLessThan(indexOfClass('dswba-unified-workbuddy'))
+    // Shared keys: one select for checkinHour + one for retryMinutes.
+    const shared = general?.querySelector('.dswba-unified-general-shared')
+    expect(shared?.querySelectorAll('select')).toHaveLength(3) // hour, retry, poll interval
+    // Each region-scoped setting has TWO marked controls (国内版 / 国际版).
+    const regionRows = general?.querySelectorAll('.dswba-unified-general-row') ?? []
+    const poolEnabledRow = Array.from(regionRows).find(row => row.textContent?.includes('row.poolEnabled'))
+    expect(poolEnabledRow).toBeDefined()
+    expect(poolEnabledRow?.querySelectorAll('.dswba-unified-general-region-cn')).toHaveLength(1)
+    expect(poolEnabledRow?.querySelectorAll('.dswba-unified-general-region-global')).toHaveLength(1)
+    // Changing a shared check-in setting posts ONE patch (host applies both).
+    const checkinHour = shared?.querySelector('select') as HTMLSelectElement
+    await m.choose(checkinHour, '9')
     const settingsPosts = calls.filter(c => c.url.includes('global-checkin/settings') && c.init?.method === 'POST')
     expect(settingsPosts).toHaveLength(1)
     expect(JSON.parse(String(settingsPosts[0]!.init.body))).toEqual({ checkinHour: 9 })
+    // Duplicates removed from the six sub-tabs.
+    expect(m.container.querySelector('.dsm-workbuddy-pool-settings.dsm-workbuddy-pool-modebar')).toBeNull()
+    expect(m.container.querySelectorAll('#dsm-workbuddy-panel-capabilities .dsm-workbuddy-prefs')).toHaveLength(0)
+    await m.unmount()
+  })
+
+  it('writes region-scoped settings to their own region keys only', async () => {
+    const { m, calls } = await mountUnified(fakeScope({
+      regions: {
+        cn: { enabled: true, pool: { enabled: true, refreshCredentials: true, growthRedeem: false, growthActivity: false, memberAccountIds: [], orderAccountIds: [] } },
+        global: { enabled: true, pool: { enabled: true, refreshCredentials: false, growthRedeem: true, growthActivity: false, memberAccountIds: [], orderAccountIds: [] } },
+      },
+    }))
+    const row = Array.from(m.container.querySelectorAll('.dswba-unified-general-row'))
+      .find(node => node.textContent?.includes('row.poolGrowthRedeem'))
+    expect(row).toBeDefined()
+    const cnToggle = row!.querySelector<HTMLInputElement>('.dswba-unified-general-region-cn input[type=checkbox]')
+    expect(cnToggle?.checked).toBe(false)
+    await m.click(cnToggle!)
+    const saves = calls.filter(c => c.url.includes('/__save') && c.init?.method === 'POST')
+    expect(saves.length).toBeGreaterThan(0)
+    const body = JSON.parse(String(saves[saves.length - 1]!.init.body))
+    expect(body.field).toBe('regions')
+    expect(body.value.cn.pool.growthRedeem).toBe(true)
+    // Only the CN region's key is posted; the sibling region stays untouched.
+    expect(Object.keys(body.value)).toEqual(['cn'])
+    expect(body.value.cn.pool.refreshCredentials).toBe(true)
     await m.unmount()
   })
 
@@ -356,5 +400,44 @@ describe('the redesigned single settings page', () => {
     expect(source).toContain("checkinEngines[region].runCheckin({ trigger: 'manual', accountIds: memberIds })")
     // No separate setInterval daemon for check-in; timers are one-shot setTimeout.
     expect(source).not.toMatch(/setInterval\([^)]*checkin/i)
+  })
+
+  it('puts 「本池包含的账号」 above the 「账号池」 card', async () => {
+    const { m } = await mountUnified()
+    const pool = m.container.querySelector('.dsm-workbuddy-pool')!
+    const children = Array.from(pool.children)
+    const members = children.findIndex(node => node.classList.contains('dsm-workbuddy-pool-members'))
+    const head = children.findIndex(node => node.classList.contains('dsm-workbuddy-pool-head'))
+    expect(members).toBeGreaterThanOrEqual(0)
+    expect(head).toBeGreaterThanOrEqual(0)
+    expect(members).toBeLessThan(head)
+    expect(m.container.textContent).toContain('row.poolMembersTitle')
+    await m.unmount()
+  })
+
+  it('removes the per-region 「国际版账号 N 个」 card', async () => {
+    const { m } = await mountUnified()
+    expect(m.container.querySelector('.dswba-unified-accounts')).toBeNull()
+    expect(m.container.textContent).not.toContain('accounts.count')
+    // Account management is still present in the pool sub-tab.
+    expect(m.container.querySelector('.dsm-workbuddy-pool-table')).not.toBeNull()
+    await m.unmount()
+  })
+
+  it('shows check-in history from BOTH regions with region tags', async () => {
+    const { m } = await mountUnified(fakeScope(), {
+      history: {
+        cn: [{ atMs: 1_700_000_000_000, trigger: 'auto', summary: { claimed: 1, already: 0, failed: 0, creditsGained: 25 } }],
+        global: [{ atMs: 1_700_000_060_000, trigger: 'manual', summary: { claimed: 2, already: 1, failed: 0, creditsGained: 125 } }],
+      },
+    })
+    const card = m.container.querySelector('.dswba-unified-history')
+    expect(card).not.toBeNull()
+    expect(card?.textContent).toContain('unified.history.title')
+    const rows = Array.from(card?.querySelectorAll('.dswba-unified-history-row') ?? [])
+    expect(rows).toHaveLength(2)
+    expect(rows[0]?.textContent).toContain('unified.region.global')
+    expect(rows[1]?.textContent).toContain('unified.region.cn')
+    await m.unmount()
   })
 })

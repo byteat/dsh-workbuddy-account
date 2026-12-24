@@ -1,0 +1,280 @@
+/**
+ * The single "通用设置" entry shared by the domestic and international regions.
+ *
+ * Two storage contracts, ONE place on the page:
+ *   - shared keys (top-level settings and `/global-checkin/settings`): one
+ *     control, both regions read and write the same key;
+ *   - region-scoped keys (`regions.cn.*` vs `regions.global.*`): one row per
+ *     setting with two explicitly marked controls (国内版 / 国际版), each
+ *     reading and writing ONLY its own region's key.
+ *
+ * All writes reuse the existing verified helpers from `account-selection.ts`,
+ * so the Host's validation, contention handling and read-back checks stay the
+ * same as on the original sub-pages.
+ *
+ * @module dsh-workbuddy-account/client/GeneralSettings
+ */
+
+import { createElement as h } from 'react'
+import {
+  cliBridgeEnabledOf,
+  pollIntervalMsOf,
+  sidebarPanelEnabledOf,
+  upstreamSwitchOf,
+  webSearchEnabledOf,
+  writeCliBridgeEnabled,
+  writePollIntervalMs,
+  writePoolPreferences,
+  writeRegionCreditsShown,
+  writeRegionEnabled,
+  writeRegionImageToolEnabled,
+  writeRegionNewModelsShown,
+  writeSidebarPanelEnabled,
+  writeUpstreamSwitch,
+  writeWebSearchEnabled,
+  sessionTitleOf,
+} from './account-selection.ts'
+import type { WorkBuddyAccountScope, UpstreamSwitchField } from './account-selection.ts'
+import { C, selectStyle, subStyle } from './GlobalCheckinPanel.tsx'
+import { PROBE_INPUT_TOKEN_CHOICES } from '../probe.ts'
+import {
+  WORKBUDDY_POLL_INTERVALS_MS,
+  nextRegionCreditsShown,
+  regionEnabledOf,
+  nextRegionEnabled,
+  nextRegionImageToolEnabled,
+  nextRegionNewModelsShown,
+  regionImageToolEnabledOf,
+  regionNewModelsShownOf,
+  regionsMapOf,
+} from '../status-paths.ts'
+import type { WorkBuddyWebRegion } from '../status-paths.ts'
+
+export interface GeneralSettingsProps {
+  t: (key: string, params?: Record<string, unknown>) => string
+  ct: (key: string, params?: Record<string, unknown>) => string
+  settingsScope?: WorkBuddyAccountScope
+  checkinState: any
+  /** Per-region catalogs for the test-target-model pickers. */
+  catalogByRegion: Partial<Record<WorkBuddyWebRegion, readonly { id: string, name: string, creditMultiplier?: number }[]>>
+  /** Shared check-in settings (checkinHour / retryMinutes) go through the engine route. */
+  onCheckinSettings: (patch: Record<string, unknown>) => void
+  onChanged: () => void
+  onError: (message: string) => void
+  busy: boolean
+  loading: boolean
+}
+
+const REGIONS: readonly WorkBuddyWebRegion[] = ['cn', 'global']
+
+function regionSlot(value: unknown, region: WorkBuddyWebRegion): Record<string, unknown> {
+  const slot = regionsMapOf(value)[region]
+  return slot !== null && typeof slot === 'object' && !Array.isArray(slot)
+    ? slot as Record<string, unknown> : {}
+}
+
+function regionPoolPrefs(value: unknown, region: WorkBuddyWebRegion) {
+  const pool = regionSlot(value, region)['pool']
+  const p = pool !== null && typeof pool === 'object' && !Array.isArray(pool)
+    ? pool as Record<string, unknown> : {}
+  return {
+    enabled: p['enabled'] === true,
+    targetModelId: typeof p['targetModelId'] === 'string' ? p['targetModelId'] : '',
+    probeInputTokens: typeof p['probeInputTokens'] === 'number' ? p['probeInputTokens'] : 0,
+    memberAccountIds: Array.isArray(p['memberAccountIds']) ? p['memberAccountIds'].filter((id): id is string => typeof id === 'string') : [],
+    creditFloor: typeof p['creditFloor'] === 'number' ? p['creditFloor'] : 0,
+    orderAccountIds: Array.isArray(p['orderAccountIds']) ? p['orderAccountIds'].filter((id): id is string => typeof id === 'string') : [],
+    refreshCredentials: p['refreshCredentials'] !== false,
+    growthRedeem: p['growthRedeem'] === true,
+    growthActivity: p['growthActivity'] === true,
+  }
+}
+
+export function GeneralSettings(props: GeneralSettingsProps) {
+  const { t, ct, settingsScope, checkinState, catalogByRegion, onCheckinSettings, onChanged, onError, busy, loading } = props
+  const config = settingsScope?.getSnapshot().value
+  const disabled = busy || loading || settingsScope === undefined
+  const settings = (checkinState && checkinState.settings) || { autoCheckin: true, checkinHour: 8, retryMinutes: 30 }
+
+  const commit = async (run: () => Promise<void>): Promise<void> => {
+    if (settingsScope === undefined || disabled) return
+    try {
+      await run()
+      onChanged()
+    } catch (error: unknown) {
+      onError(error instanceof Error ? error.message : String(error))
+    }
+  }
+
+  const patchPool = (region: WorkBuddyWebRegion, patch: Partial<ReturnType<typeof regionPoolPrefs>>) =>
+    commit(async () => {
+      if (settingsScope === undefined) return
+      const current = regionPoolPrefs(settingsScope.getSnapshot().value, region)
+      await writePoolPreferences(settingsScope, region, { ...current, ...patch })
+    })
+
+  const patchRegionSlot = <T,>(
+    region: WorkBuddyWebRegion,
+    writer: (scope: WorkBuddyAccountScope, region: WorkBuddyWebRegion, value: T, slot: Record<string, unknown>) => Promise<void>,
+    next: (value: unknown, region: WorkBuddyWebRegion, field: T) => Record<string, unknown>,
+    field: T,
+  ) => commit(async () => {
+    if (settingsScope === undefined) return
+    const current = settingsScope.getSnapshot().value
+    await writer(settingsScope, region, field, next(current, region, field))
+  })
+
+  const row = (key: string, label: string, hint: string, controls: ReturnType<typeof h>[]) =>
+    h('div', { key, className: 'dswba-unified-general-row', style: { display: 'flex', flexDirection: 'column', gap: 6, padding: '8px 0', borderTop: `1px solid ${C.borderSoft}` } },
+      h('div', null,
+        h('div', { style: { fontSize: 13, fontWeight: 550 } }, label),
+        h('div', { style: Object.assign({}, subStyle, { marginTop: 2 }) }, hint),
+      ),
+      h('div', { className: 'dswba-unified-general-controls', style: { display: 'flex', gap: 16, flexWrap: 'wrap', alignItems: 'center' } }, controls),
+    )
+
+  const toggle = (label: string, checked: boolean, onChange: (next: boolean) => void, key: string) =>
+    h('span', {
+      key,
+      className: 'dswba-unified-general-toggle dsm-workbuddy-pool-switchrow',
+      style: { display: 'inline-flex', alignItems: 'center', gap: 8, cursor: disabled ? 'default' : 'pointer' },
+    },
+      h('label', { className: 'sw' },
+        h('input', {
+          type: 'checkbox',
+          checked,
+          disabled,
+          onChange: (event: { currentTarget: { checked: boolean } }) => onChange(event.currentTarget.checked),
+        }),
+        h('span', { className: 'sw-track' }),
+      ),
+      h('span', { style: { fontSize: 12.5, fontWeight: 550 } }, label),
+    )
+
+  /** One control per region, each tagged and bound to its own region key. */
+  const regionToggle = (label: string, key: (region: WorkBuddyWebRegion) => boolean, onChange: (region: WorkBuddyWebRegion, next: boolean) => void, id: string) =>
+    row(id, label, t('unified.general.regionHint'), REGIONS.map(region =>
+      h('span', { key: region, className: `dswba-unified-general-region dswba-unified-general-region-${region}`, style: { display: 'inline-flex', alignItems: 'center', gap: 6 } },
+        h('span', { className: 'dswba-unified-general-tag', style: { fontSize: 11, fontWeight: 600, color: region === 'cn' ? C.brand : C.green } },
+          region === 'cn' ? t('unified.region.cn') : t('unified.region.global')),
+        toggle(t('unified.general.enable'), key(region), next => onChange(region, next), `${id}-${region}`),
+      )))
+
+  // ---- Shared keys: one control, both regions read/write the same key ----
+  const sharedRows = [
+    row('checkinHour', ct('settings.hour'), ct('settings.hourHint'), [
+      h('select', {
+        key: 'checkinHour',
+        value: settings.checkinHour,
+        disabled,
+        onChange: (event: { currentTarget: { value: string } }) => onCheckinSettings({ checkinHour: Number(event.currentTarget.value) }),
+        style: selectStyle,
+        'aria-label': ct('settings.hour'),
+      }, Array.from({ length: 24 }, (_, hour) => h('option', { key: hour, value: hour }, `${String(hour).padStart(2, '0')}:00`))),
+    ]),
+    row('retryMinutes', ct('settings.retry'), ct('settings.retryHint'), [
+      h('select', {
+        key: 'retryMinutes',
+        value: settings.retryMinutes,
+        disabled,
+        onChange: (event: { currentTarget: { value: string } }) => onCheckinSettings({ retryMinutes: Number(event.currentTarget.value) }),
+        style: selectStyle,
+        'aria-label': ct('settings.retry'),
+      }, [10, 30, 60, 120].map(minutes => h('option', { key: minutes, value: minutes }, ct('settings.minutes', { n: minutes })))),
+    ]),
+    row('sharedSwitches', t('unified.general.sharedTitle'), t('unified.general.sharedHint'), [
+      toggle(t('row.cliBridgeLabel'), cliBridgeEnabledOf(config), next => void commit(() => writeCliBridgeEnabled(settingsScope!, next)), 'cliBridge'),
+      toggle(t('row.webSearchLabel'), webSearchEnabledOf(config), next => void commit(() => writeWebSearchEnabled(settingsScope!, next)), 'webSearch'),
+      toggle(t('row.sidebarPanelLabel'), sidebarPanelEnabledOf(config), next => void commit(() => writeSidebarPanelEnabled(settingsScope!, next)), 'sidebarPanel'),
+      toggle(t('row.usageIdentityLabel'), upstreamSwitchOf(config, 'usageIdentity'), next => void commit(() => writeUpstreamSwitch(settingsScope!, 'usageIdentity', next)), 'usageIdentity'),
+      toggle(t('row.keepPromptLastLabel'), upstreamSwitchOf(config, 'keepPromptLast'), next => void commit(() => writeUpstreamSwitch(settingsScope!, 'keepPromptLast', next)), 'keepPromptLast'),
+      toggle(t('row.sessionTitleLabel'), sessionTitleOf(config).enabled, next => void commit(() => writeUpstreamSwitch(settingsScope!, 'sessionTitle', { ...sessionTitleOf(settingsScope!.getSnapshot().value), enabled: next })), 'sessionTitle'),
+      toggle(t('row.dropAllThinkingLabel'), upstreamSwitchOf(config, 'dropAllThinking'), next => void commit(() => writeUpstreamSwitch(settingsScope!, 'dropAllThinking', next)), 'dropAllThinking'),
+    ]),
+    row('pollInterval', t('row.pollIntervalLabel'), t('row.pollIntervalHint'), [
+      h('select', {
+        key: 'pollInterval',
+        value: String(pollIntervalMsOf(config)),
+        disabled,
+        style: selectStyle,
+        'aria-label': t('row.pollIntervalLabel'),
+        onChange: (event: { currentTarget: { value: string } }) => void commit(() => writePollIntervalMs(settingsScope!, Number(event.currentTarget.value))),
+      }, WORKBUDDY_POLL_INTERVALS_MS.map(ms => h('option', { key: ms, value: ms }, `${Math.round(ms / 60_000)} min`))),
+    ]),
+  ]
+
+  // ---- Region-scoped keys: one entry, two explicitly marked controls ----
+  const regionRows = [
+    regionToggle(t('row.poolEnabled'), r => regionPoolPrefs(config, r).enabled, (r, v) => void patchPool(r, { enabled: v }), 'poolEnabled'),
+    regionToggle(t('row.poolRefreshCredentials'), r => regionPoolPrefs(config, r).refreshCredentials, (r, v) => void patchPool(r, { refreshCredentials: v }), 'refreshCredentials'),
+    regionToggle(t('row.poolGrowthRedeem'), r => regionPoolPrefs(config, r).growthRedeem, (r, v) => void patchPool(r, { growthRedeem: v }), 'growthRedeem'),
+    regionToggle(t('row.poolGrowthActivity'), r => regionPoolPrefs(config, r).growthActivity, (r, v) => void patchPool(r, { growthActivity: v }), 'growthActivity'),
+    regionToggle(t('row.imageToolLabel'), r => regionImageToolEnabledOf(config, r), (r, v) => void patchRegionSlot(r, writeRegionImageToolEnabled, nextRegionImageToolEnabled, v), 'imageTool'),
+    regionToggle(t('row.showNewModels'), r => regionNewModelsShownOf(config, r), (r, v) => void patchRegionSlot(r, writeRegionNewModelsShown, nextRegionNewModelsShown, v), 'showNewModels'),
+    regionToggle(t('unified.general.provider'), r => regionEnabledOf(config, r), (r, v) => void patchRegionSlot(r, writeRegionEnabled, nextRegionEnabled, v), 'providerEnabled'),
+    row('targetModel', t('row.poolTargetLabel'), t('row.poolTargetHint'), REGIONS.map(region => {
+      const current = regionPoolPrefs(config, region).targetModelId
+      const catalog = catalogByRegion[region] ?? []
+      const options = catalog.some(model => model.id === current) || current === ''
+        ? catalog : [...catalog, { id: current, name: current }]
+      return h('span', { key: region, className: `dswba-unified-general-region dswba-unified-general-region-${region}`, style: { display: 'inline-flex', alignItems: 'center', gap: 6 } },
+        h('span', { className: 'dswba-unified-general-tag', style: { fontSize: 11, fontWeight: 600, color: region === 'cn' ? C.brand : C.green } },
+          region === 'cn' ? t('unified.region.cn') : t('unified.region.global')),
+        h('select', {
+          value: current,
+          disabled,
+          style: selectStyle,
+          'aria-label': `${region} ${t('row.poolTargetLabel')}`,
+          onChange: (event: { currentTarget: { value: string } }) => void patchPool(region, { targetModelId: event.currentTarget.value }),
+        },
+          h('option', { value: '' }, t('row.poolTargetAutoOption')),
+          ...options.map(model => h('option', { key: model.id, value: model.id },
+            model.creditMultiplier === undefined ? model.name : `${model.name} (x${model.creditMultiplier.toFixed(2)})`))),
+      )
+    })),
+    row('probeSize', t('row.poolProbeSizeLabel'), t('row.poolProbeSizeHint'), REGIONS.map(region =>
+      h('span', { key: region, className: `dswba-unified-general-region dswba-unified-general-region-${region}`, style: { display: 'inline-flex', alignItems: 'center', gap: 6 } },
+        h('span', { className: 'dswba-unified-general-tag', style: { fontSize: 11, fontWeight: 600, color: region === 'cn' ? C.brand : C.green } },
+          region === 'cn' ? t('unified.region.cn') : t('unified.region.global')),
+        h('select', {
+          value: String(regionPoolPrefs(config, region).probeInputTokens),
+          disabled,
+          style: selectStyle,
+          'aria-label': `${region} ${t('row.poolProbeSizeLabel')}`,
+          onChange: (event: { currentTarget: { value: string } }) => void patchPool(region, { probeInputTokens: Number.parseInt(event.currentTarget.value, 10) || 0 }),
+        },
+          h('option', { value: '0' }, t('row.poolProbeSizeDefault')),
+          ...PROBE_INPUT_TOKEN_CHOICES.map(tokens => h('option', { key: tokens, value: String(tokens) },
+            t('row.poolProbeSizeOption', { tokens: String(tokens / 1000) })))),
+      ))),
+    row('creditFloor', t('row.poolCreditFloorLabel'), t('row.poolCreditFloorHint'), REGIONS.map(region =>
+      h('span', { key: region, className: `dswba-unified-general-region dswba-unified-general-region-${region}`, style: { display: 'inline-flex', alignItems: 'center', gap: 6 } },
+        h('span', { className: 'dswba-unified-general-tag', style: { fontSize: 11, fontWeight: 600, color: region === 'cn' ? C.brand : C.green } },
+          region === 'cn' ? t('unified.region.cn') : t('unified.region.global')),
+        h('input', {
+          className: 'dsm-workbuddy-pool-num',
+          type: 'number',
+          min: '0',
+          step: '1',
+          value: String(regionPoolPrefs(config, region).creditFloor),
+          disabled,
+          'aria-label': `${region} ${t('row.poolCreditFloorLabel')}`,
+          onChange: (event: { currentTarget: { value: string } }) => {
+            const n = Number.parseInt(event.currentTarget.value, 10)
+            void patchPool(region, { creditFloor: Number.isFinite(n) && n > 0 ? n : 0 })
+          },
+        }),
+      ))),
+  ]
+
+  return h(
+    'div',
+    { className: 'dswba-unified-general', style: { display: 'flex', flexDirection: 'column', gap: 6, border: `1px solid ${C.border}`, borderRadius: 14, background: C.card, padding: '12px 14px' } },
+    h('div', { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' } },
+      h('div', { style: { fontSize: 14, fontWeight: 600 } }, t('unified.general.title')),
+      h('div', { style: Object.assign({}, subStyle, { fontSize: 12 }) }, t('unified.general.shared')),
+    ),
+    h('div', { className: 'dswba-unified-general-shared' }, ...sharedRows),
+    h('div', { className: 'dswba-unified-general-regions' }, ...regionRows),
+  )
+}

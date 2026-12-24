@@ -282,6 +282,8 @@ export interface AccountPoolProps {
    * 开关，只保留提示与运行状态；草稿与保存语义仍完全由本组件拥有。
    */
   autoCheckinHoisted?: boolean
+  /** Shared settings are hoisted into the unified 通用设置 block. */
+  generalSettingsHoisted?: boolean
   /** 把草稿开关状态报给页头，供提升后的同形开关显示与标「未保存」。 */
   onAutoCheckinDraft?: (state: { checked: boolean, dirty: boolean, disabled: boolean }) => void
   /**
@@ -383,7 +385,7 @@ function formatClock(value: number): string {
 export function AccountPool(props: AccountPoolProps): ReturnType<typeof h> | null {
   const { t, region, pool, settingsScope, siblingBusy, onBusyChange, onSaved, onRefresh, onRescan, rescanning, onSelectAccount, selectingAccount, accountTools } = props
   const { deviceMode, deviceProfiles, deviceDerived, onDeviceModeChange, onSaveDeviceProfile, realTier } = props
-  const { autoCheckinHoisted, onAutoCheckinDraft, onAutoCheckinDraftControl } = props
+  const { autoCheckinHoisted, generalSettingsHoisted, onAutoCheckinDraft, onAutoCheckinDraftControl } = props
   /**
    * 「真实值」能不能用。`undefined`（老 Host 没这一项）必须落到 `true`——读不到就
    * 禁用等于替用户取消一个可能可用的功能。
@@ -1576,272 +1578,8 @@ export function AccountPool(props: AccountPoolProps): ReturnType<typeof h> | nul
           hint: t('row.veilHintList'),
         })
       : null,
-    // The header is the title plus ONE answer to "who is serving?".
-    //
-    // The subtitle ("4 accounts in this region · target model X") and the
-    // paragraph beside the badge are both GONE. Neither was wrong, but both
-    // stated things the rest of the block already shows: the account count is
-    // the member table's row count, and the target model is the value of the
-    // 「target test model」 control right below — including where that value came
-    // from. Two extra lines of prose above the first control is a lot of reading
-    // before anything can be acted on.
-    h('div', { className: 'dsm-workbuddy-pool-head' },
-      h('h3', { className: 'dsm-workbuddy-pool-title' }, t('row.poolTitle')),
-      // The free-model quota caveat, in the gap beside the heading (moved here
-      // on request; before that it sat under the region pair, and briefly above
-      // the model list).
-      //
-      // WHY BESIDE THE HEADING. It is a CAVEAT that applies to the whole tab —
-      // every account below serves the same gateways, so the limit is a property
-      // of the panel rather than of one row, one account or one model. Sitting
-      // on the heading's own line makes it read as a note ON this section
-      // instead of as a paragraph that interrupts whatever follows it. It is the
-      // space that was empty anyway: the heading is short and the serving-account
-      // badge is pushed to the right edge.
-      //
-      // BOLD, and deliberately not an error banner: it corrects the assumption
-      // that ×0 means unlimited (issue #56), and the behaviour it states is
-      // normal product behaviour rather than a failure.
-      h('p', { className: 'dsm-workbuddy-free-quota-warn' }, t('row.tabFreeQuotaWarn')),
-      // One slot, not two. With the pool off this is the picker — the name is
-      // there because the control carries it, so a badge repeating it would be
-      // the same fact twice in one row of pixels. With the pool on there is
-      // nothing to pick, so the slot falls back to the badge: the pool's whole
-      // job is deciding who gets billed, and a row tint alone answers "who is it
-      // right now" only for someone already looking.
-      manualPicker !== null
-        ? manualPicker
-        : currentName === undefined
-          ? null
-          : h('span', { className: 'dsm-workbuddy-pool-current-badge' },
-              t('row.poolCurrentHeader', { account: currentName })),
-    ),
-
-    // The mode switch, FIRST.
-    //
-    // It used to live at the bottom of the panel, inside the settings card —
-    // about 400px below the batch buttons it governs, and below the table whose
-    // every column changes meaning with it (「未入池」 only matters when the pool
-    // is what picks). This page has exactly two modes, "the plugin picks" and
-    // "you pick"; the control that selects between them has to come before the
-    // mode-specific controls, not after all of them.
-    //
-    // It deliberately keeps the `dsm-workbuddy-pool-settings` class: that is the
-    // settings-GROUP style (bordered, stacked rows), and the component tests
-    // locate the pool switch as the first checkbox inside it.
-    h('div', { className: 'dsm-workbuddy-pool-settings dsm-workbuddy-pool-modebar' },
-      h('div', { className: 'dsm-workbuddy-pool-modebar-row' },
-        h('label', { className: 'sw' },
-          h('input', {
-            type: 'checkbox',
-            checked: active.enabled,
-            disabled: !canEditPool,
-            onChange: (event: { currentTarget: { checked: boolean } }) => {
-              const next = event.currentTarget.checked
-              editDraft(current => ({ ...current, enabled: next }))
-            },
-          }),
-          h('span', { className: 'sw-track' }),
-        ),
-        h('b', { className: 'dsm-workbuddy-pool-modebar-label' }, t('row.poolEnabled')),
-        // The RUNNING mode, not the draft: the switch shows the pending edit and
-        // the dirty chip beside it says the edit is pending, so this chip is free
-        // to answer the different question — "what is the pool doing right now?".
-        // Reading the draft here would label the page 「自动挑号」 while the saved
-        // pool was still off and the manual picker below was still in charge,
-        // which is the "shows A, bills B" trap this section keeps guarding
-        // against (see `poolRunning`).
-        h('span', { className: 'dsm-workbuddy-pool-modebar-state' },
-          poolRunning ? t('row.poolModeAuto') : t('row.poolModeManual')),
-        // Unsaved state sits beside the switch because the switch is the first
-        // thing a user can dirty. It used to sit on the settings card's heading,
-        // i.e. below everything it warned about.
-        dirty ? h('span', { className: 'dsm-workbuddy-pool-dirty' }, t('row.poolDirty')) : null,
-      ),
-      // ONE line, and only one: the same paragraph used to appear twice — once
-      // under the batch buttons and again under the switch at the bottom — which
-      // read as a developer comment that had leaked into the page, and made the
-      // page look longer than it is. The ranking rules it used to summarise have
-      // their own disclosure in the member block, where the ordering is actually
-      // edited; a second copy here would be the same duplication in a new place.
-      h('p', { className: 'dsm-workbuddy-pool-note' }, t('row.poolEnabledHint')),
-
-      // THE AUTOMATIC CHECK-IN (issue #191).
-      //
-      // Beside the pool switch because it is the same kind of decision — "the
-      // plugin may act on these accounts by itself" — and because the accounts
-      // it acts on are exactly the ones checked below it. Only on a region with
-      // a check-in at all: the international gateway has none, and offering a
-      // switch whose only outcome is a predictable refusal is worse than
-      // omitting it.
-      pool.checkinSupported
-        ? h('div', { className: 'dsm-workbuddy-pool-auto-checkin' },
-            // The SAME DOM shape as the pool switch above: a row that holds
-            // `label.sw` (the switch itself) and its text as siblings.
-            //
-            // Two defects are fixed together here, and the second was invisible
-            // in the screenshot because the first made the controls different
-            // sizes anyway:
-            //
-            //  1. The label carried the mode BAR class — the one that styles the
-            //     WHOLE tinted bar (12px/14px padding, brand gradient, its own
-            //     border and radius). So the check-in switch was drawn as a
-            //     second, nested card inside the bar's card: a smaller switch in a
-            //     darker box, with a deep gap above it.
-            //  2. Even once the card class was gone, the switch was
-            //     `span.sw > input + span.sw-track` while the pool switch is
-            //     `label.sw > input + span.sw-track`. The `.sw` rule carries the
-            //     38x22 box, so on the span it LOOKED right while the outer label
-            //     stayed an unstyled second click surface — the two switches then
-            //     differed in what responded to a click.
-            //
-            // Mirroring the pool switch exactly is the fix that cannot drift: one
-            // shape, one set of classes, one click target.
-            autoCheckinHoisted
-              ? null
-              : h('div', { className: 'dsm-workbuddy-pool-switchrow' },
-                  h('label', { className: 'sw' },
-                    h('input', {
-                      type: 'checkbox',
-                      checked: active.autoCheckin,
-                      disabled: !canEditPool,
-                      onChange: (event: { currentTarget: { checked: boolean } }) => {
-                        const next = event.currentTarget.checked
-                        editDraft(current => ({ ...current, autoCheckin: next }))
-                      },
-                    }),
-                    h('span', { className: 'sw-track' }),
-                  ),
-                  h('b', { className: 'dsm-workbuddy-pool-modebar-label' }, t('row.poolAutoCheckin')),
-                ),
-            h('p', { className: 'dsm-workbuddy-pool-note' }, t('row.poolAutoCheckinHint')),
-            // The status line, and ONLY when the switch is on and the runner has
-            // something to report. Absent `autoCheckinToday` means "nothing has
-            // run", which is different from "ran and found nothing to do" — the
-            // card must not print "0 of 0" for the first case.
-            autoCheckinStatus,
-          )
-        : null,
-      // CREDENTIAL RENEWAL: a PEER of the three reward jobs, not a sub-option of
-      // any of them. The reward jobs all target consumer accounts (an enterprise
-      // account has no check-in — that is exactly what `enterprise` in the auth
-      // store means), while renewal is about keeping a credential sendable, which
-      // every renewable pool member needs; desktop/import credentials stay
-      // read-only while unknown legacy records are renewable. Its own clock, so it also keeps running on days when
-      // every reward was already settled. Off disables EARLY refresh on every
-      // path of this region (the background pass and use-driven hand-outs
-      // alike); an expired plugin login still refreshes on demand when next used.
-      // Same DOM shape and the same "draft until Save" rule keep the four
-      // switches one visual family.
-      h('div', { className: 'dsm-workbuddy-pool-auto-checkin' },
-        h('div', { className: 'dsm-workbuddy-pool-switchrow' },
-          h('label', { className: 'sw' },
-            h('input', {
-              type: 'checkbox',
-              checked: active.refreshCredentials,
-              disabled: !canEditPool,
-              onChange: (event: { currentTarget: { checked: boolean } }) => {
-                const next = event.currentTarget.checked
-                editDraft(current => ({ ...current, refreshCredentials: next }))
-              },
-            }),
-            h('span', { className: 'sw-track' }),
-          ),
-          h('b', { className: 'dsm-workbuddy-pool-modebar-label' }, t('row.poolRefreshCredentials')),
-        ),
-        h('p', { className: 'dsm-workbuddy-pool-note' }, t('row.poolRefreshCredentialsHint')),
-      ),
-      // GROWTH CENTER (issue #286): two opt-in background jobs, BOTH regions.
-      // Same DOM shape as the check-in switch, same "draft until Save" rule. Kept
-      // separate from check-in because the growth API exists in both regions —
-      // the international account has no check-in but DOES have these rewards.
-      h('div', { className: 'dsm-workbuddy-pool-auto-checkin' },
-        h('div', { className: 'dsm-workbuddy-pool-switchrow' },
-          h('label', { className: 'sw' },
-            h('input', {
-              type: 'checkbox',
-              checked: active.growthRedeem,
-              disabled: !canEditPool,
-              onChange: (event: { currentTarget: { checked: boolean } }) => {
-                // Capture the value synchronously: React nulls `currentTarget`
-                // before the queued editDraft updater runs. Reading it inside
-                // the updater throws "Cannot read properties of null (checked)".
-                const next = event.currentTarget.checked
-                editDraft(current => ({ ...current, growthRedeem: next }))
-              },
-            }),
-            h('span', { className: 'sw-track' }),
-          ),
-          h('b', { className: 'dsm-workbuddy-pool-modebar-label' }, t('row.poolGrowthRedeem')),
-        ),
-        h('p', { className: 'dsm-workbuddy-pool-note' }, t('row.poolGrowthRedeemHint')),
-        h('div', { className: 'dsm-workbuddy-pool-switchrow' },
-          h('label', { className: 'sw' },
-            h('input', {
-              type: 'checkbox',
-              checked: active.growthActivity,
-              disabled: !canEditPool,
-              onChange: (event: { currentTarget: { checked: boolean } }) => {
-                const next = event.currentTarget.checked
-                editDraft(current => ({ ...current, growthActivity: next }))
-              },
-            }),
-            h('span', { className: 'sw-track' }),
-          ),
-          h('b', { className: 'dsm-workbuddy-pool-modebar-label' }, t('row.poolGrowthActivity')),
-        ),
-        h('p', { className: 'dsm-workbuddy-pool-note' }, t('row.poolGrowthActivityHint')),
-      ),
-    ),
-
-    // "In use" and "in the pool" are orthogonal, and the row cannot say both
-    // without looking self-contradictory: a green 「当前使用」 badge next to a grey
-    // 「未入池」 on the same line, under a count of 「已选 0 / 1」, reads as a bug.
-    // It is not — the account is serving right now and is not a rotation member —
-    // but the explanation has to exist SOMEWHERE, so it goes here, in one line,
-    // only in the state that needs it.
-    poolRunning && currentAccount !== undefined && !effectiveMembers.includes(currentAccount.accountId)
-      ? h('p', { className: 'dsm-workbuddy-pool-note dsm-workbuddy-pool-serving-note' },
-          t('row.poolServingOutside', { account: currentName ?? '' }))
-      : null,
-
-    // The manual picker is NOT here any more: it moved into the header line,
-    // where it shares one slot with the 「current: X」 badge (see `manualPicker`).
-    // Two controls, one question — stating "who serves" in the title row and
-    // again in a row of its own further down was the third repetition of the
-    // same account name on one screen.
-
-    // (The long "what the switch does" paragraph that used to stand here is
-    // gone: the same text was rendered twice on one screen — here and under the
-    // settings card's switch — and the switch it explained is now the first
-    // control on the page, with a one-line hint beside it.)
-
-    // Failover needs somewhere to go. With every member measured unusable (or
-    // none checked at all) a failure is reported instead of retried, so say so
-    // rather than leaving the user to infer it from a failed request.
-    //
-    // TWO verdicts, and the difference is the whole point of issue #64. When
-    // every member is blocked by the SAME model, the generic "no usable account"
-    // sentence names the wrong suspect: the accounts are healthy, and the user's
-    // first instinct — switch accounts — is the one action that cannot help.
-    // The model-wide branch is checked FIRST so it wins; the generic one stays
-    // for the mixed and account-level cases it describes correctly.
-    // ...
-    // Gated on "there ARE members": with nothing checked, "no usable account"
-    // names the wrong cause and sends the user hunting for a blocked account
-    // when the actual fix is to tick a box. That case now gets the inline hint
-    // beside the batch buttons instead.
-    poolRunning && effectiveMembers.length > 0 && usable.length === 0
-      ? allMembersBlockedByModel(pool?.accounts ?? [], effectiveMembers, active.memberAccountIds)
-        ? h('p', { className: 'dsm-workbuddy-pool-warn', role: 'status' },
-            `${t('row.poolModelWideBusy')} ${t('row.poolModelWideBusyHint')}`)
-        : h('p', { className: 'dsm-workbuddy-pool-warn', role: 'status' },
-            `${t('row.poolNoCandidate')} ${t('row.poolNoCandidateHint')}`)
-      : null,
-
-    // Membership is chosen here, explicitly. The header carries the select-all
-    // control so "include everything" is one click, while the default stays
-    // empty — checking nothing must never silently mean "all of them".
+    // 「本池包含的账号」 sits ABOVE the 「账号池」 card: membership, batch
+    // actions and the account table are the primary working area.
     h('div', { className: 'dsm-workbuddy-pool-members' },
       h('div', { className: 'dsm-workbuddy-pool-members-head' },
         h('div', null,
@@ -2168,6 +1906,273 @@ export function AccountPool(props: AccountPoolProps): ReturnType<typeof h> | nul
         : null,
     ),
 
+    // The header is the title plus ONE answer to "who is serving?".
+    //
+    // The subtitle ("4 accounts in this region · target model X") and the
+    // paragraph beside the badge are both GONE. Neither was wrong, but both
+    // stated things the rest of the block already shows: the account count is
+    // the member table's row count, and the target model is the value of the
+    // 「target test model」 control right below — including where that value came
+    // from. Two extra lines of prose above the first control is a lot of reading
+    // before anything can be acted on.
+    h('div', { className: 'dsm-workbuddy-pool-head' },
+      h('h3', { className: 'dsm-workbuddy-pool-title' }, t('row.poolTitle')),
+      // The free-model quota caveat, in the gap beside the heading (moved here
+      // on request; before that it sat under the region pair, and briefly above
+      // the model list).
+      //
+      // WHY BESIDE THE HEADING. It is a CAVEAT that applies to the whole tab —
+      // every account below serves the same gateways, so the limit is a property
+      // of the panel rather than of one row, one account or one model. Sitting
+      // on the heading's own line makes it read as a note ON this section
+      // instead of as a paragraph that interrupts whatever follows it. It is the
+      // space that was empty anyway: the heading is short and the serving-account
+      // badge is pushed to the right edge.
+      //
+      // BOLD, and deliberately not an error banner: it corrects the assumption
+      // that ×0 means unlimited (issue #56), and the behaviour it states is
+      // normal product behaviour rather than a failure.
+      h('p', { className: 'dsm-workbuddy-free-quota-warn' }, t('row.tabFreeQuotaWarn')),
+      // One slot, not two. With the pool off this is the picker — the name is
+      // there because the control carries it, so a badge repeating it would be
+      // the same fact twice in one row of pixels. With the pool on there is
+      // nothing to pick, so the slot falls back to the badge: the pool's whole
+      // job is deciding who gets billed, and a row tint alone answers "who is it
+      // right now" only for someone already looking.
+      manualPicker !== null
+        ? manualPicker
+        : currentName === undefined
+          ? null
+          : h('span', { className: 'dsm-workbuddy-pool-current-badge' },
+              t('row.poolCurrentHeader', { account: currentName })),
+    ),
+
+    // The mode switch, FIRST.
+    //
+    // It used to live at the bottom of the panel, inside the settings card —
+    // about 400px below the batch buttons it governs, and below the table whose
+    // every column changes meaning with it (「未入池」 only matters when the pool
+    // is what picks). This page has exactly two modes, "the plugin picks" and
+    // "you pick"; the control that selects between them has to come before the
+    // mode-specific controls, not after all of them.
+    //
+    // It deliberately keeps the `dsm-workbuddy-pool-settings` class: that is the
+    // settings-GROUP style (bordered, stacked rows), and the component tests
+    // locate the pool switch as the first checkbox inside it.
+    generalSettingsHoisted === true ? null :
+    h('div', { className: 'dsm-workbuddy-pool-settings dsm-workbuddy-pool-modebar' },
+      h('div', { className: 'dsm-workbuddy-pool-modebar-row' },
+        h('label', { className: 'sw' },
+          h('input', {
+            type: 'checkbox',
+            checked: active.enabled,
+            disabled: !canEditPool,
+            onChange: (event: { currentTarget: { checked: boolean } }) => {
+              const next = event.currentTarget.checked
+              editDraft(current => ({ ...current, enabled: next }))
+            },
+          }),
+          h('span', { className: 'sw-track' }),
+        ),
+        h('b', { className: 'dsm-workbuddy-pool-modebar-label' }, t('row.poolEnabled')),
+        // The RUNNING mode, not the draft: the switch shows the pending edit and
+        // the dirty chip beside it says the edit is pending, so this chip is free
+        // to answer the different question — "what is the pool doing right now?".
+        // Reading the draft here would label the page 「自动挑号」 while the saved
+        // pool was still off and the manual picker below was still in charge,
+        // which is the "shows A, bills B" trap this section keeps guarding
+        // against (see `poolRunning`).
+        h('span', { className: 'dsm-workbuddy-pool-modebar-state' },
+          poolRunning ? t('row.poolModeAuto') : t('row.poolModeManual')),
+        // Unsaved state sits beside the switch because the switch is the first
+        // thing a user can dirty. It used to sit on the settings card's heading,
+        // i.e. below everything it warned about.
+        dirty ? h('span', { className: 'dsm-workbuddy-pool-dirty' }, t('row.poolDirty')) : null,
+      ),
+      // ONE line, and only one: the same paragraph used to appear twice — once
+      // under the batch buttons and again under the switch at the bottom — which
+      // read as a developer comment that had leaked into the page, and made the
+      // page look longer than it is. The ranking rules it used to summarise have
+      // their own disclosure in the member block, where the ordering is actually
+      // edited; a second copy here would be the same duplication in a new place.
+      h('p', { className: 'dsm-workbuddy-pool-note' }, t('row.poolEnabledHint')),
+
+      // THE AUTOMATIC CHECK-IN (issue #191).
+      //
+      // Beside the pool switch because it is the same kind of decision — "the
+      // plugin may act on these accounts by itself" — and because the accounts
+      // it acts on are exactly the ones checked below it. Only on a region with
+      // a check-in at all: the international gateway has none, and offering a
+      // switch whose only outcome is a predictable refusal is worse than
+      // omitting it.
+      pool.checkinSupported
+        ? h('div', { className: 'dsm-workbuddy-pool-auto-checkin' },
+            // The SAME DOM shape as the pool switch above: a row that holds
+            // `label.sw` (the switch itself) and its text as siblings.
+            //
+            // Two defects are fixed together here, and the second was invisible
+            // in the screenshot because the first made the controls different
+            // sizes anyway:
+            //
+            //  1. The label carried the mode BAR class — the one that styles the
+            //     WHOLE tinted bar (12px/14px padding, brand gradient, its own
+            //     border and radius). So the check-in switch was drawn as a
+            //     second, nested card inside the bar's card: a smaller switch in a
+            //     darker box, with a deep gap above it.
+            //  2. Even once the card class was gone, the switch was
+            //     `span.sw > input + span.sw-track` while the pool switch is
+            //     `label.sw > input + span.sw-track`. The `.sw` rule carries the
+            //     38x22 box, so on the span it LOOKED right while the outer label
+            //     stayed an unstyled second click surface — the two switches then
+            //     differed in what responded to a click.
+            //
+            // Mirroring the pool switch exactly is the fix that cannot drift: one
+            // shape, one set of classes, one click target.
+            autoCheckinHoisted
+              ? null
+              : h('div', { className: 'dsm-workbuddy-pool-switchrow' },
+                  h('label', { className: 'sw' },
+                    h('input', {
+                      type: 'checkbox',
+                      checked: active.autoCheckin,
+                      disabled: !canEditPool,
+                      onChange: (event: { currentTarget: { checked: boolean } }) => {
+                        const next = event.currentTarget.checked
+                        editDraft(current => ({ ...current, autoCheckin: next }))
+                      },
+                    }),
+                    h('span', { className: 'sw-track' }),
+                  ),
+                  h('b', { className: 'dsm-workbuddy-pool-modebar-label' }, t('row.poolAutoCheckin')),
+                ),
+            h('p', { className: 'dsm-workbuddy-pool-note' }, t('row.poolAutoCheckinHint')),
+            // The status line, and ONLY when the switch is on and the runner has
+            // something to report. Absent `autoCheckinToday` means "nothing has
+            // run", which is different from "ran and found nothing to do" — the
+            // card must not print "0 of 0" for the first case.
+            autoCheckinStatus,
+          )
+        : null,
+      // CREDENTIAL RENEWAL: a PEER of the three reward jobs, not a sub-option of
+      // any of them. The reward jobs all target consumer accounts (an enterprise
+      // account has no check-in — that is exactly what `enterprise` in the auth
+      // store means), while renewal is about keeping a credential sendable, which
+      // every renewable pool member needs; desktop/import credentials stay
+      // read-only while unknown legacy records are renewable. Its own clock, so it also keeps running on days when
+      // every reward was already settled. Off disables EARLY refresh on every
+      // path of this region (the background pass and use-driven hand-outs
+      // alike); an expired plugin login still refreshes on demand when next used.
+      // Same DOM shape and the same "draft until Save" rule keep the four
+      // switches one visual family.
+      h('div', { className: 'dsm-workbuddy-pool-auto-checkin' },
+        h('div', { className: 'dsm-workbuddy-pool-switchrow' },
+          h('label', { className: 'sw' },
+            h('input', {
+              type: 'checkbox',
+              checked: active.refreshCredentials,
+              disabled: !canEditPool,
+              onChange: (event: { currentTarget: { checked: boolean } }) => {
+                const next = event.currentTarget.checked
+                editDraft(current => ({ ...current, refreshCredentials: next }))
+              },
+            }),
+            h('span', { className: 'sw-track' }),
+          ),
+          h('b', { className: 'dsm-workbuddy-pool-modebar-label' }, t('row.poolRefreshCredentials')),
+        ),
+        h('p', { className: 'dsm-workbuddy-pool-note' }, t('row.poolRefreshCredentialsHint')),
+      ),
+      // GROWTH CENTER (issue #286): two opt-in background jobs, BOTH regions.
+      // Same DOM shape as the check-in switch, same "draft until Save" rule. Kept
+      // separate from check-in because the growth API exists in both regions —
+      // the international account has no check-in but DOES have these rewards.
+      h('div', { className: 'dsm-workbuddy-pool-auto-checkin' },
+        h('div', { className: 'dsm-workbuddy-pool-switchrow' },
+          h('label', { className: 'sw' },
+            h('input', {
+              type: 'checkbox',
+              checked: active.growthRedeem,
+              disabled: !canEditPool,
+              onChange: (event: { currentTarget: { checked: boolean } }) => {
+                // Capture the value synchronously: React nulls `currentTarget`
+                // before the queued editDraft updater runs. Reading it inside
+                // the updater throws "Cannot read properties of null (checked)".
+                const next = event.currentTarget.checked
+                editDraft(current => ({ ...current, growthRedeem: next }))
+              },
+            }),
+            h('span', { className: 'sw-track' }),
+          ),
+          h('b', { className: 'dsm-workbuddy-pool-modebar-label' }, t('row.poolGrowthRedeem')),
+        ),
+        h('p', { className: 'dsm-workbuddy-pool-note' }, t('row.poolGrowthRedeemHint')),
+        h('div', { className: 'dsm-workbuddy-pool-switchrow' },
+          h('label', { className: 'sw' },
+            h('input', {
+              type: 'checkbox',
+              checked: active.growthActivity,
+              disabled: !canEditPool,
+              onChange: (event: { currentTarget: { checked: boolean } }) => {
+                const next = event.currentTarget.checked
+                editDraft(current => ({ ...current, growthActivity: next }))
+              },
+            }),
+            h('span', { className: 'sw-track' }),
+          ),
+          h('b', { className: 'dsm-workbuddy-pool-modebar-label' }, t('row.poolGrowthActivity')),
+        ),
+        h('p', { className: 'dsm-workbuddy-pool-note' }, t('row.poolGrowthActivityHint')),
+      ),
+    ),
+
+    // "In use" and "in the pool" are orthogonal, and the row cannot say both
+    // without looking self-contradictory: a green 「当前使用」 badge next to a grey
+    // 「未入池」 on the same line, under a count of 「已选 0 / 1」, reads as a bug.
+    // It is not — the account is serving right now and is not a rotation member —
+    // but the explanation has to exist SOMEWHERE, so it goes here, in one line,
+    // only in the state that needs it.
+    poolRunning && currentAccount !== undefined && !effectiveMembers.includes(currentAccount.accountId)
+      ? h('p', { className: 'dsm-workbuddy-pool-note dsm-workbuddy-pool-serving-note' },
+          t('row.poolServingOutside', { account: currentName ?? '' }))
+      : null,
+
+    // The manual picker is NOT here any more: it moved into the header line,
+    // where it shares one slot with the 「current: X」 badge (see `manualPicker`).
+    // Two controls, one question — stating "who serves" in the title row and
+    // again in a row of its own further down was the third repetition of the
+    // same account name on one screen.
+
+    // (The long "what the switch does" paragraph that used to stand here is
+    // gone: the same text was rendered twice on one screen — here and under the
+    // settings card's switch — and the switch it explained is now the first
+    // control on the page, with a one-line hint beside it.)
+
+    // Failover needs somewhere to go. With every member measured unusable (or
+    // none checked at all) a failure is reported instead of retried, so say so
+    // rather than leaving the user to infer it from a failed request.
+    //
+    // TWO verdicts, and the difference is the whole point of issue #64. When
+    // every member is blocked by the SAME model, the generic "no usable account"
+    // sentence names the wrong suspect: the accounts are healthy, and the user's
+    // first instinct — switch accounts — is the one action that cannot help.
+    // The model-wide branch is checked FIRST so it wins; the generic one stays
+    // for the mixed and account-level cases it describes correctly.
+    // ...
+    // Gated on "there ARE members": with nothing checked, "no usable account"
+    // names the wrong cause and sends the user hunting for a blocked account
+    // when the actual fix is to tick a box. That case now gets the inline hint
+    // beside the batch buttons instead.
+    poolRunning && effectiveMembers.length > 0 && usable.length === 0
+      ? allMembersBlockedByModel(pool?.accounts ?? [], effectiveMembers, active.memberAccountIds)
+        ? h('p', { className: 'dsm-workbuddy-pool-warn', role: 'status' },
+            `${t('row.poolModelWideBusy')} ${t('row.poolModelWideBusyHint')}`)
+        : h('p', { className: 'dsm-workbuddy-pool-warn', role: 'status' },
+            `${t('row.poolNoCandidate')} ${t('row.poolNoCandidateHint')}`)
+      : null,
+
+    // Membership is chosen here, explicitly. The header carries the select-all
+    // control so "include everything" is one click, while the default stays
+    // empty — checking nothing must never silently mean "all of them".
     pool.targetModelSource === 'none'
       ? h('p', { className: 'dsm-workbuddy-pool-warn', role: 'status' },
           `${t('row.poolTargetNone')} ${t('row.poolTargetNoneHint')}`)
@@ -2195,6 +2200,7 @@ export function AccountPool(props: AccountPoolProps): ReturnType<typeof h> | nul
 
     renderSettings({
       t, pool, active, dirty, saving, siblingBusy: siblingBusy === true,
+      ...generalSettingsHoisted === undefined ? {} : { generalSettingsHoisted },
       saveError, staleNotice, settingsScope,
       onEdit: editDraft, onSave: () => { void save() }, onDiscard: discard,
       appendLog, targetProvenance, orderRules,
@@ -2879,11 +2885,12 @@ function renderSettings(input: {
    * second copy of it here would drift.
    */
   orderRules: ReactNode
+  generalSettingsHoisted?: boolean
 }): ReturnType<typeof h> {
   const {
     t, pool, active, dirty, saving, siblingBusy,
     saveError, staleNotice, settingsScope,
-    onEdit, onSave, onDiscard, targetProvenance, accountTools, orderRules,
+    onEdit, onSave, onDiscard, targetProvenance, accountTools, orderRules, generalSettingsHoisted,
   } = input
   const canEdit = settingsScope !== undefined
 
@@ -2921,7 +2928,7 @@ function renderSettings(input: {
     orderRules,
     h('p', { className: 'dsm-workbuddy-pool-note' }, t('row.poolSettingsHint')),
 
-    h('div', { className: 'dsm-workbuddy-pool-settings' },
+    generalSettingsHoisted === true ? null : h('div', { className: 'dsm-workbuddy-pool-settings' },
       // The 「启用账号池」 switch is NOT here any more: it is the page's mode
       // selector and now stands directly under the title (see the mode bar). What
       // remains below are the two settings a manual TEST needs, which is why they

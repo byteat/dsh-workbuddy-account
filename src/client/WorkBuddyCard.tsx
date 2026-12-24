@@ -181,6 +181,8 @@ export type WorkBuddyCardProps =
     onUsageSnapshot?: (usage: WorkBuddyWebUsage | undefined) => void
     /** Hoist the pool's daily auto check-in switch into the unified page header. */
     autoCheckinHoisted?: boolean
+    /** Shared settings are hoisted into the unified 通用设置 block. */
+    generalSettingsHoisted?: boolean
     onAutoCheckinDraft?: (state: { checked: boolean, dirty: boolean, disabled: boolean }) => void
     onAutoCheckinDraftControl?: (control: ((checked: boolean) => void) | undefined) => void
   }
@@ -737,7 +739,7 @@ export function WorkBuddyCard(props: WorkBuddyCardProps) {
 
 function WorkBuddyCardBody({
   t, settingsScope, view, surface, backToConversation,
-  onRegionChange, onUsageSnapshot, autoCheckinHoisted, onAutoCheckinDraft, onAutoCheckinDraftControl,
+  onRegionChange, onUsageSnapshot, autoCheckinHoisted, generalSettingsHoisted, onAutoCheckinDraft, onAutoCheckinDraftControl,
 }: WorkBuddyCardProps) {
   if (t === undefined) throw new Error('WorkBuddy plugin card requires its translation function')
   const pageSurface = surface === 'page'
@@ -4394,6 +4396,7 @@ function WorkBuddyCardBody({
                       {...status.pool === undefined ? {} : { pool: status.pool }}
                       {...settingsScope === undefined ? {} : { settingsScope }}
                       {...autoCheckinHoisted === undefined ? {} : { autoCheckinHoisted }}
+                      {...generalSettingsHoisted === undefined ? {} : { generalSettingsHoisted }}
                       {...onAutoCheckinDraft === undefined ? {} : { onAutoCheckinDraft }}
                       {...onAutoCheckinDraftControl === undefined ? {} : { onAutoCheckinDraftControl }}
                       // Account DISCOVERY lives with the pool now: the pool's
@@ -5029,23 +5032,18 @@ function WorkBuddyCardBody({
                     under four switches is how the reporter of issue #220 spent a
                     day on the wrong layer. */}
                 {cnBasePreference}
-                {creditPreferences}
-                {upstreamSwitches}
-                {channelRejectContinuePreference}
-                {dropAllThinkingPreference}
-                {sidebarPanelPreference}
-                {pollIntervalPreference}
-                {/* WHAT THE PLUGIN LOOKS LIKE, as opposed to what it may do.
-                    It lives in this panel rather than under 「更多设置」 because it
-                    applies on the click with no Save button — the same contract as
-                    the four switches above, and the opposite of the account pool's
-                    settings block, whose note promises 「点保存才生效」.
-                    Wrapped in `.prefs` so it takes the panel's group gap like every
-                    other group instead of reading as a stray row. */}
-                <div className="dsm-workbuddy-prefs">
-                  <span className="dsm-workbuddy-pref-hint">{t('row.iconStyleLead')}</span>
-                  <IconStylePreference t={t} />
-                </div>
+                {generalSettingsHoisted === true ? null : <>
+                  {creditPreferences}
+                  {upstreamSwitches}
+                  {channelRejectContinuePreference}
+                  {dropAllThinkingPreference}
+                  {sidebarPanelPreference}
+                  {pollIntervalPreference}
+                  <div className="dsm-workbuddy-prefs">
+                    <span className="dsm-workbuddy-pref-hint">{t('row.iconStyleLead')}</span>
+                    <IconStylePreference t={t} />
+                  </div>
+                </>}
               </div>
               {/* DIAGNOSTICS — the third section, and the one that earns its tab
                   by holding nothing the other two already say: the facts a bug

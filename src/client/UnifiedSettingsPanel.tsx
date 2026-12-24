@@ -27,13 +27,14 @@ import { Fragment, createElement as h, useCallback, useEffect, useMemo, useRef, 
 import type { WorkBuddyCardInjected } from './WorkBuddyCard.tsx'
 import { WorkBuddyCard } from './WorkBuddyCard.tsx'
 import { OAuthSignIn } from './OAuthSignIn.tsx'
+import { GeneralSettings } from './GeneralSettings.tsx'
 import {
   API, C, BoltGlyph, CheckGlyph, LockGlyph, RefreshGlyph,
-  badgeFor, cardStyle, disabledStyle, formatDate, formatDateTime,
-  formatNext, formatNumber, makeTranslator, ownerLabel, pad2, primaryButton,
-  secondaryButton, selectStyle, subStyle, triggerLabel,
+  cardStyle, disabledStyle, formatDateTime,
+  formatNext, formatNumber, makeTranslator, pad2, primaryButton,
+  secondaryButton, subStyle, triggerLabel,
 } from './GlobalCheckinPanel.tsx'
-import type { WorkBuddyWebRegion } from '../status-paths.ts'
+import type { WorkBuddyWebRegion, WorkBuddyWebUsage } from '../status-paths.ts'
 import { resolveRequestUrl } from './request-url.ts'
 
 export type UnifiedSettingsPanelProps = WorkBuddyCardInjected & {
@@ -93,6 +94,10 @@ export function UnifiedSettingsPanel(props: UnifiedSettingsPanelProps) {
   }, [checkinT])
   const [region, setRegion] = useState<WorkBuddyWebRegion>('cn')
   const [states, setStates] = useState<{ cn?: RegionState, global?: RegionState }>({})
+  const [usageByRegion, setUsageByRegion] = useState<Partial<Record<WorkBuddyWebRegion, WorkBuddyWebUsage>>>({})
+  const onUsageSnapshot = useCallback((usage: WorkBuddyWebUsage | undefined) => {
+    if (usage !== undefined) setUsageByRegion(previous => ({ ...previous, [regionRef.current]: usage }))
+  }, [])
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState('')
   const [error, setError] = useState('')
@@ -198,10 +203,7 @@ export function UnifiedSettingsPanel(props: UnifiedSettingsPanelProps) {
   const stateRegion: WorkBuddyWebRegion = region
 
   const settings = (checkinState && checkinState.settings) || { autoCheckin: true, checkinHour: 8, retryMinutes: 30 }
-  const accounts = (checkinState && checkinState.accounts) || []
-  const history = (checkinState && checkinState.history) || []
   const nowMs = (checkinState && checkinState.serverNowMs) || Date.now()
-  const source = (checkinState && checkinState.source) || { exists: false, readErrors: 0 }
   const auto = settings.autoCheckin === true
 
   const cnSummary = (cnState && cnState.summary) || EMPTY_SUMMARY
@@ -292,58 +294,16 @@ export function UnifiedSettingsPanel(props: UnifiedSettingsPanelProps) {
     ),
   )
 
-  // The switch row keeps ONLY the switch, its state and description; refresh
-  // and the shared settings moved to their own places (see below).
-  const switchRow = h(
-    'div',
-    { className: 'dswba-unified-head-switch dsm-workbuddy-pool-switchrow' },
-    h('label', { className: 'sw' },
-      h('input', {
-        type: 'checkbox',
-        checked: auto,
-        disabled: autoDisabled,
-        'aria-label': t('unified.autoCheckinLabel'),
-        onChange: (event: { currentTarget: { checked: boolean } }) =>
-          void runAction('settings', { autoCheckin: event.currentTarget.checked }, 'auto'),
-      }),
-      h('span', { className: 'sw-track' }),
-    ),
-    h('b', { className: 'dsm-workbuddy-pool-modebar-label' }, t('unified.autoCheckinLabel')),
-    h('span', { className: 'dsm-workbuddy-pool-modebar-state' },
-      auto ? t('unified.autoCheckinOn') : t('unified.autoCheckinOff')),
-    h('p', { className: 'dsm-workbuddy-pool-note dswba-unified-head-hint' }, t('unified.autoCheckinHintGlobal')),
-  )
-
-  const summaryGrid = h(
-    'div',
-    { className: 'dswba-unified-summary', style: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 8 } },
-    summaryCards.map(card =>
-      h(
-        'div',
-        {
-          key: card.key,
-          className: 'dswba-unified-summary-card',
-          style: { border: `1px solid ${C.border}`, borderRadius: 12, background: C.card, padding: '10px 12px', minWidth: 0 },
-        },
-        h('div', { style: { display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: C.sub } },
-          h('span', { style: { width: 6, height: 6, borderRadius: 999, background: card.accent, display: 'inline-block', flex: '0 0 auto' } }),
-          h('span', { style: { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } }, card.label),
-        ),
-        h('div', { style: { fontSize: 21, fontWeight: 680, lineHeight: 1.3, marginTop: 4, letterSpacing: '-0.01em' } }, card.value),
-        h('div', { style: Object.assign({}, subStyle, { marginTop: 2 }) }, card.sub),
-      ),
-    ),
-  )
-
   // "Check in all now" acts on the SELECTED region; "Refresh status" is shared
-  // and refreshes both regions in one click.
+  // and refreshes both regions in one click. Both buttons live INSIDE the same
+  // card as the daily auto check-in switch (no separate action row).
   const regionSummary = (checkinState && checkinState.summary) || EMPTY_SUMMARY
   const allChecked = regionSummary.total > 0 && regionSummary.checkedIn === regionSummary.total
   const checkinDisabled = Boolean(busy) || loading || regionSummary.total === 0 || allChecked
   const refreshDisabled = Boolean(busy) || loading || summary.total === 0
-  const actionBar = h(
+  const actionButtons = h(
     'div',
-    { className: 'dswba-unified-actions', style: { display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' } },
+    { className: 'dswba-unified-head-actions', style: { display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', flex: '1 1 100%', paddingTop: 4 } },
     h(
       'button',
       {
@@ -371,6 +331,48 @@ export function UnifiedSettingsPanel(props: UnifiedSettingsPanelProps) {
     ),
   )
 
+  const switchRow = h(
+    'div',
+    { className: 'dswba-unified-head-switch dsm-workbuddy-pool-switchrow' },
+    h('label', { className: 'sw' },
+      h('input', {
+        type: 'checkbox',
+        checked: auto,
+        disabled: autoDisabled,
+        'aria-label': t('unified.autoCheckinLabel'),
+        onChange: (event: { currentTarget: { checked: boolean } }) =>
+          void runAction('settings', { autoCheckin: event.currentTarget.checked }, 'auto'),
+      }),
+      h('span', { className: 'sw-track' }),
+    ),
+    h('b', { className: 'dsm-workbuddy-pool-modebar-label' }, t('unified.autoCheckinLabel')),
+    h('span', { className: 'dsm-workbuddy-pool-modebar-state' },
+      auto ? t('unified.autoCheckinOn') : t('unified.autoCheckinOff')),
+    h('p', { className: 'dsm-workbuddy-pool-note dswba-unified-head-hint' }, t('unified.autoCheckinHintGlobal')),
+    actionButtons,
+  )
+
+  const summaryGrid = h(
+    'div',
+    { className: 'dswba-unified-summary', style: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 8 } },
+    summaryCards.map(card =>
+      h(
+        'div',
+        {
+          key: card.key,
+          className: 'dswba-unified-summary-card',
+          style: { border: `1px solid ${C.border}`, borderRadius: 12, background: C.card, padding: '10px 12px', minWidth: 0 },
+        },
+        h('div', { style: { display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: C.sub } },
+          h('span', { style: { width: 6, height: 6, borderRadius: 999, background: card.accent, display: 'inline-block', flex: '0 0 auto' } }),
+          h('span', { style: { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } }, card.label),
+        ),
+        h('div', { style: { fontSize: 21, fontWeight: 680, lineHeight: 1.3, marginTop: 4, letterSpacing: '-0.01em' } }, card.value),
+        h('div', { style: Object.assign({}, subStyle, { marginTop: 2 }) }, card.sub),
+      ),
+    ),
+  )
+
   const banner = error
     ? h('div', {
         role: 'alert',
@@ -383,169 +385,54 @@ export function UnifiedSettingsPanel(props: UnifiedSettingsPanelProps) {
         }, notice)
       : null
 
-  // General settings: identical settings merged into ONE block shared by both
-  // regions, placed lower on the page. Changing anything applies to both engines.
-  const generalSettings = h(
-    'div',
-    { className: 'dswba-unified-general', style: Object.assign({}, cardStyle, { display: 'flex', flexDirection: 'column', gap: 8 }) },
-    h(
-      'div',
-      { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' } },
-      h('div', { style: { fontSize: 14, fontWeight: 600 } }, t('unified.general.title')),
-      h('div', { style: Object.assign({}, subStyle, { fontSize: 12 }) }, t('unified.general.shared')),
-    ),
-    h(
-      'div',
-      { style: { display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' } },
-      h('div', { style: { fontSize: 13, fontWeight: 550, minWidth: 96 } }, ct('settings.hour')),
-      h('select', {
-        value: settings.checkinHour,
-        disabled: Boolean(busy) || loading,
-        onChange: (event: { currentTarget: { value: string } }) => void runAction('settings', { checkinHour: Number(event.currentTarget.value) }, 'hour'),
-        style: selectStyle,
-        'aria-label': ct('settings.hour'),
-      }, Array.from({ length: 24 }, (_, hour) => h('option', { key: hour, value: hour }, `${pad2(hour)}:00`))),
-      h('div', { style: Object.assign({}, subStyle, { flex: '1 1 240px' }) }, ct('settings.hourHint')),
-    ),
-    h(
-      'div',
-      { style: { display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' } },
-      h('div', { style: { fontSize: 13, fontWeight: 550, minWidth: 96 } }, ct('settings.retry')),
-      h('select', {
-        value: settings.retryMinutes,
-        disabled: Boolean(busy) || loading,
-        onChange: (event: { currentTarget: { value: string } }) => void runAction('settings', { retryMinutes: Number(event.currentTarget.value) }, 'retry'),
-        style: selectStyle,
-        'aria-label': ct('settings.retry'),
-      }, [10, 30, 60, 120].map(minutes =>
-        h('option', { key: minutes, value: minutes }, ct('settings.minutes', { n: minutes })))),
-      h('div', { style: Object.assign({}, subStyle, { flex: '1 1 240px' }) }, ct('settings.retryHint')),
-    ),
-    h(
-      'div',
-      { style: { display: 'flex', alignItems: 'flex-start', gap: 10, flexWrap: 'wrap' } },
-      h('div', { style: { fontSize: 13, fontWeight: 550, minWidth: 96 } }, ct('settings.scope')),
-      h('div', { style: { flex: '1 1 260px', minWidth: 0 } },
-        h('div', { style: { fontSize: 13 } }, ct('settings.scopeValue', { count: summary.total })),
-        h('div', { style: Object.assign({}, subStyle, { marginTop: 2 }) }, ct('settings.scopeHint'))),
-    ),
-    h(
-      'div',
-      { style: { display: 'flex', alignItems: 'flex-start', gap: 10, flexWrap: 'wrap' } },
-      h('div', { style: { fontSize: 13, fontWeight: 550, minWidth: 96 } }, ct('settings.pluginOnly')),
-      h('div', { style: Object.assign({}, subStyle, { flex: '1 1 240px' }) }, ct('settings.pluginOnlyHint')),
-    ),
-  )
-
-  const accountRows = accounts.map((account: any, index: number) => {
-    const cached = account.cached || {}
-    const badge = badgeFor(account, ct)
-    const initial = String(account.name || '?').trim().slice(0, 1).toUpperCase() || '?'
-    const checked = cached.todayCheckedIn === true
-    const isBusy = busy === account.id || busy === 'all'
-    const hasAvailableCredits = typeof cached.availableCredits === 'number' && Number.isFinite(cached.availableCredits)
-    const meta = hasAvailableCredits
-      ? ct('row.meta', { total: formatNumber(cached.availableCredits), streak: cached.streakDays || 0, cumulative: cached.cumulativeDays || 0 })
-      : ct('row.metaNoCredits', { streak: cached.streakDays || 0, cumulative: cached.cumulativeDays || 0 })
-    const expiry = account.expiresAtMs > 0
-      ? account.needsRelogin ? ct('row.expired') : ct('row.expires', { date: formatDate(account.expiresAtMs) })
-      : ''
-    const message = account.needsRelogin ? '' : cached.lastError && !checked ? String(cached.lastError) : ''
-    return h(
-      'div',
-      {
-        key: account.id,
-        style: {
-          display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', padding: '10px 12px',
-          borderTop: index === 0 ? 'none' : `1px solid ${C.borderSoft}`,
-        },
-      },
-      h('div', {
-        style: {
-          width: 32, height: 32, borderRadius: 10, flex: '0 0 auto',
-          background: checked ? 'rgba(18,161,80,.14)' : 'rgba(47,124,246,.14)',
-          color: checked ? C.green : C.brand, display: 'flex', alignItems: 'center', justifyContent: 'center',
-          fontSize: 13, fontWeight: 650,
-        },
-      }, initial),
-      h('div', { style: { flex: '1 1 210px', minWidth: 0 } },
-        h('div', { style: { display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' } },
-          h('div', {
-            style: { fontSize: 14, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '100%' },
-            title: account.name,
-          }, account.name),
-          h('span', {
-            style: { fontSize: 11, color: C.sub, border: `1px solid ${C.borderSoft}`, borderRadius: 999, padding: '1px 7px', lineHeight: 1.6, whiteSpace: 'nowrap' },
-          }, ownerLabel(account.owner, ct)),
-        ),
-        h('div', { style: Object.assign({}, subStyle, { marginTop: 2 }) }, `${meta}${expiry ? ` · ${expiry}` : ''}`),
-        message ? h('div', { style: { color: C.red, fontSize: 12, lineHeight: 1.5, marginTop: 2, wordBreak: 'break-word' } }, message) : null,
-      ),
-      h('div', { style: { display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginLeft: 'auto' } },
-        h('span', {
-          style: {
-            fontSize: 12, fontWeight: 550, color: badge.color, background: badge.bg,
-            border: `1px solid ${badge.border}`, borderRadius: 999, padding: '4px 10px', lineHeight: 1.4, whiteSpace: 'nowrap',
-          },
-        }, badge.label),
-        account.needsRelogin ? null : h(
-          'button',
-          {
-            type: 'button',
-            onClick: () => void runAction('checkin', { accountId: account.id }, account.id),
-            disabled: Boolean(busy) || loading || checked || cached.active === false,
-            style: Object.assign({}, secondaryButton, { padding: '5px 10px', fontSize: 12.5 },
-              Boolean(busy) || loading || checked || cached.active === false ? disabledStyle : {}),
-          },
-          isBusy ? ct('row.checking') : checked ? ct('row.checked') : ct('row.checkin'),
-        ),
-      ),
-    )
+  // The single "通用设置" entry: shared keys directly merged, region-scoped
+  // keys marked 国内版 / 国际版 in the same entry. Placed ABOVE "更多设置".
+  const generalSettings = h(GeneralSettings, {
+    t: t as unknown as (key: string, params?: Record<string, unknown>) => string,
+    ct,
+    ...settingsScope === undefined ? {} : { settingsScope },
+    checkinState,
+    catalogByRegion: {
+      cn: usageByRegion.cn?.status === 'signed-in' ? usageByRegion.cn.pool?.catalog ?? [] : [],
+      global: usageByRegion.global?.status === 'signed-in' ? usageByRegion.global.pool?.catalog ?? [] : [],
+    },
+    onCheckinSettings: patch => { void runAction('settings', patch, 'general') },
+    onChanged: () => { void loadCheckin(true) },
+    onError: setError,
+    busy: Boolean(busy),
+    loading,
   })
 
-  const accountsCard = h(
-    'div',
-    { className: 'dswba-unified-accounts', style: Object.assign({}, cardStyle, { padding: 0, overflow: 'hidden' }) },
-    h('div', {
-      style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap', padding: '10px 12px' },
-    },
-      h('div', null,
-        h('div', { style: { fontSize: 14, fontWeight: 600 } }, `${ct('accounts.title')} · ${ct('accounts.count', { count: regionSummary.total })}`),
-        h('div', { style: Object.assign({}, subStyle, { marginTop: 2 }) }, ct('accounts.source'))),
-      source.readErrors > 0 ? h('span', { style: { fontSize: 12, color: C.amber } }, `读取异常 ${source.readErrors} 个文件`) : null,
-    ),
-    loading && !checkinState
-      ? h('div', { style: { padding: '16px 12px', color: C.sub, fontSize: 13, borderTop: `1px solid ${C.borderSoft}` } }, ct('accounts.loading'))
-      : accounts.length === 0
-        ? h('div', {
-            style: { padding: '18px 14px', borderTop: `1px solid ${C.borderSoft}`, display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center', gap: 6 },
-          },
-            h('div', {
-              style: { width: 34, height: 34, borderRadius: 11, background: 'rgba(47,124,246,.12)', color: C.brand, display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: 2 },
-            }, h(CheckGlyph, { size: 20 })),
-            h('div', { style: { fontSize: 14, fontWeight: 600 } }, ct('accounts.empty')),
-            h('div', { style: Object.assign({}, subStyle, { maxWidth: 460 }) }, ct('accounts.emptyHint')),
-          )
-        : h('div', { style: { borderTop: `1px solid ${C.borderSoft}` } }, accountRows),
-  )
+  // One check-in history for BOTH regions, sorted newest first, each row
+  // tagged 国内版 / 国际版. The per-region account card is gone — account
+  // management lives in the account pool sub-tab and the OAuth guide.
+  const mergedHistory = [
+    ...((cnState && cnState.history) || []).map((item: any) => ({ ...item, region: 'cn' as const })),
+    ...((globalState && globalState.history) || []).map((item: any) => ({ ...item, region: 'global' as const })),
+  ].sort((a: any, b: any) => Number(b.atMs || 0) - Number(a.atMs || 0))
 
   const historyCard = h(
     'div',
     { className: 'dswba-unified-history', style: Object.assign({}, cardStyle, { padding: '10px 12px' }) },
-    h('div', { style: { fontSize: 14, fontWeight: 600, marginBottom: 6 } }, ct('history.title')),
-    history.length === 0
+    h('div', { style: { fontSize: 14, fontWeight: 600, marginBottom: 6 } }, t('unified.history.title')),
+    mergedHistory.length === 0
       ? h('div', { style: subStyle }, ct('history.empty'))
       : h('div', { style: { display: 'flex', flexDirection: 'column' } },
-          history.slice(0, 8).map((item: any, index: number) => {
+          mergedHistory.slice(0, 12).map((item: any, index: number) => {
             const s = item.summary || {}
             return h('div', {
-              key: `${item.atMs || index}-${index}`,
+              key: `${item.region}-${item.atMs || index}-${index}`,
+              className: 'dswba-unified-history-row',
               style: {
-                display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', padding: '6px 0',
+                display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', padding: '6px 0',
                 borderTop: index === 0 ? 'none' : `1px solid ${C.borderSoft}`, fontSize: 12.5,
               },
             },
               h('span', { style: { color: C.sub, minWidth: 84, fontVariantNumeric: 'tabular-nums' } }, formatDateTime(item.atMs)),
+              h('span', {
+                className: 'dswba-unified-history-region',
+                style: { fontSize: 11, fontWeight: 600, color: item.region === 'cn' ? C.brand : C.green, background: item.region === 'cn' ? 'rgba(47,124,246,.12)' : 'rgba(18,161,80,.12)', borderRadius: 999, padding: '2px 8px', whiteSpace: 'nowrap' },
+              }, item.region === 'cn' ? t('unified.region.cn') : t('unified.region.global')),
               h('span', {
                 style: { fontSize: 11, color: C.brand, background: 'rgba(47,124,246,.12)', borderRadius: 999, padding: '2px 8px', whiteSpace: 'nowrap' },
               }, triggerLabel(item.trigger, ct)),
@@ -591,8 +478,8 @@ export function UnifiedSettingsPanel(props: UnifiedSettingsPanelProps) {
     header,
     switchRow,
     summaryGrid,
-    actionBar,
     banner,
+    generalSettings,
     h(
       'div',
       { className: 'dswba-unified-workbuddy' },
@@ -601,12 +488,12 @@ export function UnifiedSettingsPanel(props: UnifiedSettingsPanelProps) {
         surface: surface ?? 'settings',
         ...settingsScope === undefined ? {} : { settingsScope },
         autoCheckinHoisted: true,
+        generalSettingsHoisted: true,
         onRegionChange,
+        onUsageSnapshot,
       }),
     ),
-    checkinState ? accountsCard : null,
-    checkinState ? historyCard : null,
-    generalSettings,
+    mergedHistory.length > 0 ? historyCard : null,
     oauthGuide,
     checkinState ? footer : null,
   )
