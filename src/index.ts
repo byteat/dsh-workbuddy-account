@@ -63,6 +63,7 @@ import {
   type MultiplierRefreshState,
 } from './multiplier-schedule.ts'
 import {
+  addAccountToRegionPool,
   clearRegionAccountSelection,
   healRegionsField,
   writeRegionCatalog,
@@ -4289,7 +4290,7 @@ export function apply(ctx: Context, config: Config): void {
       effectiveMemberAccountIds: async region => {
         const saved = poolPreferencesOf(current(), region).memberAccountIds
         if (saved.length === 0) return []
-        const accounts = await stacks[region].store.accounts()
+        const accounts = await writablePoolAccounts(region)
         // SAVED order, because this is the list the card compares against the
         // user's own checks; the roster it renders is ordered separately.
         return effectiveMembersOf(saved, new Set(accounts.map(account => account.id)))
@@ -4323,7 +4324,7 @@ export function apply(ctx: Context, config: Config): void {
        */
       async otherAccounts(region) {
         const wanted = new Set(poolPreferencesOf(current(), region).memberAccountIds)
-        const accounts = await stacks[region].store.accounts()
+        const accounts = await writablePoolAccounts(region)
         return accounts
           .filter(account => !wanted.has(account.id))
           .map(account => ({
@@ -4767,6 +4768,16 @@ export function apply(ctx: Context, config: Config): void {
         })
         const accounts = await store.accounts().catch(() => [])
         const saved = accounts.find(account => account.id === accountId)
+        // Auto-join the region's checked pool (dedup, preserving older logins)
+        // so the account is immediately eligible for batch actions and daily
+        // check-in. Fail-soft: the credential is already saved, a settings
+        // write refusal must not turn a successful sign-in into an error.
+        await addAccountToRegionPool(hostSettings(), settingsNs, region, accountId).catch(error => {
+          ctx.logger.warn(
+            'dsh-workbuddy-account: OAuth account saved, but auto-joining the pool failed',
+            error,
+          )
+        })
         return {
           done: true,
           accountId,
@@ -5554,6 +5565,21 @@ export function apply(ctx: Context, config: Config): void {
   }
 
   /**
+   * Accounts eligible for the region's pool.
+   *
+   * The international side follows upstream 5.43.1's owner=plugin write gate:
+   * only plugin OAuth credentials may check in, test, redeem or activate, so
+   * desktop/import accounts are not even offered as pool candidates. CN keeps
+   * its existing local-credential behaviour.
+   */
+  async function writablePoolAccounts(region: WorkBuddyRegion) {
+    const accounts = await stacks[region].store.accounts()
+    return region === 'global'
+      ? accounts.filter(account => account.credentialOwner === 'plugin')
+      : accounts
+  }
+
+  /**
    * The accounts the user has checked into this region's pool.
    *
    * Membership is an EXPLICIT opt-in list, not "every local sign-in": the two
@@ -5565,7 +5591,7 @@ export function apply(ctx: Context, config: Config): void {
   async function poolMemberAccounts(region: WorkBuddyRegion) {
     const saved = poolPreferencesOf(current(), region).memberAccountIds
     if (saved.length === 0) return []
-    const accounts = await stacks[region].store.accounts()
+    const accounts = await writablePoolAccounts(region)
     const byId = new Map(accounts.map(account => [account.id, account]))
     // The shared rule ANSWERS this question and this site only supplies the
     // store's order (see `effectiveMembersOf`'s contract) plus the id→row

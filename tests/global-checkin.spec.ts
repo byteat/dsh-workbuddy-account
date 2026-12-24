@@ -2,9 +2,9 @@
  * Tests for the merged international daily check-in (`dsh-workbuddy-account`).
  *
  * Covers the behaviour inherited from `workbuddy-global-checkin` 1.3.1 and the
- * intended difference from upstream 5.43.1's read-only gate: only the
- * international `daily-checkin` claim may use a desktop/import credential,
- * and only while `allowDesktopGlobalCheckin` is true.
+ * aligned upstream 5.43.1 owner=plugin write gate: only plugin OAuth
+ * international accounts are listed and allowed to claim; desktop/import
+ * credentials stay read-only and are not offered to the check-in engine.
  *
  * @module dsh-workbuddy-account/tests/global-checkin
  */
@@ -81,7 +81,7 @@ function harness(options: {
   claimResult?: WorkBuddyCheckinClaim
 }) {
   const nowMs = options.nowMs ?? new Date(2026, 11, 24, 9, 0, 0).getTime()
-  const accounts = options.accounts ?? [{ id: '0bffb2aaefc9b482a67ea374', name: '账号A', owner: 'desktop' }]
+  const accounts = options.accounts ?? [{ id: '0bffb2aaefc9b482a67ea374', name: '账号A', owner: 'plugin' }]
   const credentials: FakeCredential[] = accounts.map(a => ({
     accessToken: 'access-token', refreshToken: 'refresh-token',
     expiresAtMs: nowMs + 86_400_000,
@@ -127,13 +127,15 @@ function harness(options: {
 }
 
 describe('global check-in policy', () => {
-  it('defaults allowDesktopGlobalCheckin to true and validates patches', () => {
-    expect(DEFAULT_GLOBAL_CHECKIN_SETTINGS.allowDesktopGlobalCheckin).toBe(true)
+  it('has no desktop exception setting and validates patches', () => {
+    expect('allowDesktopGlobalCheckin' in DEFAULT_GLOBAL_CHECKIN_SETTINGS).toBe(false)
     expect(normalizeSettings({ checkinHour: 9, retryMinutes: 15 }).value.checkinHour).toBe(9)
     expect(normalizeSettings({ checkinHour: 24 }).ok).toBe(false)
     expect(normalizeSettings({ retryMinutes: 2 }).ok).toBe(false)
     expect(normalizeSettings({ minSpacingMs: 100 }).ok).toBe(false)
-    expect(normalizeSettings({ allowDesktopGlobalCheckin: false }).value.allowDesktopGlobalCheckin).toBe(false)
+    // Legacy patches from older clients are ignored, not rejected.
+    expect(normalizeSettings({ allowDesktopGlobalCheckin: false }).ok).toBe(true)
+    expect('allowDesktopGlobalCheckin' in normalizeSettings({ allowDesktopGlobalCheckin: false }).value).toBe(false)
     expect(normalizeSettings({ includeAccountIds: ['0bffb2aaefc9b482a67ea374'] }).value.includeAccountIds)
       .toEqual(['0bffb2aaefc9b482a67ea374'])
     expect(normalizeSettings({ unknown: 1 }).ok).toBe(false)
@@ -175,7 +177,7 @@ describe('global check-in policy', () => {
 })
 
 describe('global check-in engine (merged plugin)', () => {
-  it('claims a desktop-owned international account without refreshing tokens and persists under dsh-workbuddy-account', async () => {
+  it('claims a plugin-owned international account without refreshing tokens and persists under dsh-workbuddy-account', async () => {
     const root = await tempRoot()
     const stateDir = join(root, 'dsh-workbuddy-account')
     const { engine, calls, nowMs } = harness({ stateDir })
@@ -186,7 +188,7 @@ describe('global check-in engine (merged plugin)', () => {
     expect(calls.refreshToken).toBe(0)
     expect(engine.getStateDir()).toBe(stateDir)
     const persisted = JSON.parse(await readFile(join(stateDir, 'global-checkin.json'), 'utf8'))
-    expect(persisted.settings.allowDesktopGlobalCheckin).toBe(true)
+    expect('allowDesktopGlobalCheckin' in persisted.settings).toBe(false)
     expect(persisted.history.length).toBe(1)
     expect(persisted.cache['0bffb2aaefc9b482a67ea374'].todayCheckedIn).toBe(true)
     expect(persisted.cache['0bffb2aaefc9b482a67ea374'].checkedDay).toBe(localDayKey(nowMs))
@@ -208,31 +210,33 @@ describe('global check-in engine (merged plugin)', () => {
     expect(calls.status).toBe(statusBefore)
   })
 
-  it('blocks desktop/import claims when allowDesktopGlobalCheckin is false, but keeps read-only status', async () => {
+  it('does not list desktop/import credentials at all (owner=plugin only)', async () => {
     const root = await tempRoot()
     const { engine, calls } = harness({
       stateDir: join(root, 'state'),
       accounts: [{ id: '0bffb2aaefc9b482a67ea374', name: '账号A', owner: 'import' }],
     })
-    await engine.updateSettings({ allowDesktopGlobalCheckin: false })
     const result = await engine.runCheckin()
-    expect(result.run?.summary).toMatchObject({ skipped: 1, claimed: 0 })
-    expect(result.run?.rows[0]?.code).toBe('READONLY_OWNER')
+    expect(result.run?.summary).toMatchObject({ total: 0, skipped: 0, claimed: 0 })
+    expect(result.run?.rows).toHaveLength(0)
     expect(calls.claim).toBe(0)
-    expect(calls.status).toBe(1)
+    expect(calls.status).toBe(0)
     const state = await engine.getState()
-    expect(state.accounts[0]?.cached?.availableCredits).toBe(702)
+    expect(state.accounts).toHaveLength(0)
   })
 
-  it('allows plugin-owned claims even when allowDesktopGlobalCheckin is false', async () => {
+  it('allows plugin-owned claims while ignoring desktop/import siblings', async () => {
     const root = await tempRoot()
     const { engine, calls } = harness({
       stateDir: join(root, 'state'),
-      accounts: [{ id: '0bffb2aaefc9b482a67ea374', name: '账号A', owner: 'plugin' }],
+      accounts: [
+        { id: '0bffb2aaefc9b482a67ea374', name: '插件账号', owner: 'plugin' },
+        { id: '1cffb2aaefc9b482a67ea375', name: '桌面账号', owner: 'desktop' },
+      ],
     })
-    await engine.updateSettings({ allowDesktopGlobalCheckin: false })
     const result = await engine.runCheckin()
-    expect(result.run?.summary).toMatchObject({ claimed: 1 })
+    expect(result.run?.summary).toMatchObject({ total: 1, claimed: 1 })
+    expect(result.run?.rows[0]?.accountName).toBe('插件账号')
     expect(calls.claim).toBe(1)
   })
 
@@ -250,7 +254,7 @@ describe('global check-in engine (merged plugin)', () => {
     const loaded = await loadGlobalCheckinState(stateDir, join(legacyDir, 'state.json'))
     expect(loaded.settings.checkinHour).toBe(9)
     expect(loaded.settings.retryMinutes).toBe(45)
-    expect(loaded.settings.allowDesktopGlobalCheckin).toBe(true)
+    expect('allowDesktopGlobalCheckin' in loaded.settings).toBe(false)
     expect(loaded.cache['0bffb2aaefc9b482a67ea374']?.todayCredit).toBe(25)
     const file = JSON.parse(await readFile(join(stateDir, 'global-checkin.json'), 'utf8'))
     expect(file.version).toBe(2)

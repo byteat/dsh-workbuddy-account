@@ -378,6 +378,37 @@ describe('OAuth account lands in the vault and is discovered', () => {
     expect((await store.current())?.accessToken).toBe('oauth-token-2')
   })
 
+  it('switching accounts on the OAuth authorization page keeps both logins and deduplicates repeats', async () => {
+    const vaultDir = join(root, 'vault-switch')
+    const store = new WorkBuddyCredentialStore({
+      region: 'global',
+      authDirs: [join(root, 'missing')],
+      vaultDir,
+      refresh: async () => ({ accessToken: 'never' }),
+    })
+    const first = await store.addOAuthAccount({
+      accessToken: 'token-1', refreshToken: 'r1', expiresAtMs: Date.now() + 3600000,
+      domain: 'www.workbuddy.ai', uid: 'uid-one', nickname: 'Account One',
+    })
+    const second = await store.addOAuthAccount({
+      accessToken: 'token-2', refreshToken: 'r2', expiresAtMs: Date.now() + 3600000,
+      domain: 'www.workbuddy.ai', uid: 'uid-two', nickname: 'Account Two',
+    })
+    expect(second).not.toBe(first)
+    expect((await store.accounts()).map(a => a.id).sort()).toEqual([first, second].sort())
+    expect(await readdir(vaultDir)).toHaveLength(2)
+    // Re-authorizing the same uid replaces only that file, never drops the other.
+    const again = await store.addOAuthAccount({
+      accessToken: 'token-1-fresh', refreshToken: 'r1b', expiresAtMs: Date.now() + 7200000,
+      domain: 'www.workbuddy.ai', uid: 'uid-one', nickname: 'Account One',
+    })
+    expect(again).toBe(first)
+    expect((await store.accounts()).map(a => a.id).sort()).toEqual([first, second].sort())
+    expect(await readdir(vaultDir)).toHaveLength(2)
+    expect((await store.credentialFor(first))?.accessToken).toBe('token-1-fresh')
+    expect((await store.credentialFor(second))?.accessToken).toBe('token-2')
+  })
+
   it('a vault scan merge does not resurrect identity-stripped duplicates', async () => {
     const authDir = join(root, 'auth')
     await mkdir(authDir, { recursive: true })

@@ -74,7 +74,7 @@ function checkinState(): Record<string, unknown> {
       availableCredits: 702,
       availableCreditsKnown: 1,
     },
-    settings: { autoCheckin: true, checkinHour: 8, retryMinutes: 30, allowDesktopGlobalCheckin: true },
+    settings: { autoCheckin: true, checkinHour: 8, retryMinutes: 30 },
     scheduler: { nextRunAtMs: Date.now() + 3_600_000 },
     accounts: [{
       id: 'acc-1',
@@ -89,13 +89,15 @@ function checkinState(): Record<string, unknown> {
   }
 }
 
-async function mountUnified(scope = fakeScope()) {
+async function mountUnified(scope = fakeScope(), options: { emptyGlobal?: boolean } = {}) {
   const calls: { url: string, init: any }[] = []
   vi.stubGlobal('fetch', vi.fn(async (url: any, init: any) => {
     const target = String(url)
     calls.push({ url: target, init })
     const body = target.includes('global-checkin/state')
-      ? checkinState()
+      ? options.emptyGlobal === true
+        ? { ...checkinState(), accounts: [], summary: { total: 0, checkedIn: 0, pending: 0, failed: 0, todayCredits: 0, availableCredits: 0, availableCreditsKnown: 0 } }
+        : checkinState()
       : target.includes('/usage')
         ? usageOf()
         : {}
@@ -227,7 +229,7 @@ describe('the redesigned single settings page', () => {
     expect(text[0]).toContain('1/1')
     expect(text[1]).toContain('125')
     expect(text[2]).toContain('702')
-    expect(text[3]).toContain('unified.summary.nextSub') // real scheduler, no CN fabricated time
+    expect(text[3]).toContain('unified.summary.autoNextSub') // real scheduler, no CN fabricated time
     // Global check-in account cards, history and settings fold use the same UI.
     expect(m.container.querySelector('.dswba-unified-accounts .dswba-unified-accounts')).toBeNull()
     expect(m.container.querySelector('.dswba-unified-accounts')).not.toBeNull()
@@ -281,7 +283,7 @@ describe('the redesigned single settings page', () => {
       expect(overrides, `${expected} is missing from the check-in style overrides`).toContain(expected)
     }
     // Bottom action bar must not be clipped by the settings column.
-    expect(overrides).toContain('.dswba-unified-settings{display:flex;flex-direction:column;gap:12px;width:100%;box-sizing:border-box;color:inherit;padding-bottom:24px}')
+    expect(overrides).toContain('display:flex;flex-direction:column;gap:12px;width:100%;box-sizing:border-box;color:inherit;padding-bottom:24px')
     expect(overrides).toContain('margin:12px 0 16px;padding:12px 14px')
     // Every rule in the override block is scoped: plugin/page surfaces untouched.
     for (const line of overrides.split('\n')) {
@@ -309,6 +311,49 @@ describe('the redesigned single settings page', () => {
     // The DOM really renders the six sub-tabs and the statistics/action rows.
     expect(m.container.querySelectorAll('.dsm-workbuddy-panel-tab')).toHaveLength(6)
     expect(m.container.querySelector('.dsm-workbuddy-model-actions')).not.toBeNull()
+    await m.unmount()
+  })
+
+  it('uses the same four summary card labels in both regions', async () => {
+    const { m } = await mountUnified()
+    const labelsOf = () => Array.from(m.container.querySelectorAll('.dswba-unified-summary-card'))
+      .map(card => card.querySelector('div > span:last-child')?.textContent)
+    const cn = labelsOf()
+    expect(cn).toEqual([
+      'unified.summary.checked',
+      'unified.summary.todayCredits',
+      'unified.summary.totalCredits',
+      'unified.summary.auto',
+    ])
+    // CN card 4 sub describes pool scheduling.
+    expect(m.container.textContent).toContain('unified.summary.autoOn')
+    const globalTab = Array.from(m.container.querySelectorAll<HTMLButtonElement>('.dsm-workbuddy-tab'))
+      .find(btn => btn.textContent?.includes('row.tabGlobal'))
+    await m.click(globalTab!)
+    expect(labelsOf()).toEqual(cn)
+    // Global card 4 sub describes the next run time.
+    expect(m.container.textContent).toContain('unified.summary.autoNextSub')
+    await m.unmount()
+  })
+
+  it('shows a 3-step OAuth guide when no plugin-owned international account exists', async () => {
+    const { m } = await mountUnified(fakeScope(), { emptyGlobal: true })
+    const globalTab = Array.from(m.container.querySelectorAll<HTMLButtonElement>('.dsm-workbuddy-tab'))
+      .find(btn => btn.textContent?.includes('row.tabGlobal'))
+    await m.click(globalTab!)
+    const guide = m.container.querySelector('.dswba-unified-oauth-guide')
+    expect(guide).not.toBeNull()
+    expect(guide?.textContent).toContain('unified.oauthGuideStep1')
+    expect(guide?.textContent).toContain('unified.oauthGuideStep2')
+    expect(guide?.textContent).toContain('unified.oauthGuideStep3')
+    // Reuses the existing OAuthSignIn action, not a new login flow.
+    expect(guide?.querySelector('button')?.textContent).toContain('row.oauth')
+    // No desktop/import exception switch anywhere in the settings fold.
+    expect(m.container.querySelector('input[aria-label="settings.desktop"]')).toBeNull()
+    const settingsButton = m.button('unified.action.settings')
+    await m.click(settingsButton)
+    expect(m.container.textContent).toContain('Plugin OAuth accounts only')
+    expect(m.text()).not.toContain('allowDesktopGlobalCheckin')
     await m.unmount()
   })
 })

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { healRegionsField, mergeRegionCatalog, writeRegionCatalog, writeRegionRepricedCatalog } from '../src/catalog-write.ts'
+import { addAccountToRegionPool, healRegionsField, mergeRegionCatalog, writeRegionCatalog, writeRegionRepricedCatalog } from '../src/catalog-write.ts'
 import type { HostSettingsService } from '../src/catalog-write.ts'
 import type { WorkBuddyModelInfo } from '../src/catalog.ts'
 
@@ -385,5 +385,39 @@ describe('writeRegionRepricedCatalog: reprice reads under the SAME lock as the w
     const changed = await writeRegionRepricedCatalog(service, 'workbuddy', 'cn', [model('a', 1)])
     expect(changed).toBeUndefined()
     expect(writes).toBe(0)
+  })
+})
+
+describe('addAccountToRegionPool (OAuth auto-join)', () => {
+  it('adds a new OAuth account, deduplicates repeats, and keeps older logins and sibling settings', async () => {
+    let regions: Record<string, unknown> = {
+      cn: { enabled: true, pool: { memberAccountIds: ['cn-old'], autoCheckin: true } },
+      global: { enabled: true, pool: { memberAccountIds: ['old-login'], autoCheckin: true } },
+    }
+    let writes = 0
+    const service: HostSettingsService = {
+      describe: () => [{ ns: 'workbuddy', value: sectionOf(regions) }],
+      mutate: async (_ns, ops) => {
+        writes += 1
+        regions = ops[0]?.value as Record<string, unknown>
+      },
+    }
+    await addAccountToRegionPool(service, 'workbuddy', 'global', 'new-login-1')
+    expect(writes).toBe(1)
+    expect((regions['global'] as { pool: { memberAccountIds: string[] } }).pool.memberAccountIds)
+      .toEqual(['old-login', 'new-login-1'])
+    expect((regions['global'] as { pool: { autoCheckin: boolean } }).pool.autoCheckin).toBe(true)
+    expect((regions['cn'] as { pool: { memberAccountIds: string[] } }).pool.memberAccountIds).toEqual(['cn-old'])
+
+    // A second OAuth login on the authorization page adds another entry.
+    await addAccountToRegionPool(service, 'workbuddy', 'global', 'new-login-2')
+    expect((regions['global'] as { pool: { memberAccountIds: string[] } }).pool.memberAccountIds)
+      .toEqual(['old-login', 'new-login-1', 'new-login-2'])
+
+    // Re-signing into the same uid/domain is deduplicated (no settings write).
+    await addAccountToRegionPool(service, 'workbuddy', 'global', 'new-login-2')
+    expect(writes).toBe(2)
+    expect((regions['global'] as { pool: { memberAccountIds: string[] } }).pool.memberAccountIds)
+      .toEqual(['old-login', 'new-login-1', 'new-login-2'])
   })
 })

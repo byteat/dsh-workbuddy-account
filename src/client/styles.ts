@@ -1804,7 +1804,15 @@ export const WORKBUDDY_CARD_CSS = `
    用户要求：图片上的各界面及子页面/选项全部按国际版签到面板改造。
    所有规则限定在 .dswba-unified-* 作用域内，不改内部类名与功能逻辑，也不影响
    插件页/侧边栏页。放在 seriesLayoutCss 之后，确保六个子页的内部控件真正生效。 */
-.dswba-unified-settings{display:flex;flex-direction:column;gap:12px;width:100%;box-sizing:border-box;color:inherit;padding-bottom:24px}
+.dswba-unified-settings{
+  --dswba-border:var(--dsw-alias-border-l2,rgba(128,128,128,.22));
+  --dswba-border-soft:var(--dsw-alias-border-l1,rgba(128,128,128,.14));
+  --dswba-card:var(--dsw-alias-bg-layer-2,rgba(128,128,128,.06));
+  --dswba-card-strong:var(--dsw-alias-bg-layer-3,rgba(128,128,128,.1));
+  --dswba-sub:var(--dsw-alias-label-secondary,rgba(128,128,128,.95));
+  --dswba-brand:#2F7CF6;--dswba-green:#12A150;--dswba-amber:#D97706;--dswba-red:#E5484D;
+  display:flex;flex-direction:column;gap:12px;width:100%;box-sizing:border-box;color:inherit;padding-bottom:24px
+}
 .dswba-unified-head{display:flex;align-items:center;gap:12px;flex-wrap:wrap;border:1px solid var(--dswba-border);border-radius:14px;background:var(--dswba-card);padding:14px 16px}
 .dswba-unified-settings .dswba-unified-head-switch{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0;padding:12px 16px;border:1px solid var(--dswba-border);border-radius:14px;background:var(--dswba-card)}
 .dswba-unified-head-hint{flex:1 1 100%;margin:0;padding-top:2px;color:var(--dswba-sub);font-size:12px;line-height:1.55}
@@ -1920,6 +1928,8 @@ export const WORKBUDDY_CARD_CSS = `
 .dswba-unified-workbuddy .dsm-workbuddy-ledger-summary-value{font-size:21px;font-weight:680;line-height:1.3}
 .dswba-unified-workbuddy .dsm-workbuddy-ledger-head{margin-bottom:4px}
 .dswba-unified-workbuddy .dsm-workbuddy-ledger-refresh{border-radius:10px;border-color:var(--dswba-border);background:var(--dswba-card-strong);color:inherit;padding:6px 12px}
+.dswba-unified-oauth-guide{border:1px solid var(--dswba-border);border-radius:14px;background:var(--dswba-card)}
+.dswba-unified-oauth-guide .dsm-workbuddy-bar{justify-content:flex-start;margin:0}
 .dswba-unified-workbuddy .dsm-workbuddy-ledger-table-wrap,.dswba-unified-workbuddy .dsm-workbuddy-ledger-expiries,.dswba-unified-workbuddy .dsm-workbuddy-ledger-empty,.dswba-unified-workbuddy .dsm-workbuddy-ledger-disabled{border:1px solid var(--dswba-border);border-radius:13px;background:var(--dswba-card)}
 `
 /**

@@ -14,13 +14,12 @@
  * failures, "already checked in → stop for today" (only refresh the balance),
  * and the secret-free state/history shown by the「WorkBuddy Ai签到」settings card.
  *
- * Desktop/import write scope (decision recorded in README):
- *   `allowDesktopGlobalCheckin` defaults to `true` so the three existing
- *   desktop-owned international accounts keep their daily check-in. This is the
- *   ONLY path allowed to POST `daily-checkin` with a desktop/import credential,
- *   and it never refreshes or rotates tokens, never writes the vault and never
- *   switches the active account. Every other write path in the plugin still
- *   enforces the 5.43.1 `owner === 'plugin'` gate (#491/#492 / PR #493).
+ * Write scope (aligned with upstream 5.43.1, #491/#492 / PR #493):
+ *   ONLY `owner === 'plugin'` credentials (obtained through the plugin's OAuth
+ *   sign-in) are listed and allowed to POST `daily-checkin`. Desktop/import
+ *   credentials are read-only everywhere: no token refresh, no vault write,
+ *   no desktop sign-out. When no plugin credential exists yet, the Settings
+ *   page guides the user through OAuth sign-in step by step.
  *
  * @module dsh-workbuddy-account/global-checkin
  */
@@ -64,8 +63,6 @@ export interface GlobalCheckinSettings {
   minSpacingMs: number
   includeAccountIds: string[]
   excludeAccountIds: string[]
-  /** Allow international check-in claim on desktop/import credentials (see module note). */
-  allowDesktopGlobalCheckin: boolean
 }
 
 export const DEFAULT_GLOBAL_CHECKIN_SETTINGS: Readonly<GlobalCheckinSettings> = Object.freeze({
@@ -75,7 +72,6 @@ export const DEFAULT_GLOBAL_CHECKIN_SETTINGS: Readonly<GlobalCheckinSettings> = 
   minSpacingMs: 600,
   includeAccountIds: [],
   excludeAccountIds: [],
-  allowDesktopGlobalCheckin: true,
 })
 
 export interface GlobalCheckinAccount {
@@ -321,12 +317,16 @@ export function normalizeSettings(
     includeAccountIds: [...base.includeAccountIds],
     excludeAccountIds: [...base.excludeAccountIds],
   }
+  // Drop the retired v5.44–5.48 desktop exception from persisted state; old
+  // profiles keep loading without carrying a dead switch.
+  delete (next as unknown as Record<string, unknown>)['allowDesktopGlobalCheckin']
   if (patch === undefined || patch === null) return { ok: true, value: next, errors }
   if (typeof patch !== 'object' || Array.isArray(patch)) {
     return { ok: false, value: next, errors: ['设置必须是对象'] }
   }
   const input = patch as Record<string, unknown>
   const allowed = new Set(Object.keys(DEFAULT_GLOBAL_CHECKIN_SETTINGS))
+  allowed.add('allowDesktopGlobalCheckin') // retired key, ignored for backward compatibility
   for (const key of Object.keys(input)) {
     if (!allowed.has(key)) errors.push(`未知设置项：${key}`)
   }
@@ -334,10 +334,8 @@ export function normalizeSettings(
     if (typeof input['autoCheckin'] !== 'boolean') errors.push('autoCheckin 必须是布尔值')
     else next.autoCheckin = input['autoCheckin']
   }
-  if ('allowDesktopGlobalCheckin' in input) {
-    if (typeof input['allowDesktopGlobalCheckin'] !== 'boolean') errors.push('allowDesktopGlobalCheckin 必须是布尔值')
-    else next.allowDesktopGlobalCheckin = input['allowDesktopGlobalCheckin']
-  }
+  // `allowDesktopGlobalCheckin` was removed: ignore it in old patches so a
+  // stale client never breaks the settings write.
   const intRange = (key: 'checkinHour' | 'retryMinutes' | 'minSpacingMs', min: number, max: number): void => {
     if (!(key in input)) return
     const value = Number(input[key])
@@ -625,10 +623,15 @@ export function createGlobalCheckinEngine(deps: GlobalCheckinEngineDeps): Global
       }
       const domain = credential.domain || 'www.workbuddy.ai'
       if (knownRegionOf(domain) !== 'global') continue
+      // Only plugin OAuth credentials are writable (aligned with upstream
+      // 5.43.1's owner=plugin gate). Desktop/import credentials stay readable
+      // for chat/CN statistics, but cannot check in or run global batch writes.
+      const owner = credentialOwnerOf(credential)
+      if (!isRenewableCredentialOwner(owner)) continue
       accounts.push({
         id: choice.id,
         name: choice.accountName || credential.nickname || credential.displayName || `账号 ${choice.id.slice(0, 6)}`,
-        owner: credentialOwnerOf(credential),
+        owner,
         domain,
         expiresAtMs: Number(credential.expiresAtMs) || Number(choice.tokenExpiresAtMs) || 0,
         uid: credential.uid,
@@ -751,13 +754,12 @@ export function createGlobalCheckinEngine(deps: GlobalCheckinEngineDeps): Global
           statusData: status, ...await readBalance(credential),
         }
       }
-      // The ONLY write path allowed for desktop/import owner in this plugin.
-      // Never refreshes/rotates the credential, never writes the vault.
+      // Defense in depth: only plugin OAuth credentials may POST a claim.
       const owner = credentialOwnerOf(credential)
-      if (!isRenewableCredentialOwner(owner) && !state.settings.allowDesktopGlobalCheckin) {
+      if (!isRenewableCredentialOwner(owner)) {
         return {
           ...base, status: 'skipped', code: 'READONLY_OWNER',
-          message: '桌面/导入凭据只读：已开启 allowDesktopGlobalCheckin=false，未执行签到领取',
+          message: '仅插件 OAuth 登录账号可写；桌面/导入凭据只读，未执行签到领取',
           statusData: status, ...await readBalance(credential),
         }
       }

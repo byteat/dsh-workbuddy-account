@@ -307,3 +307,46 @@ export async function clearRegionAccountSelection(
   )
   return true
 }
+
+/**
+ * Add a freshly signed-in OAuth account to the region's pool membership.
+ *
+ * OAuth sign-in writes one credential file per uid/domain; this is the
+ * companion settings write that makes the new login immediately usable by
+ * the pool's batch actions and daily check-in. Runs inside
+ * {@link serializeRegionWrite} so it cannot clobber a concurrent catalog save,
+ * preserves every other pool preference and sibling region, and deduplicates
+ * by account id so signing into the same account twice leaves one entry.
+ * Existing members (older logins) are never removed.
+ */
+export async function addAccountToRegionPool(
+  service: HostSettingsService | undefined,
+  ns: string,
+  region: WorkBuddyRegion,
+  accountId: string,
+): Promise<boolean> {
+  if (service === undefined) return false
+  return await serializeRegionWrite(async () => {
+    const row = service.describe().find(entry => entry.ns === ns)
+    if (row === undefined) return false
+    const current = unwrapVolatileDeep(row.value ?? {}) as Record<string, unknown>
+    const regions = regionsMapOf(current)
+    const stored = regions[region]
+    const slot = typeof stored === 'object' && stored !== null && !Array.isArray(stored)
+      ? stored as Record<string, unknown>
+      : {}
+    const pool = typeof slot['pool'] === 'object' && slot['pool'] !== null && !Array.isArray(slot['pool'])
+      ? slot['pool'] as Record<string, unknown>
+      : {}
+    const members = Array.isArray(pool['memberAccountIds'])
+      ? pool['memberAccountIds'].filter((id): id is string => typeof id === 'string')
+      : []
+    if (members.includes(accountId)) return true
+    const next = {
+      ...regions,
+      [region]: { ...slot, pool: { ...pool, memberAccountIds: [...members, accountId] } },
+    }
+    await service.mutate(ns, [{ op: 'set', path: ['regions'], value: next }], undefined)
+    return true
+  })
+}

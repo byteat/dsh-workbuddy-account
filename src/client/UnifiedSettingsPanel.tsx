@@ -22,6 +22,7 @@
 import { Fragment, createElement as h, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { WorkBuddyCardInjected } from './WorkBuddyCard.tsx'
 import { WorkBuddyCard } from './WorkBuddyCard.tsx'
+import { OAuthSignIn } from './OAuthSignIn.tsx'
 import {
   API, C, BoltGlyph, CheckGlyph, GearGlyph, LockGlyph, RefreshGlyph,
   badgeFor, buttonBase, cardStyle, disabledStyle, formatDate, formatDateTime,
@@ -242,10 +243,15 @@ export function UnifiedSettingsPanel(props: UnifiedSettingsPanelProps) {
             accent: C.green,
           },
           {
-            key: 'next',
-            label: t('unified.summary.next'),
-            value: globalAuto ? formatNext(scheduler.nextRunAtMs, nowMs, ct) : t('unified.summary.nextOff'),
-            sub: globalAuto ? t('unified.summary.nextSub', { hour: pad2(settings.checkinHour) }) : t('unified.summary.nextOff'),
+            key: 'auto',
+            label: t('unified.summary.auto'),
+            value: globalAuto ? t('unified.autoCheckinOn') : t('unified.autoCheckinOff'),
+            sub: globalAuto
+              ? t('unified.summary.autoNextSub', {
+                  next: formatNext(scheduler.nextRunAtMs, nowMs, ct),
+                  hour: pad2(settings.checkinHour),
+                })
+              : t('unified.summary.autoOff'),
             accent: globalAuto ? C.brand : C.gray,
           },
         ]
@@ -279,9 +285,9 @@ export function UnifiedSettingsPanel(props: UnifiedSettingsPanelProps) {
           accent: C.green,
         },
         {
-          key: 'next',
+          key: 'auto',
           label: t('unified.summary.auto'),
-          value: pool === undefined ? '—' : cnAuto ? t('unified.autoCheckinOn') : t('unified.autoCheckinOff'),
+          value: cnAuto ? t('unified.autoCheckinOn') : t('unified.autoCheckinOff'),
           sub: cnAuto ? t('unified.summary.autoOn') : t('unified.summary.autoOff'),
           accent: cnAuto ? C.brand : C.gray,
         },
@@ -465,16 +471,8 @@ export function UnifiedSettingsPanel(props: UnifiedSettingsPanelProps) {
           h(
             'div',
             { style: { display: 'flex', alignItems: 'flex-start', gap: 10, flexWrap: 'wrap' } },
-            h('div', { style: { fontSize: 13, fontWeight: 550, minWidth: 96 } }, ct('settings.desktop')),
-            h('label', { style: { display: 'flex', alignItems: 'center', gap: 7, fontSize: 13, cursor: 'pointer' } },
-              h('input', {
-                type: 'checkbox',
-                checked: settings.allowDesktopGlobalCheckin !== false,
-                disabled: Boolean(busy) || loading,
-                onChange: (event: { currentTarget: { checked: boolean } }) => void runGlobalAction('settings', { allowDesktopGlobalCheckin: Boolean(event.currentTarget.checked) }, 'desktop'),
-              }),
-              h('span', null, settings.allowDesktopGlobalCheckin !== false ? ct('settings.desktopOn') : ct('settings.desktopOff'))),
-            h('div', { style: Object.assign({}, subStyle, { flex: '1 1 240px' }) }, ct('settings.desktopHint')),
+            h('div', { style: { fontSize: 13, fontWeight: 550, minWidth: 96 } }, ct('settings.pluginOnly')),
+            h('div', { style: Object.assign({}, subStyle, { flex: '1 1 240px' }) }, ct('settings.pluginOnlyHint')),
           ),
         )
       : h(
@@ -620,6 +618,23 @@ export function UnifiedSettingsPanel(props: UnifiedSettingsPanelProps) {
     h('span', null, ct('footer.note')),
   )
 
+  // Only plugin OAuth credentials are writable on the international side. When
+  // none exist yet, give a 3-step guide and reuse the existing OAuthSignIn
+  // flow (same /oauth start|poll routes, same addOAuthAccount persistence).
+  const oauthGuide = isGlobal && checkinState && accounts.length === 0
+    ? h(
+        'div',
+        { className: 'dswba-unified-oauth-guide', style: Object.assign({}, cardStyle, { display: 'flex', flexDirection: 'column', gap: 8 }) },
+        h('div', { style: { fontSize: 14, fontWeight: 600 } }, t('unified.oauthGuideTitle')),
+        h('ol', { style: { margin: 0, paddingLeft: 20, color: C.sub, fontSize: 12.5, lineHeight: 1.6 } },
+          h('li', null, t('unified.oauthGuideStep1')),
+          h('li', null, t('unified.oauthGuideStep2')),
+          h('li', null, t('unified.oauthGuideStep3')),
+        ),
+        h(OAuthSignIn, { t, region: 'global', onAdded: () => { void loadCheckin(true) } }),
+      )
+    : null
+
   return h(
     'div',
     {
@@ -647,6 +662,7 @@ export function UnifiedSettingsPanel(props: UnifiedSettingsPanelProps) {
       }),
     ),
     isGlobal && checkinState ? globalAccountsCard : null,
+    oauthGuide,
     isGlobal && checkinState ? globalHistoryCard : null,
     isGlobal && checkinState ? footer : null,
   )

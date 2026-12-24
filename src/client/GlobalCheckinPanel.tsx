@@ -65,7 +65,7 @@ const zh = {
   "accounts.count": "{count} 个",
   "accounts.loading": "正在读取账号…",
   "accounts.empty": "没有找到国际版账号",
-  "accounts.emptyHint": "请先在「模型与账号」分区登录 WorkBuddy 国际版账号。登录成功后，本插件会自动读取账号列表。",
+  "accounts.emptyHint": "还没有插件 OAuth 登录的国际版账号。请按下方三步引导登录；桌面端/导入凭据只读，不会出现在签到列表中。",
   "status.checked": "今日已签 +{credit}",
   "status.pending": "今日待签",
   "status.auth": "登录态失效",
@@ -101,11 +101,9 @@ const zh = {
   "settings.minutes": "{n} 分钟",
   "settings.scope": "账号范围",
   "settings.scopeValue": "全部国际版账号（{count} 个）",
-  "settings.scopeHint": "账号列表与登录态由本插件的 WorkBuddy 凭据库只读管理，不切换账号、不刷新 token。",
-  "settings.desktop": "桌面/导入凭据签到",
-  "settings.desktopOn": "已允许",
-  "settings.desktopOff": "已关闭",
-  "settings.desktopHint": "仅国际版每日签到 claim 允许使用现有 accessToken；不写 vault、不刷新登录态。关闭后此类账号只查状态不领取。",
+  "settings.scopeHint": "仅列出插件 OAuth 登录的国际版账号；桌面端/导入凭据只读，不参与签到与写操作，也不切换账号。",
+  "settings.pluginOnly": "仅插件态账号可写",
+  "settings.pluginOnlyHint": "为防桌面端被登出，签到、兑换、点亮与测试都只使用插件 OAuth 登录保存的凭据；在网页授权页切换账号会作为新条目加入并去重，旧登录不会丢失。",
   "notice.checkinDone": "签到完成：新签 {claimed} 个（+{gained} 积分），已签 {already} 个，失败 {failed} 个。",
   "notice.refreshDone": "状态已刷新：成功 {ok} 个，异常 {failed} 个。",
   "notice.settingsSaved": "设置已保存。",
@@ -116,7 +114,7 @@ const zh = {
   "time.tomorrow": "明天 {time}",
   "time.off": "已关闭",
   "time.now": "即将执行",
-  "footer.note": "本插件只负责国际版签到：不切换账号、不写入登录态。若账号登录失效，请到「模型与账号」分区重新登录。",
+  "footer.note": "本插件只负责国际版签到：仅使用插件 OAuth 登录态，不切换账号、不写入桌面端登录态。若账号登录失效，请重新点击「登录国际版账号」。",
 };
 
 const en = {
@@ -149,7 +147,7 @@ const en = {
   "accounts.count": "{count} accounts",
   "accounts.loading": "Loading accounts…",
   "accounts.empty": "No international accounts found",
-  "accounts.emptyHint": "Sign in to a WorkBuddy international account in the Models & accounts tab first. This plugin will pick up the account list automatically.",
+  "accounts.emptyHint": "No plugin OAuth international account yet. Follow the 3-step guide below to sign in; desktop/import credentials stay read-only and are not listed.",
   "status.checked": "Checked in +{credit}",
   "status.pending": "Pending today",
   "status.auth": "Session expired",
@@ -185,11 +183,9 @@ const en = {
   "settings.minutes": "{n} min",
   "settings.scope": "Account scope",
   "settings.scopeValue": "All international accounts ({count})",
-  "settings.scopeHint": "The account list and login state are read from this plugin's WorkBuddy credential vault; no switching, no token refresh.",
-  "settings.desktop": "Check in desktop/import sessions",
-  "settings.desktopOn": "Allowed",
-  "settings.desktopOff": "Off",
-  "settings.desktopHint": "Only the international daily claim may use the existing accessToken; the vault and login state are never touched. When off, these accounts are read-only.",
+  "settings.scopeHint": "Only plugin OAuth international accounts are listed; desktop/import credentials stay read-only and never check in or switch accounts.",
+  "settings.pluginOnly": "Plugin OAuth accounts only",
+  "settings.pluginOnlyHint": "To avoid signing out the desktop app, check-in, redeem, activate and test only use credentials saved through plugin OAuth. Switching accounts on the authorization page adds a new entry with deduplication; older logins are kept.",
   "notice.checkinDone": "Done: {claimed} newly checked in (+{gained} credits), {already} already done, {failed} failed.",
   "notice.refreshDone": "Status refreshed: {ok} succeeded, {failed} failed.",
   "notice.settingsSaved": "Settings saved.",
@@ -200,7 +196,7 @@ const en = {
   "time.tomorrow": "Tomorrow {time}",
   "time.off": "Off",
   "time.now": "Due now",
-  "footer.note": "This plugin only does international check-in: it never switches accounts or writes login state. If a session expires, sign in again in the Models & accounts tab.",
+  "footer.note": "This plugin only does international check-in using plugin OAuth sessions: it never switches accounts or writes desktop login state. If a session expires, run 「登录国际版账号」 again.",
 };
 
 function resolveUrl(path) {
@@ -764,17 +760,8 @@ function CheckinPanel(props) {
         h(
           "div",
           { style: { display: "flex", alignItems: "flex-start", gap: 10, flexWrap: "wrap" } },
-          h("div", { style: { fontSize: 13, fontWeight: 550, minWidth: 96 } }, t("settings.desktop")),
-          h("label", { style: { display: "flex", alignItems: "center", gap: 7, fontSize: 13, cursor: "pointer" } },
-            h("input", {
-              type: "checkbox",
-              checked: settings.allowDesktopGlobalCheckin !== false,
-              disabled: Boolean(busy) || loading,
-              onChange: (event) => runAction("settings", { allowDesktopGlobalCheckin: Boolean(event.target.checked) }, "desktop"),
-            }),
-            h("span", null, settings.allowDesktopGlobalCheckin !== false ? t("settings.desktopOn") : t("settings.desktopOff")),
-          ),
-          h("div", { style: Object.assign({}, subStyle, { flex: "1 1 240px" }) }, t("settings.desktopHint")),
+          h("div", { style: { fontSize: 13, fontWeight: 550, minWidth: 96 } }, t("settings.pluginOnly")),
+          h("div", { style: Object.assign({}, subStyle, { flex: "1 1 240px" }) }, t("settings.pluginOnlyHint")),
         ),
       )
     : null;
