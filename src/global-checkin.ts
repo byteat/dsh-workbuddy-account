@@ -31,6 +31,7 @@ import { join } from 'node:path'
 import { credentialOwnerOf, workbuddyVaultDir } from './auth.ts'
 import type { WorkBuddyCredentialStore } from './auth.ts'
 import { isRenewableCredentialOwner, type WorkBuddyCredentialOwner } from './credential-owner.ts'
+import type { WorkBuddyRegion } from './upstream.ts'
 import { WORKBUDDY_ACCOUNT_VERSION } from './version.ts'
 import { resolveDshHome, withFileLock, writeFileAtomic } from './host-peers.ts'
 import { knownRegionOf } from './upstream.ts'
@@ -183,6 +184,7 @@ export interface GlobalCheckinAccountView {
 }
 
 export interface GlobalCheckinSnapshot {
+  region: WorkBuddyRegion
   plugin: { id: string, version: string }
   source: {
     kind: string
@@ -444,10 +446,11 @@ export function legacyStatePath(dshHome = resolveDshHome()): string {
 /** Read state, migrating the legacy document on first run when needed. */
 export async function loadGlobalCheckinState(
   stateDir: string,
-  legacyPath = legacyStatePath(),
+  legacyPath: string | undefined = legacyStatePath(),
+  fileName = 'global-checkin.json',
 ): Promise<GlobalCheckinStateDoc> {
   const base = emptyState(DEFAULT_GLOBAL_CHECKIN_SETTINGS as GlobalCheckinSettings)
-  const path = join(stateDir, 'global-checkin.json')
+  const path = join(stateDir, fileName)
   try {
     const doc = JSON.parse(await readFile(path, 'utf8')) as Partial<GlobalCheckinStateDoc>
     if (doc && doc.version === STATE_VERSION) return mergeState(base, doc)
@@ -455,6 +458,7 @@ export async function loadGlobalCheckinState(
     // missing or corrupt: fall through to legacy migration
   }
   try {
+    if (legacyPath === undefined) return base
     const legacy = JSON.parse(await readFile(legacyPath, 'utf8')) as Record<string, unknown>
     if (legacy && typeof legacy === 'object' && legacy['version'] === 1) {
       const settings = normalizeSettings(legacy['settings'], base.settings).value
@@ -471,7 +475,7 @@ export async function loadGlobalCheckinState(
       migrated.history = Array.isArray(legacy['history'])
         ? (legacy['history'] as GlobalCheckinRun[]).slice(-HISTORY_LIMIT)
         : []
-      await saveGlobalCheckinState(stateDir, migrated)
+      await saveGlobalCheckinState(stateDir, migrated, fileName)
       return migrated
     }
   } catch {
@@ -493,8 +497,12 @@ function mergeState(base: GlobalCheckinStateDoc, doc: Partial<GlobalCheckinState
 }
 
 /** Atomic, locked write of the check-in state document. */
-export async function saveGlobalCheckinState(stateDir: string, state: GlobalCheckinStateDoc): Promise<void> {
-  const path = join(stateDir, 'global-checkin.json')
+export async function saveGlobalCheckinState(
+  stateDir: string,
+  state: GlobalCheckinStateDoc,
+  fileName = 'global-checkin.json',
+): Promise<void> {
+  const path = join(stateDir, fileName)
   await mkdir(stateDir, { recursive: true, mode: 0o700 })
   await withFileLock(path, async () => {
     await writeFileAtomic(path, `${JSON.stringify(state, null, 2)}\n`, { mode: 0o600, dirMode: 0o700 })
@@ -538,7 +546,11 @@ function rowOutcomeOf(row: GlobalCheckinRow): GlobalCheckinRow {
 export interface GlobalCheckinEngineDeps {
   store: WorkBuddyCredentialStore
   client: Pick<WorkBuddyUpstreamClient, 'fetchCheckinStatus' | 'claimDailyCheckin' | 'fetchCredits'>
+  /** Which provider region this engine checks in; both regions use the same policy. */
+  region?: WorkBuddyRegion
   stateDir?: string
+  /** File name inside stateDir; defaults to `<region>-checkin.json`. */
+  stateFile?: string
   legacyStatePath?: string
   salt?: string
   now?: () => number
@@ -554,7 +566,7 @@ export interface GlobalCheckinEngineDeps {
 export interface GlobalCheckinEngine {
   getState(): Promise<GlobalCheckinSnapshot>
   updateSettings(patch: unknown): Promise<GlobalCheckinSettings>
-  runCheckin(input?: { accountId?: string | undefined, trigger?: string }): Promise<{ ok: boolean, busy?: boolean, code?: string, error?: string, run?: GlobalCheckinRun }>
+  runCheckin(input?: { accountId?: string | undefined, accountIds?: readonly string[] | undefined, trigger?: string }): Promise<{ ok: boolean, busy?: boolean, code?: string, error?: string, run?: GlobalCheckinRun }>
   refreshStatuses(input?: { accountId?: string | undefined }): Promise<{ ok: boolean, busy?: boolean, code?: string, error?: string, run?: GlobalCheckinRun }>
   tick(): Promise<SchedulerDecision | null>
   startScheduler(): void
@@ -571,14 +583,16 @@ export interface GlobalCheckinEngine {
  * client — no Cordis imports — so the rules can be unit-tested without a host.
  */
 export function createGlobalCheckinEngine(deps: GlobalCheckinEngineDeps): GlobalCheckinEngine {
+  const region: WorkBuddyRegion = deps.region ?? 'global'
   const stateDir = deps.stateDir ?? resolveGlobalCheckinStateDir()
-  const statePath = join(stateDir, 'global-checkin.json')
-  const legacy = deps.legacyStatePath ?? legacyStatePath()
+  const stateFile = deps.stateFile ?? (region === 'cn' ? 'cn-checkin.json' : 'global-checkin.json')
+  const statePath = join(stateDir, stateFile)
+  const legacy = deps.legacyStatePath ?? (region === 'global' ? legacyStatePath() : undefined)
   const now = deps.now ?? (() => Date.now())
   const wait = deps.wait ?? ((ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms)))
   const tickMs = Math.max(5_000, Number(deps.tickMs) || DEFAULT_TICK_MS)
   const startupDelayMs = Math.max(0, Number(deps.startupDelayMs ?? DEFAULT_STARTUP_DELAY_MS))
-  const salt = deps.salt ?? PLUGIN_ID
+  const salt = deps.salt ?? (region === 'cn' ? `${PLUGIN_ID}/cn` : PLUGIN_ID)
   const logger = deps.logger
   const version = deps.version ?? WORKBUDDY_ACCOUNT_VERSION
   let state: GlobalCheckinStateDoc = emptyState(DEFAULT_GLOBAL_CHECKIN_SETTINGS as GlobalCheckinSettings)
@@ -591,14 +605,14 @@ export function createGlobalCheckinEngine(deps: GlobalCheckinEngineDeps): Global
 
   const ensureLoaded = async (): Promise<void> => {
     if (!loaded) {
-      state = await loadGlobalCheckinState(stateDir, legacy)
+      state = await loadGlobalCheckinState(stateDir, legacy, stateFile)
       loaded = true
     }
   }
 
   const persist = async (): Promise<void> => {
     await ensureLoaded()
-    await saveGlobalCheckinState(stateDir, state)
+    await saveGlobalCheckinState(stateDir, state, stateFile)
   }
 
   /** Read-only accounts from the upstream credential store. */
@@ -622,7 +636,7 @@ export function createGlobalCheckinEngine(deps: GlobalCheckinEngineDeps): Global
         continue
       }
       const domain = credential.domain || 'www.workbuddy.ai'
-      if (knownRegionOf(domain) !== 'global') continue
+      if (knownRegionOf(domain) !== region) continue
       // Only plugin OAuth credentials are writable (aligned with upstream
       // 5.43.1's owner=plugin gate). Desktop/import credentials stay readable
       // for chat/CN statistics, but cannot check in or run global batch writes.
@@ -907,10 +921,11 @@ export function createGlobalCheckinEngine(deps: GlobalCheckinEngineDeps): Global
       reason = lastDecision.reason
     }
     return {
+      region,
       plugin: { id: PLUGIN_ID, version },
       source: {
         kind: 'workbuddy-credential-store',
-        vaultDir: workbuddyVaultDir('global'),
+        vaultDir: workbuddyVaultDir(region),
         exists: accounts.length > 0 || readErrors === 0,
         accountCount: selected.length,
         vaultAccountCount: accounts.length,
@@ -971,7 +986,7 @@ export function createGlobalCheckinEngine(deps: GlobalCheckinEngineDeps): Global
     }
   }
 
-  const runCheckin = async (input: { accountId?: string | undefined, trigger?: string } = {}) => {
+  const runCheckin = async (input: { accountId?: string | undefined, accountIds?: readonly string[] | undefined, trigger?: string } = {}) => {
     await ensureLoaded()
     const trigger = typeof input.trigger === 'string' && input.trigger !== '' ? input.trigger : 'manual'
     const accountId = typeof input.accountId === 'string' && input.accountId !== '' ? input.accountId : undefined
@@ -982,7 +997,11 @@ export function createGlobalCheckinEngine(deps: GlobalCheckinEngineDeps): Global
         let targets = selectAccounts(accounts, state.settings)
         if (accountId !== undefined) {
           targets = targets.filter(a => a.id === accountId)
-          if (targets.length === 0) return { ok: false, code: 'NOT_FOUND', error: '未找到该国际版账号' }
+          if (targets.length === 0) return { ok: false, code: 'NOT_FOUND', error: '未找到该账号' }
+        } else if (input.accountIds !== undefined) {
+          // Caller-scoped batch (the pool's 「签到勾选的账号」): only these ids.
+          const wanted = new Set(input.accountIds)
+          targets = targets.filter(a => wanted.has(a.id))
         }
         const record = await runRows(targets, 'checkin', row => applyRowToCache(row))
         record.trigger = trigger
@@ -1014,7 +1033,7 @@ export function createGlobalCheckinEngine(deps: GlobalCheckinEngineDeps): Global
         let targets = selectAccounts(accounts, state.settings)
         if (accountId !== undefined) {
           targets = targets.filter(a => a.id === accountId)
-          if (targets.length === 0) return { ok: false, code: 'NOT_FOUND', error: '未找到该国际版账号' }
+          if (targets.length === 0) return { ok: false, code: 'NOT_FOUND', error: '未找到该账号' }
         }
         const record = await runRows(targets, 'refresh', row => applyRowToCache(row))
         record.scope = accountId ? 'account' : 'all'
@@ -1050,7 +1069,10 @@ export function createGlobalCheckinEngine(deps: GlobalCheckinEngineDeps): Global
       if (decision.action !== 'run') return decision
       const result = await runCheckin({ trigger: decision.reason === 'retry' ? 'auto-retry' : 'auto' })
       if (result.busy) lastDecision = { ...decision, action: 'idle', reason: 'busy', nextRunAtMs: atMs + tickMs }
-      return lastDecision
+      // runCheckin resets `lastDecision` to null on success; still report the
+      // decision that triggered this run so callers (the host's pool balance
+      // reconciliation) can tell a real run happened.
+      return lastDecision ?? decision
     } catch (error: unknown) {
       logger?.warn?.(`${PLUGIN_ID}: global check-in scheduler tick failed: ${redact(error, 120)}`)
       return lastDecision
@@ -1088,6 +1110,7 @@ export function createGlobalCheckinEngine(deps: GlobalCheckinEngineDeps): Global
       stateWritable = false
     }
     return {
+      region,
       ok: accounts.length > 0 && stateWritable,
       plugin: { id: PLUGIN_ID, version },
       stateDir,

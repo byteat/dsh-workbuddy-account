@@ -12,6 +12,7 @@
 import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { Readable } from 'node:stream'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   CHECKIN_JITTER_MINUTES,
@@ -25,7 +26,7 @@ import {
   summarizeRows,
   type GlobalCheckinRow,
 } from '../src/global-checkin.ts'
-import { GLOBAL_CHECKIN_ROUTES, GLOBAL_CHECKIN_TOOL_NAME, createGlobalCheckinTool } from '../src/global-checkin-host.ts'
+import { GLOBAL_CHECKIN_ROUTES, GLOBAL_CHECKIN_TOOL_NAME, createGlobalCheckinTool, registerGlobalCheckinRoutes } from '../src/global-checkin-host.ts'
 import type { WorkBuddyCheckinClaim, WorkBuddyCheckinStatus, WorkBuddyCredits } from '../src/upstream.ts'
 
 const roots: string[] = []
@@ -76,16 +77,19 @@ function harness(options: {
   stateDir: string
   legacyPath?: string
   nowMs?: number
+  region?: 'cn' | 'global'
   accounts?: { id: string, name: string, owner: 'plugin' | 'desktop' | 'import' }[]
   claimStatus?: WorkBuddyCheckinStatus
   claimResult?: WorkBuddyCheckinClaim
 }) {
   const nowMs = options.nowMs ?? new Date(2026, 11, 24, 9, 0, 0).getTime()
+  const region = options.region ?? 'global'
+  const domain = region === 'cn' ? 'www.codebuddy.cn' : 'www.workbuddy.ai'
   const accounts = options.accounts ?? [{ id: '0bffb2aaefc9b482a67ea374', name: '账号A', owner: 'plugin' }]
   const credentials: FakeCredential[] = accounts.map(a => ({
     accessToken: 'access-token', refreshToken: 'refresh-token',
     expiresAtMs: nowMs + 86_400_000,
-    domain: 'www.workbuddy.ai',
+    domain,
     uid: `uid-${a.id}`, nickname: a.name,
     source: a.owner === 'plugin' ? 'dsh' : 'desktop',
     owner: a.owner,
@@ -94,7 +98,7 @@ function harness(options: {
   const calls = { status: 0, claim: 0, credits: 0, refreshToken: 0 }
   const store = {
     accounts: async () => accounts.map(a => ({
-      id: a.id, accountName: a.name, domain: 'www.workbuddy.ai', source: credentials[0]!.source,
+      id: a.id, accountName: a.name, domain, source: credentials[0]!.source,
       credentialOwner: a.owner, tokenExpiresAtMs: nowMs + 86_400_000, filePath: `/vault/${a.id}.json`,
     })),
     credentialFor: async (id: string) => credentials.find(c => c.filePath === `/vault/${id}.json`),
@@ -115,6 +119,7 @@ function harness(options: {
     refreshToken: async () => { calls.refreshToken += 1 },
   }
   const engine = createGlobalCheckinEngine({
+    region,
     store: store as never,
     client: client as never,
     stateDir: options.stateDir,
@@ -289,5 +294,149 @@ describe('global check-in host wiring', () => {
     expect(statusOut.accounts).toHaveLength(1)
     const checkinOut = await tool.execute({ action: 'checkin' }, {} as never) as { claimed: number, creditsGained: number }
     expect(checkinOut).toMatchObject({ claimed: 1, creditsGained: 25 })
+  })
+})
+
+/** Collect the exact routes a fake webServer registers. */
+function collectRoutes() {
+  const handlers = new Map<string, (req: any, res: any) => Promise<void>>()
+  const webCtx = {
+    webServer: {
+      register: (route: { path: string, handler: (req: any, res: any) => Promise<void> }) => {
+        handlers.set(route.path, route.handler)
+        return () => {}
+      },
+    },
+    effect: (fn: () => () => void) => fn(),
+  }
+  return { handlers, webCtx }
+}
+
+async function invokeRoute(
+  handler: (req: any, res: any) => Promise<void>,
+  init: { method: 'GET' | 'POST', url: string, body?: unknown },
+): Promise<{ status: number, body: Record<string, unknown> }> {
+  let statusCode = 0
+  let payload = ''
+  const res = {
+    setHeader: () => {},
+    writeHead: (s: number) => { statusCode = s },
+    write: () => {},
+    end: (b?: string) => { payload = b ?? '' },
+  }
+  const req = Object.assign(
+    Readable.from(init.body === undefined ? [] : [Buffer.from(JSON.stringify(init.body))]),
+    { method: init.method, url: init.url, headers: { host: '127.0.0.1:62283' }, socket: { localAddress: '127.0.0.1' } },
+  )
+  await handler(req, res)
+  return { status: statusCode, body: JSON.parse(payload || '{}') as Record<string, unknown> }
+}
+
+describe('domestic and international share one check-in policy', () => {
+  it('CN engine lists only plugin accounts and claims them (desktop/import stay read-only)', async () => {
+    const root = await tempRoot()
+    const { engine, calls } = harness({
+      stateDir: join(root, 'state'),
+      region: 'cn',
+      accounts: [
+        { id: '0bffb2aaefc9b482a67ea374', name: '插件账号', owner: 'plugin' },
+        { id: '1cffb2aaefc9b482a67ea375', name: '桌面账号', owner: 'desktop' },
+        { id: '2cffb2aaefc9b482a67ea376', name: '导入账号', owner: 'import' },
+      ],
+    })
+    const state = await engine.getState()
+    expect(state.region).toBe('cn')
+    expect(state.accounts.map(a => a.name)).toEqual(['插件账号'])
+    const result = await engine.runCheckin({ trigger: 'manual' })
+    expect(result.run?.summary).toMatchObject({ total: 1, claimed: 1 })
+    expect(calls.claim).toBe(1)
+    // Persists under its own CN state file, not the global one.
+    const persisted = JSON.parse(await readFile(join(root, 'state', 'cn-checkin.json'), 'utf8'))
+    expect(persisted.cache['0bffb2aaefc9b482a67ea374'].todayCheckedIn).toBe(true)
+    await expect(readFile(join(root, 'state', 'global-checkin.json'), 'utf8')).rejects.toThrow()
+  })
+
+  it.each(['cn', 'global'] as const)('%s: status → claim → already checked-in stops with no extra claim', async (region) => {
+    const root = await tempRoot()
+    const { engine, calls } = harness({ stateDir: join(root, 'state'), region })
+    const refreshed = await engine.refreshStatuses()
+    expect(refreshed.ok).toBe(true)
+    expect(calls.claim).toBe(0)
+    const first = await engine.runCheckin({ trigger: 'manual' })
+    expect(first.run?.summary).toMatchObject({ total: 1, claimed: 1, creditsGained: 25 })
+    expect(calls.claim).toBe(1)
+    const statusAfterFirst = calls.status
+    const second = await engine.runCheckin({ trigger: 'manual' })
+    expect(second.run?.summary).toMatchObject({ claimed: 0, already: 1 })
+    expect(calls.claim).toBe(1)
+    expect(calls.status).toBe(statusAfterFirst)
+    const updated = await engine.updateSettings({ autoCheckin: false, checkinHour: 9, retryMinutes: 45 })
+    expect(updated).toMatchObject({ autoCheckin: false, checkinHour: 9, retryMinutes: 45 })
+    expect((await engine.getState()).region).toBe(region)
+  })
+
+  it('a caller-scoped batch (the pool button) only touches the listed account ids', async () => {
+    const root = await tempRoot()
+    const { engine, calls } = harness({
+      stateDir: join(root, 'state'),
+      region: 'cn',
+      accounts: [
+        { id: '0bffb2aaefc9b482a67ea374', name: '池内账号', owner: 'plugin' },
+        { id: '1cffb2aaefc9b482a67ea375', name: '池外账号', owner: 'plugin' },
+      ],
+    })
+    const result = await engine.runCheckin({ trigger: 'manual', accountIds: ['0bffb2aaefc9b482a67ea374'] })
+    expect(result.run?.summary).toMatchObject({ total: 1, claimed: 1 })
+    expect(result.run?.rows.map(row => row.accountId)).toEqual(['0bffb2aaefc9b482a67ea374'])
+    expect(calls.claim).toBe(1)
+  })
+
+  it('agent tool routes by region', async () => {
+    const root = await tempRoot()
+    const cn = harness({
+      stateDir: join(root, 'cn'),
+      region: 'cn',
+      accounts: [{ id: '0bffb2aaefc9b482a67ea374', name: '国内账号', owner: 'plugin' }],
+    })
+    const global = harness({
+      stateDir: join(root, 'global'),
+      region: 'global',
+      accounts: [{ id: '1cffb2aaefc9b482a67ea375', name: '国际账号', owner: 'plugin' }],
+    })
+    const tool = createGlobalCheckinTool({ cn: cn.engine, global: global.engine })
+    const cnStatus = await tool.execute({ action: 'status', region: 'cn' }, {} as never) as { accounts: { name: string }[] }
+    expect(cnStatus.accounts.map(a => a.name)).toEqual(['国内账号'])
+    const globalCheckin = await tool.execute({ action: 'checkin', region: 'global' }, {} as never) as { claimed: number }
+    expect(globalCheckin.claimed).toBe(1)
+    expect(global.calls.claim).toBe(1)
+    expect(cn.calls.claim).toBe(0)
+  })
+
+  it('one settings change applies to BOTH engines; refresh is per region', async () => {
+    const root = await tempRoot()
+    const cn = harness({ stateDir: join(root, 'cn'), region: 'cn' })
+    const global = harness({ stateDir: join(root, 'global'), region: 'global' })
+    const { handlers, webCtx } = collectRoutes()
+    registerGlobalCheckinRoutes(webCtx as never, { cn: cn.engine, global: global.engine }, () => [])
+    const settings = handlers.get(GLOBAL_CHECKIN_ROUTES.settings)!
+    const patched = await invokeRoute(settings, {
+      method: 'POST',
+      url: `${GLOBAL_CHECKIN_ROUTES.settings}?region=cn`,
+      body: { checkinHour: 7, retryMinutes: 15, autoCheckin: false },
+    })
+    expect(patched.status).toBe(200)
+    expect((await cn.engine.getState()).settings).toMatchObject({ checkinHour: 7, retryMinutes: 15, autoCheckin: false })
+    expect((await global.engine.getState()).settings).toMatchObject({ checkinHour: 7, retryMinutes: 15, autoCheckin: false })
+
+    // State and refresh routes answer for the requested region only.
+    const stateRoute = handlers.get(GLOBAL_CHECKIN_ROUTES.state)!
+    const cnState = await invokeRoute(stateRoute, { method: 'GET', url: `${GLOBAL_CHECKIN_ROUTES.state}?region=cn` })
+    expect(cnState.body['region']).toBe('cn')
+    const globalState = await invokeRoute(stateRoute, { method: 'GET', url: `${GLOBAL_CHECKIN_ROUTES.state}?region=global` })
+    expect(globalState.body['region']).toBe('global')
+    const refresh = handlers.get(GLOBAL_CHECKIN_ROUTES.refresh)!
+    await invokeRoute(refresh, { method: 'POST', url: `${GLOBAL_CHECKIN_ROUTES.refresh}?region=global`, body: {} })
+    expect(global.calls.status).toBe(1)
+    expect(cn.calls.status).toBe(0)
   })
 })

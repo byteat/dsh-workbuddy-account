@@ -1811,10 +1811,10 @@ export const WORKBUDDY_CARD_CSS = `
   --dswba-card-strong:var(--dsw-alias-bg-layer-3,rgba(128,128,128,.1));
   --dswba-sub:var(--dsw-alias-label-secondary,rgba(128,128,128,.95));
   --dswba-brand:#2F7CF6;--dswba-green:#12A150;--dswba-amber:#D97706;--dswba-red:#E5484D;
-  display:flex;flex-direction:column;gap:12px;width:100%;box-sizing:border-box;color:inherit;padding-bottom:24px
+  display:flex;flex-direction:column;gap:8px;width:100%;box-sizing:border-box;color:inherit;padding-bottom:20px
 }
-.dswba-unified-head{display:flex;align-items:center;gap:12px;flex-wrap:wrap;border:1px solid var(--dswba-border);border-radius:14px;background:var(--dswba-card);padding:14px 16px}
-.dswba-unified-settings .dswba-unified-head-switch{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0;padding:12px 16px;border:1px solid var(--dswba-border);border-radius:14px;background:var(--dswba-card)}
+.dswba-unified-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap;border:1px solid var(--dswba-border);border-radius:14px;background:var(--dswba-card);padding:10px 12px}
+.dswba-unified-settings .dswba-unified-head-switch{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0;padding:8px 12px;border:1px solid var(--dswba-border);border-radius:14px;background:var(--dswba-card)}
 .dswba-unified-head-hint{flex:1 1 100%;margin:0;padding-top:2px;color:var(--dswba-sub);font-size:12px;line-height:1.55}
 .dswba-unified-head .sw,.dswba-unified-workbuddy .dsm-workbuddy-pool .sw{position:relative;display:inline-block;width:38px;height:22px;flex:none;cursor:pointer}
 .dswba-unified-head .sw input,.dswba-unified-workbuddy .dsm-workbuddy-pool .sw input{position:absolute;opacity:0;width:0;height:0}
@@ -1832,21 +1832,24 @@ export const WORKBUDDY_CARD_CSS = `
   --dswba-card-strong:var(--dsw-alias-bg-layer-3,rgba(128,128,128,.1));
   --dswba-sub:var(--dsw-alias-label-secondary,rgba(128,128,128,.95));
   --dswba-brand:#2F7CF6;--dswba-green:#12A150;--dswba-amber:#D97706;--dswba-red:#E5484D;
-  border:1px solid var(--dswba-border);border-radius:14px;background:var(--dswba-card);padding:14px 16px 24px;
+  border:1px solid var(--dswba-border);border-radius:14px;background:var(--dswba-card);padding:10px 12px 18px;
 }
 /* 页头与区域 tab */
 .dswba-unified-workbuddy .dsm-workbuddy-settings-head{display:flex;flex-direction:row;align-items:center;gap:12px;flex-wrap:wrap;border-radius:13px;padding:12px 14px;background:var(--dswba-card-strong);border:1px solid var(--dswba-border)}
 .dswba-unified-workbuddy .dsm-workbuddy-page-title{font-size:18px;font-weight:650;line-height:1.35}
 .dswba-unified-workbuddy .dsm-workbuddy-page-desc{font-size:13px;line-height:1.55;flex:1 1 260px;min-width:0;color:var(--dswba-sub)}
-.dswba-unified-workbuddy .dsm-workbuddy-page-body .dsm-workbuddy-usage{--dsm-workbuddy-surface:var(--dswba-card);padding:12px 0 20px;border:0;border-radius:0;background:transparent}
+.dswba-unified-workbuddy .dsm-workbuddy-page-body .dsm-workbuddy-usage{--dsm-workbuddy-surface:var(--dswba-card);gap:10px;padding:12px 0 20px;border:0;border-radius:0;background:transparent}
 .dswba-unified-workbuddy .dsm-workbuddy-tabs{gap:10px}
 .dswba-unified-workbuddy .dsm-workbuddy-tab-cell{border-radius:13px;padding:10px 12px;background:var(--dswba-card);border:1px solid var(--dswba-border)}
+.dswba-unified-workbuddy .dsm-workbuddy-tab-cell:not(:has(.dsm-workbuddy-tab-active)){opacity:.62}
+.dswba-unified-workbuddy .dsm-workbuddy-tab-cell:has(.dsm-workbuddy-tab-active){border:2px solid var(--dswba-brand);background:rgba(47,124,246,.14);box-shadow:0 2px 10px rgba(47,124,246,.16);opacity:1}
+.dswba-unified-workbuddy .dsm-workbuddy-tab-active{color:var(--dswba-brand);font-weight:700}
 /* 六个子页签：圆角分段容器 + 选中态蓝色 */
 .dswba-unified-workbuddy .dsm-workbuddy-panels{margin:0;gap:6px;padding:5px;border:1px solid var(--dswba-border);border-bottom:1px solid var(--dswba-border);border-radius:12px;background:var(--dswba-card)}
 .dswba-unified-workbuddy .dsm-workbuddy-usage .dsm-workbuddy-panels,
 .dswba-unified-workbuddy .dsm-workbuddy-page-body .dsm-workbuddy-usage .dsm-workbuddy-panels{margin:0;gap:6px;padding:5px;border:1px solid var(--dswba-border);border-bottom:1px solid var(--dswba-border);border-radius:12px;background:var(--dswba-card)}
-.dswba-unified-workbuddy .dsm-workbuddy-panel-tab{border-radius:9px;padding:7px 12px;font-size:13px;font-weight:600;color:var(--dswba-sub)}
-.dswba-unified-workbuddy .dsm-workbuddy-panel-tab-active{background:rgba(47,124,246,.12);color:var(--dswba-brand);border-radius:9px}
+.dswba-unified-workbuddy .dsm-workbuddy-panel-tab{margin-bottom:0;border:0;border-bottom:0;border-radius:9px;padding:7px 12px;font-size:13px;font-weight:600;color:var(--dswba-sub)}
+.dswba-unified-workbuddy .dsm-workbuddy-panel-tab-active{margin-bottom:0;border:0;border-bottom:0;background:rgba(47,124,246,.12);color:var(--dswba-brand);border-radius:9px}
 /* 统一按钮原语：主按钮蓝色、次按钮描边、10px 圆角 */
 .dswba-unified-workbuddy .dsm-btn{box-sizing:border-box;font-family:inherit;font-size:13px;font-weight:550;line-height:20px;padding:8px 14px;min-height:34px;border-radius:10px;border:1px solid transparent;transition:background .15s,border-color .15s,opacity .15s}
 .dswba-unified-workbuddy .dsm-btn-primary{background:var(--dswba-brand);color:#fff;border-color:var(--dswba-brand)}

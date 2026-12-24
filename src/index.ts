@@ -35,6 +35,7 @@ import {
   isReadOnlyCredentialError,
   preferredAccountName,
   workbuddyAccountId,
+  workbuddyPluginVaultAccountIds,
   WorkBuddyCredentialStore,
   WorkBuddyReadOnlyCredentialError,
   type WorkBuddyCredential,
@@ -156,13 +157,12 @@ import { cooldownOf, outcomeOfFailure, parseUpstreamResetAt, probeModel, redactU
 import { measureTps } from './tps.ts'
 import type { UpstreamErrorKind, WorkBuddyCatalogRead } from './upstream.ts'
 import {
-  checkinAllAccounts,
   probeUpdatesOf,
   readonlyGrowthSkipRows,
   testAllAccounts,
   type WorkBuddyPoolCheckinRow,
 } from './account-pool-run.ts'
-import { createGlobalCheckinEngine } from './global-checkin.ts'
+import { checkedOnDay, createGlobalCheckinEngine } from './global-checkin.ts'
 import { createGlobalCheckinTool, registerGlobalCheckinRoutes } from './global-checkin-host.ts'
 import { WORKBUDDY_ACCOUNT_VERSION } from './version.ts'
 import type {
@@ -182,18 +182,12 @@ import {
 } from './account-pool.ts'
 import { readPoolCredits, readPoolProbes, readPoolRotation, writePoolCredits, writePoolProbes, writePoolRotation, reconcilePoolCredits } from './account-pool-store.ts'
 import {
-  autoCheckinRegions,
   emptyAutoCheckinState,
-  foldAttempt,
   isDue,
   localDayKey,
-  nextDelayMs,
-  pendingTargets,
-  todaySummary,
   AUTO_CHECKIN_IDLE_MS,
 } from './auto-checkin.ts'
 import type { AutoCheckinState } from './auto-checkin.ts'
-import { readAutoCheckinState, writeAutoCheckinState } from './auto-checkin-store.ts'
 import { localDay, pruneLedgerFiles, readLedger, writeLedgerDay } from './ledger-store.ts'
 import type { LedgerDay } from './ledger-store.ts'
 import { buildRows, summarize } from './ledger-stats.ts'
@@ -269,6 +263,7 @@ export {
   WORKBUDDY_AUTH_FILE_ENV,
   WORKBUDDY_AUTH_FILENAME,
   workbuddyAccountId,
+  workbuddyPluginVaultAccountIds,
   WorkBuddyCredentialStore,
   WorkBuddyEncryptedCredentialError,
   WorkBuddyReadOnlyCredentialError,
@@ -2858,10 +2853,22 @@ export function apply(ctx: Context, config: Config): void {
    * become true and every other reader stop mistaking the static table for the
    * upstream (see `displayModels`).
    */
+  /**
+   * Monotonic counter of EXPLICIT directory refreshes per region (the card's
+   * refresh button). A startup refresh captures it before reading the upstream
+   * and skips its own write when the value moved meanwhile — the startup answer
+   * was captured earlier and would otherwise land last and put the old price
+   * back (manual refresh followed by a late startup repair).
+   */
+  const catalogWriteEpoch: Partial<Record<WorkBuddyRegion, number>> = {}
+
   const persistRefreshedModels = async (
     region: WorkBuddyRegion,
     read: WorkBuddyCatalogRead,
   ): Promise<void> => {
+    // An explicit refresh supersedes every startup read still in flight for
+    // this region: those captured an older price and must not write it back.
+    catalogWriteEpoch[region] = (catalogWriteEpoch[region] ?? 0) + 1
     const models = rosterOfReadFor(region, read)
     if (models.length === 0) return
     const state = regionStateOf(current(), region)
@@ -3295,21 +3302,33 @@ export function apply(ctx: Context, config: Config): void {
     return sync
   }
 
-  // 国际版全账号每日签到（合并自 workbuddy-global-checkin 1.3.1）。
-  // 凭据只读复用 stacks.global.store，签到/积分读取复用同一个 client；
-  // 定时器挂在插件的 ctx.effect fiber 上，状态统一写到 $DSH_HOME/dsh-workbuddy-account/。
-  const globalCheckin = createGlobalCheckinEngine({
-    store: stacks.global.store,
-    client,
-    version: WORKBUDDY_ACCOUNT_VERSION,
-    logger: ctx.logger,
-    onSettingsUpdated: () => { armGlobalCheckin(true) },
-  })
+  // 国内版与国际版共用同一套签到引擎与策略（只取 owner=plugin 的 OAuth 账号）。
+  // 两区各自独立的状态文件、随机时刻、重试与记录；凭据只读复用各自的 store，
+  // 定时器挂在插件的 ctx.effect fiber 上，统一写到 $DSH_HOME/dsh-workbuddy-account/。
+  const checkinEngines: Record<WorkBuddyRegion, ReturnType<typeof createGlobalCheckinEngine>> = {
+    cn: createGlobalCheckinEngine({
+      region: 'cn',
+      store: stacks.cn.store,
+      client,
+      version: WORKBUDDY_ACCOUNT_VERSION,
+      logger: ctx.logger,
+      onSettingsUpdated: () => { armGlobalCheckin('cn', true) },
+    }),
+    global: createGlobalCheckinEngine({
+      region: 'global',
+      store: stacks.global.store,
+      client,
+      version: WORKBUDDY_ACCOUNT_VERSION,
+      logger: ctx.logger,
+      onSettingsUpdated: () => { armGlobalCheckin('global', true) },
+    }),
+  }
+  const globalCheckin = checkinEngines.global
 
   ctx.inject(['webServer'], (webCtx) => {
     registerGlobalCheckinRoutes(
       webCtx as unknown as Parameters<typeof registerGlobalCheckinRoutes>[0],
-      globalCheckin,
+      checkinEngines,
       trustedHosts,
       ctx.logger,
     )
@@ -3321,7 +3340,7 @@ export function apply(ctx: Context, config: Config): void {
     toolsCtx.effect(() => {
       let dispose: (() => void) | undefined
       try {
-        dispose = tools.register(createGlobalCheckinTool(globalCheckin, ctx.logger))
+        dispose = tools.register(createGlobalCheckinTool(checkinEngines, ctx.logger))
       } catch (error: unknown) {
         ctx.logger.warn(`dsh-workbuddy-account: global check-in tool registration failed: ${String(error)}`)
       }
@@ -4266,7 +4285,13 @@ export function apply(ctx: Context, config: Config): void {
      */
     pool: {
       preferences: region => poolPreferencesOf(current(), region),
-      members: region => poolMembersOf(region),
+      // The pool UI only shows plugin OAuth accounts in both regions; desktop
+      // and import credentials stay readable for the chat shim but never appear
+      // as selectable pool members or batch targets.
+      members: async region => {
+        const pluginIds = await workbuddyPluginVaultAccountIds(region)
+        return (await poolMembersOf(region)).filter(member => pluginIds.has(member.account.id))
+      },
       /**
        * The first-paint member list (issue #77): local state only.
        *
@@ -4279,7 +4304,10 @@ export function apply(ctx: Context, config: Config): void {
        * A member whose credit snapshot has expired simply carries no `credits`,
        * which the card renders as "—" rather than as zero.
        */
-      localMembers: region => localPoolMembers(region),
+      localMembers: async region => {
+        const pluginIds = await workbuddyPluginVaultAccountIds(region)
+        return (await localPoolMembers(region)).filter(member => pluginIds.has(member.account.id))
+      },
       /**
        * The checked accounts that resolve to a local sign-in.
        *
@@ -4290,7 +4318,7 @@ export function apply(ctx: Context, config: Config): void {
       effectiveMemberAccountIds: async region => {
         const saved = poolPreferencesOf(current(), region).memberAccountIds
         if (saved.length === 0) return []
-        const accounts = await writablePoolAccounts(region)
+        const accounts = await pluginMemberAccounts(region)
         // SAVED order, because this is the list the card compares against the
         // user's own checks; the roster it renders is ordered separately.
         return effectiveMembersOf(saved, new Set(accounts.map(account => account.id)))
@@ -4324,7 +4352,7 @@ export function apply(ctx: Context, config: Config): void {
        */
       async otherAccounts(region) {
         const wanted = new Set(poolPreferencesOf(current(), region).memberAccountIds)
-        const accounts = await writablePoolAccounts(region)
+        const accounts = await pluginMemberAccounts(region)
         return accounts
           .filter(account => !wanted.has(account.id))
           .map(account => ({
@@ -4344,34 +4372,19 @@ export function apply(ctx: Context, config: Config): void {
        * failure is simply omitted, which the card renders as unknown.
        */
       async checkedInToday(region) {
-        // Skip the read entirely when the pool is off: the card renders no pool
-        // section in that state, so N upstream requests per poll would be pure
-        // waste (and cost, on the upstream's side).
-        if (region !== 'cn' || !poolPreferencesOf(current(), region).enabled) return {}
-        const store = stacks[region].store
-        const accounts = await store.accounts()
-        const entries = await Promise.all(accounts.map(async account => {
-          // Enterprise accounts do not support check-in; avoid that request.
-          if (account.enterprise === true) return undefined
-          // Once recorded done TODAY (by us or by the user in the official
-          // client), never ask upstream again today — that is the whole point of
-          // the day-done memory. Only an account with NO record is read, once.
-          if (await isDoneToday('checkin', region, account.id)) {
-            return [account.id, true] as const
-          }
-          const credential = await store.credentialForUse(account.id).catch(() => undefined)
-          if (credential === undefined) return undefined
-          const status = await client.fetchCheckinStatus(credential).catch(() => undefined)
-          // Personal accounts can also have no active check-in campaign.
-          if (status === undefined || !status.active) return undefined
-          if (status.todayCheckedIn) {
-            // The first observation of "done" is enough: persist it so no later
-            // poll (nor a restart today) re-reads this account.
-            await markDoneToday('checkin', region, [account.id])
-          }
-          return [account.id, status.todayCheckedIn] as const
-        }))
-        return Object.fromEntries(entries.filter(entry => entry !== undefined))
+        // Both regions read the SAME unified check-in engine the Settings page
+        // uses: an account it claimed (or saw already done) today is done here
+        // too, so the pool's 「签到勾选的账号」 button disables as soon as every
+        // eligible member is settled. No per-account upstream request is made
+        // here; 「刷新状态」 asks the engine to re-read the upstream instead.
+        if (!poolPreferencesOf(current(), region).enabled) return {}
+        const snapshot = await checkinEngines[region].getState()
+        const entries: [string, boolean][] = []
+        for (const account of snapshot.accounts) {
+          if (account.cached === null) continue
+          entries.push([account.id, account.cached.todayCheckedIn === true])
+        }
+        return Object.fromEntries(entries)
       },
       /**
        * Today's check-in state from the cells already measured this process.
@@ -4389,7 +4402,16 @@ export function apply(ctx: Context, config: Config): void {
        * cache — it survives a restart within the same day. An account with no
        * record is absent, which the card already renders as unknown.
        */
-      cachedCheckedInToday: region => doneTodayMap('checkin', region),
+      cachedCheckedInToday: region => {
+        // First paint: the engine's in-memory cache only (no disk read, no
+        // request). An account the engine has not seen today is simply absent.
+        const day = localDayKey(Date.now())
+        const out: Record<string, boolean> = {}
+        for (const [id, cached] of Object.entries(checkinEngines[region]._state().cache)) {
+          if (checkedOnDay(cached, day)) out[id] = true
+        }
+        return out
+      },
       /**
        * Claimable promotional benefits per account (issue #79).
        *
@@ -4488,11 +4510,8 @@ export function apply(ctx: Context, config: Config): void {
         if (await servingAccountIsExcluded(region).catch(() => false)) return undefined
         return workbuddyAccountId(credential)
       },
-      /**
-       * Only the CN app rewards a daily check-in; the international region has
-       * no equivalent here, so its card must not offer the action.
-       */
-      checkinSupported: region => region === 'cn',
+      /** Both regions now use the same unified check-in engine. */
+      checkinSupported: () => true,
       /**
        * What the background check-in has settled today (issue #191).
        *
@@ -4502,17 +4521,12 @@ export function apply(ctx: Context, config: Config): void {
        * has run, which the card renders as "no status line" rather than "0 of N".
        */
       autoCheckinToday: region => {
-        if (!autoCheckinEnabled(region)) return undefined
-        const state = autoCheckinState[region]
-        if (state === undefined) return undefined
-        // The denominator came with the state, so this runs on the card's poll
-        // without enumerating the credential store (see `scopeSize`).
-        //
-        // Day-checked (issue #232): a finished day is not rewritten until the
-        // next tick, which can be up to `AUTO_CHECKIN_IDLE_MS` after midnight —
-        // reporting yesterday's progress as today's is how the card came to say
-        // 「今日：N 个全部已签」 while every row read 未签到.
-        return todaySummary(state, Date.now())
+        const doc = checkinEngines[region]._state()
+        if (!doc.settings.autoCheckin || doc.lastRun === null) return undefined
+        if (localDayKey(doc.lastRun.atMs) !== localDayKey(Date.now())) return undefined
+        const s = doc.lastRun.summary
+        const done = s.claimed + s.already
+        return { done, total: s.total, pending: Math.max(0, s.total - done) }
       },
       /**
        * Today's growth-job progress (issue #286), from the runner's own in-memory
@@ -4555,7 +4569,7 @@ export function apply(ctx: Context, config: Config): void {
           : stored
         const members = await poolMemberAccounts(region)
         const all: GrowthTarget[] = members
-          .filter(account => isRenewableCredentialOwner(account.credentialOwner ?? 'desktop'))
+          .filter(account => account.credentialOwner === 'plugin')
           .map(account => ({
           accountId: account.id,
           accountName: account.accountName,
@@ -4594,21 +4608,25 @@ export function apply(ctx: Context, config: Config): void {
         return [...mapped, ...readonlyRows]
       },
       checkin: async region => {
-        const rows = await checkinAllAccounts(
-          await poolTargets(region),
-          poolRunnerDeps(region),
-        )
-        // A successful claim (or an already-checked-in account) is done TODAY:
-        // record it so the card shows the result at once and later polls never
-        // re-read these accounts. Failed rows are left unrecorded and may be read
-        // again next poll.
-        await markDoneToday('checkin', region, rows
-          .filter(row => row.status === 'claimed' || row.status === 'already')
-          .map(row => row.accountId))
-        if (rows.some(row => row.status !== 'failed')) {
-          await poolMembersOf(region)
-          await applyPoolSelection(region)
-        }
+        // Delegated to the SAME unified check-in engine as the Settings page:
+        // one state file, one "already checked in → stop" rule, one writer.
+        // Scoped to the pool's effective plugin members, because this action
+        // is the 「签到勾选的账号」 button.
+        const saved = poolPreferencesOf(current(), region).memberAccountIds
+        const candidates = await pluginMemberAccounts(region)
+        const memberIds = effectiveMembersOf(saved, new Set(candidates.map(account => account.id)))
+        const result = await checkinEngines[region].runCheckin({ trigger: 'manual', accountIds: memberIds })
+        const rows: WorkBuddyPoolCheckinRow[] = (result.run?.rows ?? []).map(row => ({
+          accountId: row.accountId,
+          accountName: row.accountName,
+          status: row.status === 'claimed' ? 'claimed'
+            : row.status === 'already' ? 'already'
+              : row.status === 'skipped' ? 'skipped' : 'failed',
+          ...row.credit === undefined ? {} : { credit: row.credit },
+          ...row.message === undefined ? {} : { message: row.message },
+        }))
+        await poolMembersOf(region)
+        await applyPoolSelection(region)
         return rows
       },
       test: async (region, modelId, onRow) => {
@@ -5565,21 +5583,6 @@ export function apply(ctx: Context, config: Config): void {
   }
 
   /**
-   * Accounts eligible for the region's pool.
-   *
-   * The international side follows upstream 5.43.1's owner=plugin write gate:
-   * only plugin OAuth credentials may check in, test, redeem or activate, so
-   * desktop/import accounts are not even offered as pool candidates. CN keeps
-   * its existing local-credential behaviour.
-   */
-  async function writablePoolAccounts(region: WorkBuddyRegion) {
-    const accounts = await stacks[region].store.accounts()
-    return region === 'global'
-      ? accounts.filter(account => account.credentialOwner === 'plugin')
-      : accounts
-  }
-
-  /**
    * The accounts the user has checked into this region's pool.
    *
    * Membership is an EXPLICIT opt-in list, not "every local sign-in": the two
@@ -5591,7 +5594,7 @@ export function apply(ctx: Context, config: Config): void {
   async function poolMemberAccounts(region: WorkBuddyRegion) {
     const saved = poolPreferencesOf(current(), region).memberAccountIds
     if (saved.length === 0) return []
-    const accounts = await writablePoolAccounts(region)
+    const accounts = await stacks[region].store.accounts()
     const byId = new Map(accounts.map(account => [account.id, account]))
     // The shared rule ANSWERS this question and this site only supplies the
     // store's order (see `effectiveMembersOf`'s contract) plus the id→row
@@ -5610,9 +5613,15 @@ export function apply(ctx: Context, config: Config): void {
     })
   }
 
+  /** Plugin OAuth candidates for the pool UI and every batch/write action. */
+  async function pluginMemberAccounts(region: WorkBuddyRegion) {
+    const pluginIds = await workbuddyPluginVaultAccountIds(region)
+    return (await poolMemberAccounts(region)).filter(account => pluginIds.has(account.id))
+  }
+
   /** The batch runner's view of one region's pool members. */
   async function poolTargets(region: WorkBuddyRegion): Promise<WorkBuddyPoolTarget[]> {
-    const accounts = await poolMemberAccounts(region)
+    const accounts = await pluginMemberAccounts(region)
     return accounts.map(account => ({
       accountId: account.id,
       accountName: account.accountName,
@@ -5705,85 +5714,33 @@ export function apply(ctx: Context, config: Config): void {
    * claim, so two overlapping runs cannot double-claim. The batch is also
    * serial, so the worst case is one redundant status request per account.
    */
-  // `'global'` is a logical slot in the SAME timer framework for the merged
-  // international check-in: one `scheduleAutoCheckin` one-shot, stopped by the
-  // same `stopAutoCheckin` on unload, instead of a second setInterval daemon.
-  const autoCheckinTimers: Partial<Record<WorkBuddyRegion | 'global', ReturnType<typeof setTimeout>>> = {}
-  /** In-memory mirror of the on-disk state, so a tick does not re-read the file. */
-  const autoCheckinState: Partial<Record<WorkBuddyRegion, AutoCheckinState>> = {}
+  // Both regions are driven by their own check-in engine on the SAME one-shot
+  // timer framework: one scheduler per region, no second setInterval daemon,
+  // and no legacy CN pool auto-checkin writer that could double-claim.
+  const autoCheckinTimers: Partial<Record<WorkBuddyRegion, ReturnType<typeof setTimeout>>> = {}
   /** Guards against a second tick landing while one is still running. */
   const autoCheckinRunning: Partial<Record<WorkBuddyRegion, boolean>> = {}
 
-  /** Whether the user has asked for the background check-in on this region. */
-  function autoCheckinEnabled(region: WorkBuddyRegion): boolean {
-    if (!autoCheckinRegions().includes(region)) return false
-    return poolPreferencesOf(current(), region).autoCheckin === true
-  }
-
-  /**
-   * One tick: decide, run, fold, persist, re-arm.
-   *
-   * Deliberately never throws — a background feature that can take down `apply`
-   * (or a later tick) over a disk error would be worse than not having it.
-   */
-  async function autoCheckinTick(region: WorkBuddyRegion | 'global'): Promise<void> {
-    if (region === 'global') {
-      const decision = await globalCheckin.tick()
-      if (decision?.action === 'idle' && decision.reason === 'auto-off') return
-      const waitMs = decision?.nextRunAtMs === null || decision?.nextRunAtMs === undefined
-        ? 30 * 60_000
-        : Math.max(5_000, Math.min(30 * 60_000, decision.nextRunAtMs - Date.now()))
-      scheduleAutoCheckin('global', waitMs)
-      return
-    }
+  /** One tick: let the region's engine decide, claim if due, then re-arm. */
+  async function autoCheckinTick(region: WorkBuddyRegion): Promise<void> {
     if (autoCheckinRunning[region] === true) return
     autoCheckinRunning[region] = true
     try {
-      // Read the switch EVERY tick, not once at `apply`: turning it off must
-      // stop the next tick, and the settings object is live.
-      if (!autoCheckinEnabled(region)) return
-      const nowMs = Date.now()
-      const today = localDayKey(nowMs)
-      const stored = autoCheckinState[region] ?? await readAutoCheckinState(region)
-      // A new local day resets everything. `day` is the only field that decides
-      // this, so a clock change (a laptop crossing a timezone) simply starts a
-      // fresh day rather than trusting a stale `doneAccountIds`.
-      const state = stored === undefined || stored.day !== today
-        ? emptyAutoCheckinState(today)
-        : stored
-      autoCheckinState[region] = state
-      const targets = pendingTargets(await poolTargets(region), state)
-      if (!isDue(state, targets.length, nowMs)) {
-        // Nothing owed right now. Re-arm and do NO I/O — this is the branch that
-        // makes an idle day cost nothing.
-        scheduleAutoCheckin(region, AUTO_CHECKIN_IDLE_MS)
-        return
+      const decision = await checkinEngines[region].tick()
+      // A run that claimed credits can clear the pool's depleted probes and
+      // refresh routing balances; otherwise a successful automatic check-in
+      // would leave the account marked out-of-credit until the next manual test.
+      if (decision?.action === 'run') {
+        await poolMembersOf(region).catch(() => undefined)
+        await applyPoolSelection(region).catch(() => undefined)
       }
-      const rows = await checkinAllAccounts(targets, poolRunnerDeps(region))
-      // Record successful claims as done today — same as the manual action — so
-      // later polls never re-read them. Failed rows stay unrecorded.
-      await markDoneToday('checkin', region, rows
-        .filter(row => row.status === 'claimed' || row.status === 'already')
-        .map(row => row.accountId))
-      // Refresh balance evidence and selection immediately after check-in.
-      if (rows.some(row => row.status !== 'failed')) {
-        await poolMembersOf(region)
-        await applyPoolSelection(region)
-      }
-      // `scopeSize` is the count this attempt was measured against: pending
-      // targets PLUS whatever the day already settled, which is the honest
-      // denominator for "N of M" even after a membership edit.
-      const folded = foldAttempt(state, rows, nowMs, targets.length + state.doneAccountIds.length)
-      autoCheckinState[region] = folded
-      await writeAutoCheckinState(region, folded)
-      const pending = pendingTargets(await poolTargets(region), folded).length
-      scheduleAutoCheckin(region, nextDelayMs(folded, pending) ?? AUTO_CHECKIN_IDLE_MS)
+      const waitMs = decision?.nextRunAtMs === null || decision?.nextRunAtMs === undefined
+        ? 30 * 60_000
+        : Math.max(5_000, Math.min(30 * 60_000, decision.nextRunAtMs - Date.now()))
+      scheduleAutoCheckin(region, waitMs)
     } catch (error: unknown) {
-      // A throw here is OUR fault (a store read, a pool enumeration), not the
-      // upstream's. Log it and re-arm on the slow clock so one bad tick cannot
-      // stop the feature for the rest of the day.
-      ctx.logger.warn(`dsh-workbuddy-account: auto check-in tick failed (${region})`, error)
-      scheduleAutoCheckin(region, AUTO_CHECKIN_IDLE_MS)
+      ctx.logger.warn(`dsh-workbuddy-account: check-in tick failed (${region})`, error)
+      scheduleAutoCheckin(region, 30 * 60_000)
     } finally {
       autoCheckinRunning[region] = false
     }
@@ -5794,59 +5751,54 @@ export function apply(ctx: Context, config: Config): void {
     const existing = autoCheckinTimers[region]
     if (existing !== undefined) clearTimeout(existing)
     const timer = setTimeout(() => { void autoCheckinTick(region) }, delayMs)
-    // A pending check-in must not hold the host process open: this is a
-    // convenience, and a host that is shutting down should not wait 30 minutes
-    // for it. (Tests' fake timers have no `unref`.)
+    // A pending check-in must not hold the host process open.
     timer.unref?.()
     autoCheckinTimers[region] = timer
   }
 
-  /**
-   * Arm or disarm every region to match the saved switches.
-   *
-   * Called once at `apply` and again on every settings change, so flipping the
-   * switch takes effect without a restart. Disarming CLEARS the timer rather
-   * than leaving it to notice: an off switch must stop the work immediately, not
-   * at the next tick.
-   */
+  /** Arm or disarm both regions to match their engine settings. */
   function syncAutoCheckin(): void {
-    for (const region of autoCheckinRegions()) {
-      if (autoCheckinEnabled(region)) {
-        if (autoCheckinTimers[region] === undefined) scheduleAutoCheckin(region, 0)
-        continue
-      }
-      const timer = autoCheckinTimers[region]
-      if (timer !== undefined) {
-        clearTimeout(timer)
-        delete autoCheckinTimers[region]
-      }
-    }
-    void armGlobalCheckin()
+    for (const region of WORKBUDDY_REGIONS) void armGlobalCheckin(region)
   }
 
-  /** Arm the international check-in only when it is enabled and has accounts. */
-  async function armGlobalCheckin(force = false): Promise<void> {
-    if (autoCheckinTimers['global'] !== undefined && !force) return
-    if (!await globalCheckin.shouldSchedule()) {
-      const existing = autoCheckinTimers['global']
+  /** Arm one region's check-in only when its engine is enabled and has accounts. */
+  async function armGlobalCheckin(region: WorkBuddyRegion, force = false): Promise<void> {
+    if (autoCheckinTimers[region] !== undefined && !force) return
+    if (!await checkinEngines[region].shouldSchedule()) {
+      const existing = autoCheckinTimers[region]
       if (existing !== undefined) {
         clearTimeout(existing)
-        delete autoCheckinTimers['global']
+        delete autoCheckinTimers[region]
       }
       return
     }
-    scheduleAutoCheckin('global', 4_000)
+    scheduleAutoCheckin(region, 4_000)
   }
 
   /** Stop every timer; called on unload. */
   function stopAutoCheckin(): void {
-    for (const key of Object.keys(autoCheckinTimers) as (WorkBuddyRegion | 'global')[]) {
+    for (const key of Object.keys(autoCheckinTimers) as WorkBuddyRegion[]) {
       const timer = autoCheckinTimers[key]
       if (timer !== undefined) clearTimeout(timer)
       delete autoCheckinTimers[key]
     }
   }
 
+  // One shared settings object for both regions. The international engine
+  // existed before the domestic one (whose state file is new), so its stored
+  // settings are the canonical starting point when the two disagree on boot;
+  // after this every change goes through the shared settings route.
+  void (async () => {
+    try {
+      const canonical = (await checkinEngines.global.getState()).settings
+      const domestic = (await checkinEngines.cn.getState()).settings
+      if (JSON.stringify(canonical) !== JSON.stringify(domestic)) {
+        await checkinEngines.cn.updateSettings(canonical)
+      }
+    } catch (error: unknown) {
+      ctx.logger.warn('dsh-workbuddy-account: could not align the shared check-in settings', error)
+    }
+  })()
   syncAutoCheckin()
   ctx.effect(() => () => { stopAutoCheckin() })
 
@@ -6197,7 +6149,7 @@ export function apply(ctx: Context, config: Config): void {
         ? emptyAutoCheckinState(today)
         : stored
       growthState[key] = state
-      const all: GrowthTarget[] = (await poolMemberAccounts(region))
+      const all: GrowthTarget[] = (await pluginMemberAccounts(region))
         .filter(account => isRenewableCredentialOwner(account.credentialOwner ?? 'desktop'))
         .map(account => ({
         accountId: account.id,
@@ -6739,12 +6691,16 @@ export function apply(ctx: Context, config: Config): void {
         if (!regionEnabled(current(), region)) continue
         void (async () => {
           try {
+            const epoch = catalogWriteEpoch[region] ?? 0
             const credential = await stacks[region].store.resolve()
             const read = await client.fetchModels(
               credential,
               undefined,
               regionStateOf(current(), region).enabledModelIds ?? [],
             )
+            // An explicit refresh ran while this startup read was in flight:
+            // its price is the newer answer, so this one only stays quiet.
+            if ((catalogWriteEpoch[region] ?? 0) !== epoch) return
             // A DEGRADED read is answered with the saved directory's rows
             // beside the surviving ones (issue #288): the refused document's
             // rows are still the upstream's offer, they are just not in this
@@ -6800,6 +6756,10 @@ export function apply(ctx: Context, config: Config): void {
             // before writing, and awaiting here is what keeps the two writers
             // from landing out of order.
             await regionsFieldHealed
+            // An explicit refresh may have landed while this startup read was
+            // being applied (or while the shape heal was awaited): its write
+            // is newer, so do not overwrite it with this earlier snapshot.
+            if ((catalogWriteEpoch[region] ?? 0) !== epoch) return
             // The RAW answer, not the derived roster: the repair merges the
             // saved directory over it, so a degraded read heals the directory
             // instead of shrinking it (issue #288).

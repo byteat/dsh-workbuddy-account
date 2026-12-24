@@ -290,14 +290,14 @@ function makeAnyStore(): WorkBuddyCredentialStore {
 }
 
 /** Read-only credential store + upstream client for the international check-in CLI. */
-function makeGlobalCheckinCli() {
+function makeGlobalCheckinCli(region: 'cn' | 'global' = 'global') {
   const client = new WorkBuddyUpstreamClient(undefined, {}, { cnBase: cliCnBase })
   const store = new WorkBuddyCredentialStore({
-    region: 'global',
+    region,
     refresh: credential => client.refreshToken(credential),
     earlyRefreshEnabled: () => false,
   })
-  return createGlobalCheckinEngine({ store, client, version: WORKBUDDY_ACCOUNT_VERSION })
+  return createGlobalCheckinEngine({ region, store, client, version: WORKBUDDY_ACCOUNT_VERSION })
 }
 
 /** One region's first-sighting history, as `doctor` reports it. */
@@ -838,8 +838,9 @@ async function globalCheckinCli(options: {
   jsonOutput: boolean
   statusOnly: boolean
   accountId?: string | undefined
+  region?: 'cn' | 'global' | undefined
 }): Promise<number> {
-  const engine = makeGlobalCheckinCli()
+  const engine = makeGlobalCheckinCli(options.region ?? 'global')
   const result = options.statusOnly
     ? await engine.refreshStatuses({ accountId: options.accountId })
     : await engine.runCheckin({ accountId: options.accountId, trigger: 'cli' })
@@ -854,6 +855,7 @@ async function globalCheckinCli(options: {
       package: 'dsh-workbuddy-account',
       version: WORKBUDDY_ACCOUNT_VERSION,
       action: options.statusOnly ? 'status' : 'checkin',
+      region: state.region,
       run: result.run,
       state,
     })
@@ -892,9 +894,16 @@ export async function run(argv: readonly string[]): Promise<number> {
   const statusOnly = flags.includes('--status')
   const accountFlag = flags.indexOf('--account')
   const accountId = accountFlag >= 0 ? flags[accountFlag + 1] : undefined
+  const regionFlag = flags.indexOf('--region')
+  const regionArg = regionFlag >= 0 ? flags[regionFlag + 1] : undefined
+  if (regionArg !== undefined && regionArg !== 'cn' && regionArg !== 'global') {
+    process.stderr.write(`dsh-workbuddy-account: invalid region for checkin: ${JSON.stringify(regionArg)}\n`)
+    return 1
+  }
   const allowed = action === 'checkin'
     ? (flag: string, index: number) => flag === '--json' || flag === '--status'
       || flag === '--account' && index === accountFlag && typeof accountId === 'string'
+      || flag === '--region' && index === regionFlag && (regionArg === 'cn' || regionArg === 'global')
     : (flag: string) => flag === '--json'
   const unknown = flags.filter((flag, index) => !allowed(flag, index))
   if (unknown.length > 0 || (jsonOutput && action === 'logout')) {
@@ -908,7 +917,7 @@ export async function run(argv: readonly string[]): Promise<number> {
       case 'status':
         return await status(jsonOutput)
       case 'checkin':
-        return await globalCheckinCli({ jsonOutput, statusOnly, accountId })
+        return await globalCheckinCli({ jsonOutput, statusOnly, accountId, region: regionArg })
       case 'logout': {
         // The unscoped store's logout removes every plugin-owned copy:
         // both per-region files and the legacy single file.

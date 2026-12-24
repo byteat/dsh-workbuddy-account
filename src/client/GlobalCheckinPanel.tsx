@@ -114,7 +114,7 @@ const zh = {
   "time.tomorrow": "明天 {time}",
   "time.off": "已关闭",
   "time.now": "即将执行",
-  "footer.note": "本插件只负责国际版签到：仅使用插件 OAuth 登录态，不切换账号、不写入桌面端登录态。若账号登录失效，请重新点击「登录国际版账号」。",
+  "footer.note": "本插件只负责插件 OAuth 登录账号的每日签到：不切换账号、不写入桌面端登录态。若账号登录失效，请重新点击「扫码登录」。",
 };
 
 const en = {
@@ -196,7 +196,7 @@ const en = {
   "time.tomorrow": "Tomorrow {time}",
   "time.off": "Off",
   "time.now": "Due now",
-  "footer.note": "This plugin only does international check-in using plugin OAuth sessions: it never switches accounts or writes desktop login state. If a session expires, run 「登录国际版账号」 again.",
+  "footer.note": "This plugin only checks in plugin OAuth accounts: it never switches accounts or writes desktop login state. If a session expires, run 「扫码登录」 again.",
 };
 
 function resolveUrl(path) {

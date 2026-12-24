@@ -143,6 +143,27 @@ async function writeAuthFixture(root: string): Promise<string> {
 
 /** Promote the first fixture account to plugin-owned for spending/write batches. */
 async function promoteFirstFixtureToPlugin(accountId: string): Promise<void> {
+  await promoteFixtureToPlugin(accountId, 'uid-1', '100000000001', 'Alpha', 'token-alpha')
+}
+
+/** Promote the second fixture account (Beta) to plugin-owned. */
+async function promoteSecondFixtureToPlugin(accountId: string): Promise<void> {
+  await promoteFixtureToPlugin(accountId, 'uid-2', '100000000002', 'Beta', 'token-beta')
+}
+
+/** Promote the enterprise fixture account (Gamma) to plugin-owned. */
+async function promoteEnterpriseFixtureToPlugin(accountId: string): Promise<void> {
+  await promoteFixtureToPlugin(accountId, 'uid-ent', '100000000003', 'Gamma', 'token-gamma', 'ent-1')
+}
+
+async function promoteFixtureToPlugin(
+  accountId: string,
+  uid: string,
+  uin: string,
+  nickname: string,
+  token: string,
+  enterpriseId = '',
+): Promise<void> {
   const home = process.env.DSH_HOME
   if (home === undefined) throw new Error('DSH_HOME is required for the plugin-vault fixture')
   const vaultDir = join(home, 'workbuddy-vault', 'cn')
@@ -154,14 +175,14 @@ async function promoteFirstFixtureToPlugin(accountId: string): Promise<void> {
     refreshedAtMs: now - 1000,
     owner: 'plugin',
     auth: {
-      accessToken: 'token-alpha',
-      refreshToken: 'refresh-alpha',
+      accessToken: token,
+      refreshToken: `${token}-refresh`,
       domain: 'www.codebuddy.cn',
       expiresAt: Math.floor((now + 86_400_000) / 1000),
       refreshExpiresAt: Math.floor((now + 7 * 86_400_000) / 1000),
       lastRefreshTime: Math.floor((now - 8 * 86_400_000) / 1000),
     },
-    account: { uid: 'uid-1', uin: '100000000001', nickname: 'Alpha', enterpriseId: '' },
+    account: { uid, uin, nickname, enterpriseId },
   }), 'utf8')
 }
 
@@ -261,14 +282,19 @@ async function call(
 }
 
 let root: string
+let previousDshHome: string | undefined
 beforeEach(async () => {
   root = await mkdtemp(join(tmpdir(), 'wb-pool-e2e-'))
+  previousDshHome = process.env['DSH_HOME']
+  process.env['DSH_HOME'] = await mkdtemp(join(tmpdir(), 'wb-pool-e2e-home-'))
 })
 afterEach(async () => {
   await context?.fiber.dispose()
   context = undefined
   liveConfig = {}
   stagingConfig = {}
+  if (previousDshHome === undefined) delete process.env['DSH_HOME']
+  else process.env['DSH_HOME'] = previousDshHome
 })
 
 describe('the mounted plugin: promises the UI makes', () => {
@@ -362,6 +388,7 @@ describe('the mounted plugin: promises the UI makes', () => {
   it('releases a depleted account only after a later pool balance query confirms credits', async () => {
     const authFile = await writeAuthFixture(root)
     const accountId = await discoverAccountId(authFile)
+    await promoteFirstFixtureToPlugin(accountId)
     const credits = vi.spyOn(WorkBuddyUpstreamClient.prototype, 'fetchCredits')
       .mockResolvedValue({ total: 0, expiringSoon: 0, packages: [] })
     const realFetch = globalThis.fetch
@@ -393,6 +420,8 @@ describe('the mounted plugin: promises the UI makes', () => {
     const ids = await discoverAccountIds(authFile)
     expect(ids).toHaveLength(2)
     const [monthlyId, giftId] = ids as [string, string]
+    await promoteFirstFixtureToPlugin(monthlyId)
+    await promoteSecondFixtureToPlugin(giftId)
     const refreshAtMs = Date.now() + 3_600_000
     const expiresAtMs = refreshAtMs + 3_600_000
     const credits = vi.spyOn(WorkBuddyUpstreamClient.prototype, 'fetchCredits').mockImplementation(async credential =>
@@ -444,6 +473,37 @@ describe('the mounted plugin: promises the UI makes', () => {
     }
   })
 
+  it('lists only plugin OAuth accounts in the pool: desktop/import credentials stay read-only', async () => {
+    const authFile = await writeAuthFixture(root)
+    await writeSecondAuthFixture(root)
+    const ids = await discoverAccountIds(authFile)
+    expect(ids).toHaveLength(2)
+    const [pluginId, desktopId] = ids as [string, string]
+    // Only the first account has a plugin-owned vault session.
+    await promoteFirstFixtureToPlugin(pluginId)
+    const credits = vi.spyOn(WorkBuddyUpstreamClient.prototype, 'fetchCredits')
+      .mockResolvedValue({ total: 500, expiringSoon: 0, packages: [] })
+    const fetch = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => Response.json({ code: 0, data: {} }))
+    try {
+      await mount({ authFile, regions: { cn: { enabled: true, pool: { enabled: true, memberAccountIds: ids } } } })
+      const usage = await call(WORKBUDDY_USAGE_PATH, { url: `${WORKBUDDY_USAGE_PATH}?region=cn` })
+      expect(usage.status).toBe(200)
+      const pool = usage.body['pool'] as {
+        accounts: { accountId: string }[]
+        otherAccounts?: { id: string }[]
+      }
+      // The desktop-only account is neither a member row nor an addable candidate.
+      expect(pool.accounts.map(row => row.accountId)).toEqual([pluginId])
+      expect((pool.otherAccounts ?? []).map(row => row.id)).not.toContain(desktopId)
+      expect(pool.accounts.map(row => row.accountId)).not.toContain(desktopId)
+      // Chat shim still sees the desktop credential for serving (not disabled).
+      expect(credits).toBeDefined()
+    } finally {
+      fetch.mockRestore()
+      credits.mockRestore()
+    }
+  })
+
   it('does not report an enterprise quota reset as lapsing credit (issues #344, #346)', async () => {
     // ISOLATE `DSH_HOME` FOR THIS CASE. That is not tidiness — it is required.
     // The credential vault lives under `DSH_HOME` and persists every credential
@@ -474,6 +534,7 @@ describe('the mounted plugin: promises the UI makes', () => {
     const enterpriseRoot = await mkdtemp(join(tmpdir(), 'wb-enterprise-'))
     const authFile = await writeEnterpriseAuthFixture(enterpriseRoot)
     const enterpriseId = await discoverAccountId(authFile)
+    await promoteEnterpriseFixtureToPlugin(enterpriseId)
     const refreshAtMs = Date.now() + 6 * 3_600_000
     const credits = vi.spyOn(WorkBuddyUpstreamClient.prototype, 'fetchCredits').mockImplementation(async () => ({
       total: 500,
@@ -987,6 +1048,7 @@ describe('the pool: regression guards for the audited defects', () => {
     // A REAL member is required, or the empty-pool guard answers first and this
     // test would never reach the stale-target check it exists to exercise.
     const realId = await discoverAccountId(authFile)
+    await promoteFirstFixtureToPlugin(realId)
     await mount({
       authFile,
       regions: {
@@ -2203,6 +2265,8 @@ describe('a recorded 429 moves the serving account to an available one', () => {
     const ids = await discoverAccountIds(livePath)
     expect(ids.length, 'the two fixtures did not produce two accounts').toBe(2)
     const [first, second] = ids as [string, string]
+    await promoteFirstFixtureToPlugin(first)
+    await promoteSecondFixtureToPlugin(second)
 
     await mount({
       authFile: livePath,
@@ -2261,6 +2325,8 @@ describe('when every member is limited', () => {
     const livePath = join(root, 'auth', 'workbuddy-desktop.info')
     const ids = await discoverAccountIds(livePath)
     expect(ids.length).toBe(2)
+    await promoteFirstFixtureToPlugin(ids[0]!)
+    await promoteSecondFixtureToPlugin(ids[1]!)
 
     await mount({
       authFile: livePath,

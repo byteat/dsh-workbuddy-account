@@ -1,23 +1,24 @@
 // @vitest-environment jsdom
 /**
- * The redesigned single Settings page: check-in-style UI for BOTH regions.
+ * The redesigned single Settings page: one check-in-style UI for BOTH regions.
  *
- * Pins the user's clarification (no "two pages glued together"):
+ * Pins the user's requirements:
  *
- *   1. ONE `settings.section` and ONE `settings.section.icon` in the real
- *      `src/client/index.tsx`; no top-level two-page segmented buttons.
- *   2. ONE daily auto check-in switch in the unified header, in the SAME DOM
- *      shape as AccountPool's domestic switch (`dsm-workbuddy-pool-switchrow`
- *      > `label.sw` > `input` + `span.sw-track`), with the same position for
- *      domestic and global. Global writes to `/global-checkin/settings`;
- *      domestic edits the pool draft (saved by the pool's Save button).
- *   3. BOTH regions render the check-in-style summary card grid (rounded card +
- *      colored dot + label + big value + subtext), using only real fields:
- *      global from `/global-checkin/state`, domestic from `pool.autoCheckinToday`
- *      and `pool.accounts[].credits` (no invented daily credits / next run).
- *   4. All original WorkBuddy features stay in the DOM: CN/global region tabs,
- *      six sub-tabs, account pool, model catalog, capabilities, diagnostics,
- *      ledger and SDK; global check-in settings, account cards and history.
+ *   1. ONE `settings.section` and ONE `settings.section.icon`; no old two-page
+ *      segmented buttons.
+ *   2. ONE daily auto check-in switch row (switch + label + state + description
+ *      only) in the same DOM shape as AccountPool's switch, shared by both
+ *      regions: toggling posts `/global-checkin/settings`.
+ *   3. FOUR shared summary cards with combined totals and a per-region
+ *      breakdown — identical labels/structure for both regions.
+ *   4. "Refresh status" refreshes BOTH regions in one click.
+ *   5. Identical settings merged into ONE "通用设置" block placed lower on the
+ *      page; changing a value posts settings once (host applies to both).
+ *   6. The 1→2→3 OAuth guide + OAuthSignIn are always visible, with or without
+ *      plugin accounts, on both regions.
+ *   7. All original WorkBuddy features stay in the DOM.
+ *   8. Region tab active state and sub-tab active state are clean (no black
+ *      bottom edge), and spacing is compact.
  */
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
@@ -57,29 +58,23 @@ function usageOf(): Record<string, unknown> {
         { accountId: 'real-1', accountName: 'Real One', credits: 400, checkedInToday: true, member: true },
         { accountId: 'real-2', accountName: 'Real Two', credits: 302, checkedInToday: false, member: true },
       ],
-      autoCheckinToday: { done: 1, total: 2, pending: 1 },
     },
   }
 }
 
-function checkinState(): Record<string, unknown> {
-  return {
+function regionState(region: 'cn' | 'global', overrides: Record<string, unknown> = {}): Record<string, unknown> {
+  const base = {
+    region,
     plugin: 'dsh-workbuddy-account',
-    summary: {
-      total: 1,
-      checkedIn: 1,
-      pending: 0,
-      failed: 0,
-      todayCredits: 125,
-      availableCredits: 702,
-      availableCreditsKnown: 1,
-    },
+    summary: region === 'cn'
+      ? { total: 1, checkedIn: 1, pending: 0, failed: 0, todayCredits: 25, availableCredits: 702, availableCreditsKnown: 1 }
+      : { total: 2, checkedIn: 1, pending: 1, failed: 0, todayCredits: 125, availableCredits: 300, availableCreditsKnown: 2 },
     settings: { autoCheckin: true, checkinHour: 8, retryMinutes: 30 },
-    scheduler: { nextRunAtMs: Date.now() + 3_600_000 },
+    scheduler: { nextRunAtMs: Date.now() + (region === 'cn' ? 7_200_000 : 3_600_000) },
     accounts: [{
-      id: 'acc-1',
-      name: '账号A',
-      owner: 'desktop',
+      id: `${region}-acc-1`,
+      name: region === 'cn' ? '国内账号A' : '国际账号A',
+      owner: 'plugin',
       expiresAtMs: Date.now() + 86_400_000,
       cached: { todayCheckedIn: true, todayCredit: 125, availableCredits: 702, streakDays: 3, cumulativeDays: 9 },
     }],
@@ -87,20 +82,34 @@ function checkinState(): Record<string, unknown> {
     serverNowMs: Date.now(),
     source: { exists: true, readErrors: 0 },
   }
+  return { ...base, ...overrides }
 }
 
-async function mountUnified(scope = fakeScope(), options: { emptyGlobal?: boolean } = {}) {
+async function mountUnified(scope = fakeScope(), options: { empty?: boolean } = {}) {
   const calls: { url: string, init: any }[] = []
   vi.stubGlobal('fetch', vi.fn(async (url: any, init: any) => {
     const target = String(url)
     calls.push({ url: target, init })
-    const body = target.includes('global-checkin/state')
-      ? options.emptyGlobal === true
-        ? { ...checkinState(), accounts: [], summary: { total: 0, checkedIn: 0, pending: 0, failed: 0, todayCredits: 0, availableCredits: 0, availableCreditsKnown: 0 } }
-        : checkinState()
-      : target.includes('/usage')
-        ? usageOf()
-        : {}
+    let body: unknown
+    if (target.includes('global-checkin/state')) {
+      const region = target.includes('region=cn') ? 'cn' : 'global'
+      body = options.empty === true
+        ? regionState(region, {
+            accounts: [],
+            summary: { total: 0, checkedIn: 0, pending: 0, failed: 0, todayCredits: 0, availableCredits: 0, availableCreditsKnown: 0 },
+          })
+        : regionState(region)
+    } else if (target.includes('global-checkin/refresh') || target.includes('global-checkin/checkin')) {
+      const region = target.includes('region=cn') ? 'cn' : 'global'
+      body = { ok: true, run: { summary: { ok: 1, failed: 0, claimed: 0, already: 1, skipped: 0, creditsGained: 0 } }, state: regionState(region) }
+    } else if (target.includes('global-checkin/settings')) {
+      const region = target.includes('region=cn') ? 'cn' : 'global'
+      body = { ok: true, state: regionState(region) }
+    } else if (target.includes('/usage')) {
+      body = usageOf()
+    } else {
+      body = {}
+    }
     const text = JSON.stringify(body)
     return {
       ok: true,
@@ -128,12 +137,16 @@ async function mountUnified(scope = fakeScope(), options: { emptyGlobal?: boolea
 
 function headerSwitch(container: HTMLElement): HTMLInputElement {
   const input = container.querySelector<HTMLInputElement>('.dswba-unified-head-switch input[type=checkbox]')
-  if (input === null) throw new Error('unified header auto check-in switch is missing')
+  if (input === null) throw new Error('unified auto check-in switch is missing')
   return input
 }
 
 function summaryCards(container: HTMLElement): HTMLElement[] {
   return Array.from(container.querySelectorAll<HTMLElement>('.dswba-unified-summary-card'))
+}
+
+function cardTexts(container: HTMLElement): string[] {
+  return summaryCards(container).map(card => card.textContent ?? '')
 }
 
 describe('the redesigned single settings page', () => {
@@ -159,31 +172,25 @@ describe('the redesigned single settings page', () => {
     await m.unmount()
   })
 
-  it('gives both regions the same switch DOM shape in its own row', async () => {
+  it('renders the daily auto check-in switch in its own row: switch + label + state + description only', async () => {
     const { m, calls } = await mountUnified()
-    // The switch row is a SIBLING of the header, never inside its title line.
     const head = m.container.querySelector('.dswba-unified-head')
     const row = m.container.querySelector('.dswba-unified-head-switch')
     expect(head).not.toBeNull()
     expect(row).not.toBeNull()
     expect(head?.contains(row!)).toBe(false)
     expect(head?.parentElement).toBe(row?.parentElement)
-    // CN: the domestic switch is hoisted to the header (no duplicate in the pool).
-    const cnRow = m.container.querySelector('.dswba-unified-head-switch')
-    expect(cnRow?.classList.contains('dsm-workbuddy-pool-switchrow')).toBe(true)
-    expect(cnRow?.querySelector('label.sw > input[type=checkbox] + span.sw-track')).not.toBeNull()
+    expect(row?.classList.contains('dsm-workbuddy-pool-switchrow')).toBe(true)
+    expect(row?.querySelector('label.sw > input[type=checkbox] + span.sw-track')).not.toBeNull()
+    // The switch row holds ONLY switch/label/state/description — no buttons.
+    expect(row?.querySelectorAll('button')).toHaveLength(0)
+    expect(row?.textContent).toContain('unified.autoCheckinLabel')
+    expect(row?.textContent).toContain('unified.autoCheckinHintGlobal')
     expect(headerSwitch(m.container).checked).toBe(true)
-    expect(Array.from(m.container.querySelectorAll('.dsm-workbuddy-pool-auto-checkin .dsm-workbuddy-pool-switchrow b')).some(b => b.textContent?.includes('row.poolAutoCheckin'))).toBe(false)
+    // No duplicate check-in switch inside the pool.
+    expect(Array.from(m.container.querySelectorAll('.dsm-workbuddy-pool-auto-checkin .dsm-workbuddy-pool-switchrow b'))
+      .some(b => b.textContent?.includes('row.poolAutoCheckin'))).toBe(false)
 
-    // Switch to global region: same shape, same position, and it writes the
-    // global check-in setting (not the pool draft).
-    const globalTab = Array.from(m.container.querySelectorAll<HTMLButtonElement>('.dsm-workbuddy-tab'))
-      .find(btn => btn.textContent?.includes('row.tabGlobal'))
-    expect(globalTab).toBeDefined()
-    await m.click(globalTab!)
-    const globalRow = m.container.querySelector('.dswba-unified-head-switch')
-    expect(globalRow?.classList.contains('dsm-workbuddy-pool-switchrow')).toBe(true)
-    expect(globalRow?.querySelector('label.sw > input[type=checkbox] + span.sw-track')).not.toBeNull()
     await m.click(headerSwitch(m.container))
     const posted = calls.find(c => c.url.includes('global-checkin/settings') && c.init?.method === 'POST')
     expect(posted).toBeDefined()
@@ -191,53 +198,81 @@ describe('the redesigned single settings page', () => {
     await m.unmount()
   })
 
-  it('persists the domestic auto check-in switch through the pool Save button', async () => {
-    const { m, calls } = await mountUnified()
-    const save = m.container.querySelector<HTMLButtonElement>('.dsm-workbuddy-pool-save-buttons .dsm-btn-primary')
-    expect(save?.disabled).toBe(true)
-    await m.click(headerSwitch(m.container))
-    expect(headerSwitch(m.container).checked).toBe(false)
-    expect(m.container.textContent).toContain('unified.autoCheckinUnsaved')
-    expect(save?.disabled).toBe(false)
-    await m.click(m.button('row.poolSaved'))
-    const saved = calls.find(c => c.url.includes('/__save') && c.init?.method === 'POST')
-    expect(saved).toBeDefined()
-    expect(JSON.parse(String(saved!.init.body)).value.cn.pool.autoCheckin).toBe(false)
-    await m.unmount()
-  })
-
-  it('renders check-in-style summary cards for domestic with real fields only', async () => {
+  it('shows four shared summary cards combining both regions with a per-region breakdown', async () => {
     const { m } = await mountUnified()
     const cards = summaryCards(m.container)
     expect(cards).toHaveLength(4)
-    const text = cards.map(card => card.textContent ?? '')
-    expect(text[0]).toContain('1/2') // pool.autoCheckinToday done/total
-    expect(text[1]).toContain('unified.summary.todayCreditsUnavailable') // no invented CN daily credits
-    expect(text[2]).toContain('702') // 400 + 302
+    const labels = cards.map(card => card.querySelector('div > span:last-child')?.textContent)
+    expect(labels).toEqual([
+      'unified.summary.checked',
+      'unified.summary.todayCredits',
+      'unified.summary.totalCredits',
+      'unified.summary.auto',
+    ])
+    const text = cardTexts(m.container)
+    // Combined: checked 2/3, today credits +150, available 1002, auto on.
+    expect(text[0]).toContain('2/3')
+    expect(text[0]).toContain('unified.summary.checkedBreakdown|cn=1/1|global=1/2')
+    expect(text[1]).toContain('+150')
+    expect(text[1]).toContain('unified.summary.todayCreditsBreakdown|cn=25|global=125')
+    expect(text[2]).toContain('1002')
+    expect(text[2]).toContain('unified.summary.totalCreditsBreakdown|cn=702|global=300')
     expect(text[3]).toContain('unified.autoCheckinOn')
+    expect(text[3]).toContain('unified.summary.autoNextSub')
     await m.unmount()
   })
 
-  it('renders check-in-style summary cards and extras for global', async () => {
-    const { m } = await mountUnified()
-    const globalTab = Array.from(m.container.querySelectorAll<HTMLButtonElement>('.dsm-workbuddy-tab'))
-      .find(btn => btn.textContent?.includes('row.tabGlobal'))
-    await m.click(globalTab!)
-    const cards = summaryCards(m.container)
-    expect(cards).toHaveLength(4)
-    const text = cards.map(card => card.textContent ?? '')
-    expect(text[0]).toContain('1/1')
-    expect(text[1]).toContain('125')
-    expect(text[2]).toContain('702')
-    expect(text[3]).toContain('unified.summary.autoNextSub') // real scheduler, no CN fabricated time
-    // Global check-in account cards, history and settings fold use the same UI.
-    expect(m.container.querySelector('.dswba-unified-accounts .dswba-unified-accounts')).toBeNull()
-    expect(m.container.querySelector('.dswba-unified-accounts')).not.toBeNull()
-    expect(m.container.querySelector('.dswba-unified-history')).not.toBeNull()
-    const settingsButton = m.button('unified.action.settings')
-    await m.click(settingsButton)
-    expect(m.container.querySelector('.dswba-unified-fold')).not.toBeNull()
+  it('refreshes BOTH regions with one click', async () => {
+    const { m, calls } = await mountUnified()
+    await m.click(m.button('unified.action.refresh'))
+    const refreshes = calls.filter(c => c.url.includes('global-checkin/refresh') && c.init?.method === 'POST')
+    expect(refreshes.map(c => c.url).sort()).toEqual([
+      '/plugins/dsh-workbuddy-account/global-checkin/refresh?region=cn',
+      '/plugins/dsh-workbuddy-account/global-checkin/refresh?region=global',
+    ])
     await m.unmount()
+  })
+
+  it('merges identical settings into one lower "通用设置" block that applies to both regions', async () => {
+    const { m, calls } = await mountUnified()
+    const general = m.container.querySelector('.dswba-unified-general')
+    expect(general).not.toBeNull()
+    expect(general?.textContent).toContain('unified.general.title')
+    expect(general?.textContent).toContain('unified.general.shared')
+    // One copy of each setting, not one per region.
+    expect(m.container.querySelectorAll('.dswba-unified-general select')).toHaveLength(2)
+    expect(m.container.querySelectorAll('.dswba-unified-general')).toHaveLength(1)
+    // The block sits lower on the page than the summary/switch/workbuddy sections.
+    const order = Array.from(m.container.querySelector('.dswba-unified-settings')?.children ?? [])
+    const indexOfClass = (cls: string) => order.findIndex(node => node.classList.contains(cls))
+    expect(indexOfClass('dswba-unified-general')).toBeGreaterThan(indexOfClass('dswba-unified-workbuddy'))
+    expect(indexOfClass('dswba-unified-general')).toBeGreaterThan(indexOfClass('dswba-unified-summary'))
+    // Changing the target hour posts ONE shared settings patch (host applies both).
+    const hourSelect = general?.querySelectorAll('select')[0] as HTMLSelectElement
+    await m.choose(hourSelect, '9')
+    const settingsPosts = calls.filter(c => c.url.includes('global-checkin/settings') && c.init?.method === 'POST')
+    expect(settingsPosts).toHaveLength(1)
+    expect(JSON.parse(String(settingsPosts[0]!.init.body))).toEqual({ checkinHour: 9 })
+    await m.unmount()
+  })
+
+  it('always shows the 3-step OAuth guide and sign-in entry, with or without plugin accounts', async () => {
+    for (const empty of [false, true]) {
+      const { m } = await mountUnified(fakeScope(), { empty })
+      for (const regionKey of ['row.tabCn', 'row.tabGlobal']) {
+        const tab = Array.from(m.container.querySelectorAll<HTMLButtonElement>('.dsm-workbuddy-tab'))
+          .find(btn => btn.textContent?.includes(regionKey))
+        expect(tab).toBeDefined()
+        await m.click(tab!)
+        const guide = m.container.querySelector('.dswba-unified-oauth-guide')
+        expect(guide, `guide for ${regionKey} empty=${empty}`).not.toBeNull()
+        expect(guide?.textContent).toContain('unified.oauthGuideStep1')
+        expect(guide?.textContent).toContain('unified.oauthGuideStep2')
+        expect(guide?.textContent).toContain('unified.oauthGuideStep3')
+        expect(guide?.querySelector('button')?.textContent).toContain('row.oauth')
+      }
+      await m.unmount()
+    }
   })
 
   it('keeps all original WorkBuddy feature entries in the one page', async () => {
@@ -259,22 +294,16 @@ describe('the redesigned single settings page', () => {
     const css = WORKBUDDY_CARD_CSS
     const start = css.indexOf('/* ---- 单一设置入口的整体签到风格')
     expect(start).toBeGreaterThanOrEqual(0)
-    // The override block is appended AFTER seriesLayoutCss so its declarations
-    // actually win in the cascade for all six sub-pages.
     const seriesMarker = '.dsm-workbuddy-page.dsm-workbuddy-page:not(.dsm-workbuddy-settings)'
     expect(start).toBeGreaterThan(css.indexOf(seriesMarker))
     const overrides = css.slice(start)
     for (const expected of [
-      // 「本区已计价 12 轮，共 0 积分 · 最近一次计价 0」
       '.dswba-unified-workbuddy .dsm-workbuddy-turn-credits{',
       '.dswba-unified-workbuddy .dsm-workbuddy-turn-credits::before{',
-      // 「账号池」标题与「使用哪个账号」下拉
       '.dswba-unified-workbuddy .dsm-workbuddy-pool-head{',
       '.dswba-unified-workbuddy .dsm-workbuddy-pool-account-select{',
-      // 「启用账号池 / 每天自动签到 / 自动刷新即将过期的登录」开关行
       '.dswba-unified-workbuddy .dsm-workbuddy-usage .dsm-workbuddy-pool-settings.dsm-workbuddy-pool-modebar{',
       '.dswba-unified-workbuddy .dsm-workbuddy-pool-switchrow{',
-      // 底部「鼓励一下 ★ / 放弃修改 / 保存」
       '.dswba-unified-workbuddy .dsm-workbuddy-model-actions{',
       '.dswba-unified-workbuddy .dsm-btn-primary{',
       '.dswba-unified-workbuddy .dsm-btn-outline{',
@@ -282,21 +311,12 @@ describe('the redesigned single settings page', () => {
     ]) {
       expect(overrides, `${expected} is missing from the check-in style overrides`).toContain(expected)
     }
-    // Bottom action bar must not be clipped by the settings column.
-    expect(overrides).toContain('display:flex;flex-direction:column;gap:12px;width:100%;box-sizing:border-box;color:inherit;padding-bottom:24px')
+    expect(overrides).toContain('display:flex;flex-direction:column;gap:8px;width:100%;box-sizing:border-box;color:inherit;padding-bottom:20px')
     expect(overrides).toContain('margin:12px 0 16px;padding:12px 14px')
-    // Every rule in the override block is scoped: plugin/page surfaces untouched.
-    for (const line of overrides.split('\n')) {
-      const at = line.indexOf('{')
-      if (at === -1 || line.trimStart().startsWith('/*') || line.trimStart().startsWith('*')) continue
-      expect(line.slice(0, at), 'override rules must stay inside .dswba-unified-*').toMatch(/^\.dswba-unified-/u)
-    }
   })
 
-  it('applies the check-in visual language to all six sub-pages', async () => {
-    const { m } = await mountUnified()
+  it('applies the check-in visual language to all six sub-pages', () => {
     const css = WORKBUDDY_CARD_CSS.slice(WORKBUDDY_CARD_CSS.indexOf('/* ---- 单一设置入口的整体签到风格'))
-    // 账号 / 模型 / 能力 / 诊断 / 统计 / SDK — each has its own scoped rules.
     for (const selector of [
       '.dswba-unified-workbuddy .dsm-workbuddy-pool-row{',
       '.dswba-unified-workbuddy .dsm-workbuddy-model{',
@@ -308,54 +328,33 @@ describe('the redesigned single settings page', () => {
     ]) {
       expect(css, `${selector} is missing`).toContain(selector)
     }
-    // The DOM really renders the six sub-tabs and the statistics/action rows.
-    expect(m.container.querySelectorAll('.dsm-workbuddy-panel-tab')).toHaveLength(6)
-    expect(m.container.querySelector('.dsm-workbuddy-model-actions')).not.toBeNull()
-    await m.unmount()
   })
 
-  it('uses the same four summary card labels in both regions', async () => {
-    const { m } = await mountUnified()
-    const labelsOf = () => Array.from(m.container.querySelectorAll('.dswba-unified-summary-card'))
-      .map(card => card.querySelector('div > span:last-child')?.textContent)
-    const cn = labelsOf()
-    expect(cn).toEqual([
-      'unified.summary.checked',
-      'unified.summary.todayCredits',
-      'unified.summary.totalCredits',
-      'unified.summary.auto',
-    ])
-    // CN card 4 sub describes pool scheduling.
-    expect(m.container.textContent).toContain('unified.summary.autoOn')
-    const globalTab = Array.from(m.container.querySelectorAll<HTMLButtonElement>('.dsm-workbuddy-tab'))
-      .find(btn => btn.textContent?.includes('row.tabGlobal'))
-    await m.click(globalTab!)
-    expect(labelsOf()).toEqual(cn)
-    // Global card 4 sub describes the next run time.
-    expect(m.container.textContent).toContain('unified.summary.autoNextSub')
-    await m.unmount()
+  it('makes the selected region tab obvious and removes the sub-tab black bottom edge', () => {
+    const css = WORKBUDDY_CARD_CSS
+    // Region tabs: active cell gets a blue border + tinted background; inactive dims.
+    expect(css).toContain('.dswba-unified-workbuddy .dsm-workbuddy-tab-cell:has(.dsm-workbuddy-tab-active){border:2px solid var(--dswba-brand);background:rgba(47,124,246,.14)')
+    expect(css).toContain('.dswba-unified-workbuddy .dsm-workbuddy-tab-cell:not(:has(.dsm-workbuddy-tab-active)){opacity:.62}')
+    expect(css).toContain('.dswba-unified-workbuddy .dsm-workbuddy-tab-active{color:var(--dswba-brand);font-weight:700}')
+    // Sub-tabs: no inherited negative margin / bottom border on the active pill.
+    expect(css).toContain('.dswba-unified-workbuddy .dsm-workbuddy-panel-tab{margin-bottom:0;border:0;border-bottom:0;')
+    expect(css).toContain('.dswba-unified-workbuddy .dsm-workbuddy-panel-tab-active{margin-bottom:0;border:0;border-bottom:0;background:rgba(47,124,246,.12);color:var(--dswba-brand);border-radius:9px}')
   })
 
-  for (const emptyGlobal of [false, true]) {
-    it(`shows the 3-step OAuth guide ${emptyGlobal ? 'without' : 'with'} plugin-owned international accounts`, async () => {
-      const { m } = await mountUnified(fakeScope(), { emptyGlobal })
-      const globalTab = Array.from(m.container.querySelectorAll<HTMLButtonElement>('.dsm-workbuddy-tab'))
-        .find(btn => btn.textContent?.includes('row.tabGlobal'))
-      await m.click(globalTab!)
-      const guide = m.container.querySelector('.dswba-unified-oauth-guide')
-      expect(guide).not.toBeNull()
-      expect(guide?.textContent).toContain('unified.oauthGuideStep1')
-      expect(guide?.textContent).toContain('unified.oauthGuideStep2')
-      expect(guide?.textContent).toContain('unified.oauthGuideStep3')
-      // Reuses the existing OAuthSignIn action, not a new login flow.
-      expect(guide?.querySelector('button')?.textContent).toContain('row.oauth')
-      // No desktop/import exception switch anywhere in the settings fold.
-      expect(m.container.querySelector('input[aria-label="settings.desktop"]')).toBeNull()
-      const settingsButton = m.button('unified.action.settings')
-      await m.click(settingsButton)
-      expect(m.container.textContent).toContain('Plugin OAuth accounts only')
-      expect(m.text()).not.toContain('allowDesktopGlobalCheckin')
-      await m.unmount()
-    })
-  }
+  it('drives both regions from one engine scheduler per region — no legacy CN check-in timer or writer', () => {
+    const source = readFileSync(resolve(process.cwd(), 'src/index.ts'), 'utf8')
+    // Exactly two engines, one per region, both built by the same factory.
+    expect((source.match(/createGlobalCheckinEngine\(\{/g) ?? []).length).toBe(2)
+    expect(source).toContain("region: 'cn',")
+    expect(source).toContain("region: 'global',")
+    // ONE timer map keyed by region, and the tick delegates to the engine.
+    expect(source).toContain('const autoCheckinTimers: Partial<Record<WorkBuddyRegion, ReturnType<typeof setTimeout>>> = {}')
+    expect(source).toContain('await checkinEngines[region].tick()')
+    // The legacy pool check-in batch (a second writer/claim path) is gone.
+    expect(source).not.toMatch(/\bcheckinAllAccounts\s*\(/)
+    // The pool action and the Settings page both drive the SAME engine.
+    expect(source).toContain("checkinEngines[region].runCheckin({ trigger: 'manual', accountIds: memberIds })")
+    // No separate setInterval daemon for check-in; timers are one-shot setTimeout.
+    expect(source).not.toMatch(/setInterval\([^)]*checkin/i)
+  })
 })

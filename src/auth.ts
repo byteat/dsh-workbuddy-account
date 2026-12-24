@@ -505,6 +505,37 @@ export function workbuddyVaultDir(region: WorkBuddyRegion): string {
 }
 
 /**
+ * Account ids whose vault document is a PLUGIN OAuth session (`owner: 'plugin'`).
+ *
+ * Both regions' pool UI and batch actions accept only these accounts; desktop
+ * and import credentials stay readable for the chat shim but never become
+ * selectable pool members. Read straight from the vault files so the answer
+ * cannot lag behind a scan-merge race or a desktop file for the same account.
+ */
+export async function workbuddyPluginVaultAccountIds(region: WorkBuddyRegion): Promise<Set<string>> {
+  const dir = workbuddyVaultDir(region)
+  const ids = new Set<string>()
+  let names: string[]
+  try {
+    names = await readdir(dir)
+  } catch {
+    return ids
+  }
+  for (const name of names) {
+    if (!name.endsWith('.json') || name.startsWith('.')) continue
+    try {
+      const doc = JSON.parse(await readFile(join(dir, name), 'utf8')) as { owner?: unknown, version?: unknown }
+      if (doc.version === VAULT_FORMAT_VERSION && doc.owner === 'plugin') {
+        ids.add(name.slice(0, -'.json'.length))
+      }
+    } catch {
+      // unreadable or half-written entry: not a plugin credential
+    }
+  }
+  return ids
+}
+
+/**
  * Serialize a credential to the vault's on-disk document.
  *
  * The on-disk field names are the DESKTOP document's snake-free shapes

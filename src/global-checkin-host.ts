@@ -20,6 +20,23 @@ import {
 } from './global-checkin.ts'
 import { json, requireLoopback, type WorkBuddyStatusRouteOptions } from './web-status.ts'
 import { WORKBUDDY_ACCOUNT_VERSION } from './version.ts'
+import type { WorkBuddyRegion } from './upstream.ts'
+
+type EngineSelector = GlobalCheckinEngine | Record<WorkBuddyRegion, GlobalCheckinEngine>
+
+function regionOfUrl(url: string | null | undefined): WorkBuddyRegion {
+  try {
+    const raw = String(url ?? '')
+    const query = raw.slice(raw.indexOf('?') + 1)
+    return new URLSearchParams(query).get('region') === 'cn' ? 'cn' : 'global'
+  } catch {
+    return 'global'
+  }
+}
+
+function engineOf(selector: EngineSelector, region: WorkBuddyRegion): GlobalCheckinEngine {
+  return 'runCheckin' in selector ? selector : selector[region]
+}
 
 export const GLOBAL_CHECKIN_BASE_PATH = `/plugins/${PLUGIN_ID}/global-checkin`
 export const GLOBAL_CHECKIN_ROUTES = Object.freeze({
@@ -132,7 +149,7 @@ function describeAccounts(accounts: readonly Record<string, unknown>[]): string[
 export const GLOBAL_CHECKIN_TOOL_NAME = 'dsh_workbuddy_account'
 
 export function createGlobalCheckinTool(
-  engine: GlobalCheckinEngine,
+  selector: EngineSelector,
   logger?: { info?(message: string): void },
 ): BridgeToolDefinition {
   const accountSchema = {
@@ -149,10 +166,10 @@ export function createGlobalCheckinTool(
   return {
     name: GLOBAL_CHECKIN_TOOL_NAME,
     description:
-      'WorkBuddy 国际版每日签到与账号积分查询（dsh-workbuddy-account）。账号列表来自本插件的国际版凭据库；只做签到与状态查询，不切换账号、不刷新或改写登录态。' +
-      '用户说「国际版签到」「领积分」「看看今天签了没」「查一下国际版账号积分」时使用。' +
+      'WorkBuddy 国内版/国际版每日签到与账号积分查询（dsh-workbuddy-account）。两区逻辑一致，账号列表来自本插件对应区域的 OAuth 插件态凭据库；只做签到与状态查询，不切换账号、不刷新或改写登录态。' +
+      '用户说「签到」「领积分」「看看今天签了没」「查一下账号积分」时使用。' +
       'action=status 只读刷新所有（或指定）账号的今日签到状态；action=checkin 会真实签到：未签的账号领取奖励，已签的账号只刷新可用积分、不重复领取。' +
-      '不确定账号 ID 时先调用 action=status，从返回的 accounts[].id 里选；不传 accountId 表示全部国际版账号。',
+      'region 选择国内版 cn 或国际版 global（默认 global）；不确定账号 ID 时先调用 action=status。',
     parameters: {
       type: 'object',
       properties: {
@@ -164,6 +181,11 @@ export function createGlobalCheckinTool(
         accountId: {
           type: 'string',
           description: '可选。只处理这个账号（取自 status 返回的 accounts[].id）；省略则处理全部国际版账号。',
+        },
+        region: {
+          type: 'string',
+          enum: ['cn', 'global'],
+          description: '可选。cn=国内版，global=国际版（默认 global）；两区使用同一套签到逻辑。',
         },
       },
       required: ['action'],
@@ -201,6 +223,11 @@ export function createGlobalCheckinTool(
       if (input['accountId'] !== undefined && typeof input['accountId'] !== 'string') {
         throw new Error(`${GLOBAL_CHECKIN_TOOL_NAME}: accountId 必须是字符串`)
       }
+      if (input['region'] !== undefined && input['region'] !== 'cn' && input['region'] !== 'global') {
+        throw new Error(`${GLOBAL_CHECKIN_TOOL_NAME}: region 必须是 cn 或 global`)
+      }
+      const region: WorkBuddyRegion = input['region'] === 'cn' ? 'cn' : 'global'
+      const engine = engineOf(selector, region)
       const accountId = typeof input['accountId'] === 'string' && input['accountId'].trim() !== ''
         ? input['accountId'].trim() : undefined
 
@@ -246,11 +273,13 @@ export function createGlobalCheckinTool(
 /** Register the five loopback-only settings routes for「WorkBuddy Ai签到」. */
 export function registerGlobalCheckinRoutes(
   webCtx: { webServer: { register(route: unknown): () => void }, effect(fn: () => () => void, label?: string): () => void },
-  engine: GlobalCheckinEngine,
+  selector: EngineSelector,
   trustedHosts: () => readonly string[],
   logger?: { warn?(message: string): void },
 ): void {
   type Handler = (req: IncomingMessage, res: ServerResponse) => Promise<void>
+  const engineFor = (req: IncomingMessage): GlobalCheckinEngine =>
+    engineOf(selector, regionOfUrl(req.url))
   const raw = (spec: { path: string, method: 'GET' | 'POST' }, run: Handler): void => {
     webCtx.effect(() => webCtx.webServer.register({
       kind: 'exact',
@@ -275,9 +304,10 @@ export function registerGlobalCheckinRoutes(
     json(res, 200, { ok: true, plugin: PLUGIN_ID, version: WORKBUDDY_ACCOUNT_VERSION })
   })
   raw({ path: GLOBAL_CHECKIN_ROUTES.state, method: 'GET' }, async (_req, res) => {
-    json(res, 200, await engine.getState())
+    json(res, 200, await engineFor(_req).getState())
   })
   raw({ path: GLOBAL_CHECKIN_ROUTES.checkin, method: 'POST' }, async (req, res) => {
+    const engine = engineFor(req)
     const body = await readJsonBody(req)
     if (body['accountId'] !== undefined && typeof body['accountId'] !== 'string') {
       return json(res, 400, { ok: false, error: 'accountId 必须是字符串' })
@@ -293,6 +323,7 @@ export function registerGlobalCheckinRoutes(
     json(res, 200, { ...result, state: await engine.getState() })
   })
   raw({ path: GLOBAL_CHECKIN_ROUTES.refresh, method: 'POST' }, async (req, res) => {
+    const engine = engineFor(req)
     const body = await readJsonBody(req)
     if (body['accountId'] !== undefined && typeof body['accountId'] !== 'string') {
       return json(res, 400, { ok: false, error: 'accountId 必须是字符串' })
@@ -308,11 +339,24 @@ export function registerGlobalCheckinRoutes(
     json(res, 200, { ...result, state: await engine.getState() })
   })
   raw({ path: GLOBAL_CHECKIN_ROUTES.settings, method: 'POST' }, async (req, res) => {
+    const engine = engineFor(req)
     const body = await readJsonBody(req)
     const patch = body['settings'] && typeof body['settings'] === 'object' && !Array.isArray(body['settings'])
       ? body['settings'] : body
     try {
-      await engine.updateSettings(patch)
+      // Settings are SHARED by both regions: one change applies to domestic and
+      // international together, so the two engines always hold the same values.
+      const all: GlobalCheckinEngine[] = 'runCheckin' in selector
+        ? [selector]
+        : [selector.cn, selector.global]
+      // Normalize the patch ONCE, then give BOTH engines the same complete
+      // settings object, so a partial patch can never leave the two regions
+      // holding different values.
+      const merged = await all[0]!.updateSettings(patch)
+      for (const target of all.slice(1)) {
+        const current = (await target.getState()).settings
+        if (JSON.stringify(current) !== JSON.stringify(merged)) await target.updateSettings(merged)
+      }
       return json(res, 200, { ok: true, state: await engine.getState() })
     } catch (error: unknown) {
       if (error instanceof GlobalCheckinError) return json(res, 400, { ok: false, error: error.message })

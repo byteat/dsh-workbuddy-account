@@ -20,14 +20,17 @@ function functionBody(name: string): string {
 }
 
 describe('growth auto switches do not depend on pool.enabled (#385)', () => {
-  it('growthEnabled has no enabled gate, matching autoCheckin', () => {
+  it('growthEnabled has no enabled gate, matching the shared check-in engine switch', () => {
     const growth = functionBody('growthEnabled')
-    const checkin = functionBody('autoCheckinEnabled')
     expect(growth).not.toMatch(/prefs\.enabled\s*===\s*false|!prefs\.enabled|!poolPreferences[^\n]*\.enabled/u)
     // Both switches are decided by their own opt-in alone.
     expect(growth).toContain('prefs.growthRedeem')
     expect(growth).toContain('prefs.growthActivity')
-    expect(checkin).toContain('.autoCheckin')
+    // Auto check-in is now the shared engine's own `autoCheckin` setting (no
+    // pool.enabled gate anywhere); the old pool-backed predicate is gone.
+    const engine = readFileSync(new URL('../src/global-checkin.ts', import.meta.url), 'utf8')
+    expect(engine).toContain('state.settings.autoCheckin &&')
+    expect(src).not.toContain('function autoCheckinEnabled')
   })
 
   it('poolMemberAccounts remains independent of enabled (the reason the gate was wrong)', () => {

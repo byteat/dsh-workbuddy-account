@@ -540,7 +540,7 @@ export function AccountPool(props: AccountPoolProps): ReturnType<typeof h> | nul
    * progress for a switch that is not saved would claim a job was running.
    */
   const autoCheckinStatus = (() => {
-    if (!saved.autoCheckin) return null
+    if (autoCheckinHoisted || !saved.autoCheckin) return null
     const today = pool?.autoCheckinToday
     if (today === undefined) return null
     // Three states, three sentences: everything done, partway, and "there are
@@ -724,7 +724,12 @@ export function AccountPool(props: AccountPoolProps): ReturnType<typeof h> | nul
       // the upstream usage refresh. `refreshUsage` may wait on a billing route
       // with a 30-second per-account timeout, and keeping the Save button in
       // 「保存中…」 for that long made a completed save look stuck (issue #131).
-      await writePoolPreferences(settingsScope, region, draft)
+      // When the daily auto check-in switch is hoisted to the unified page it
+      // is driven by the shared check-in engine (settings are saved there).
+      // Leaving the legacy pool field out keeps ONE writer for it: saving the
+      // pool must never flip the engine's switch back through a stale draft.
+      const { autoCheckin: _hoisted, ...withoutLegacyAutoCheckin } = draft
+      await writePoolPreferences(settingsScope, region, autoCheckinHoisted ? withoutLegacyAutoCheckin : draft)
       if (mounted.current) setSaving(false)
       // The verified write is the commit point: busy clears and the draft is
       // discarded IMMEDIATELY, before the refresh starts (issue #131). Keeping
@@ -749,7 +754,7 @@ export function AccountPool(props: AccountPoolProps): ReturnType<typeof h> | nul
         setSaving(false)
       }
     }
-  }, [dirty, discard, draft, onSaved, region, settingsScope, t])
+  }, [autoCheckinHoisted, dirty, discard, draft, onSaved, region, settingsScope, t])
 
   /**
    * Drop one ghost member from the draft.
