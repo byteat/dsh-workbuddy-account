@@ -1,6 +1,12 @@
 MIT License
 
 Copyright (c) 2026 LaoDing
+Copyright (c) 2026 byteat (fork modifications: dsh-workbuddy-account)
+
+This project is a fork of dingminhua/dsh-connect-workbuddy (v5.43.1), extended
+with the international all-accounts daily check-in merged from
+workbuddy-global-checkin (v1.3.1), unified check-in engine and settings surface
+for both regions, and renamed to dsh-workbuddy-account.
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal

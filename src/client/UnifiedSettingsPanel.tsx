@@ -11,14 +11,15 @@
  *   - the four summary cards (combined totals with a per-region breakdown);
  *   - the "refresh status" button (refreshes both regions in one click);
  *   - the "通用设置" (general settings) block: target hour, retry interval,
- *     account scope — identical settings merged into one place lower on the page.
+ *     account scope — identical settings merged into ONE place, inserted inside
+ *     the account card between the account tools and 「更多设置」.
  *
  * What stays PER REGION (selected with the region tabs):
  *   - the account list, check-in history and "check in all now" action.
  *
- * The 1→2→3 OAuth guide and embedded OAuthSignIn are ALWAYS visible, so the
- * user can add or switch plugin OAuth accounts at any time; sessions are saved
- * with deduplication and older logins are kept.
+ * Sign-in lives in the account pool's account tools (OAuthSignIn), which stay
+ * available in both signed-in and signed-out states; sessions are saved with
+ * deduplication and older logins are kept.
  *
  * @module dsh-workbuddy-account/client/UnifiedSettingsPanel
  */
@@ -26,7 +27,6 @@
 import { Fragment, createElement as h, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { WorkBuddyCardInjected } from './WorkBuddyCard.tsx'
 import { WorkBuddyCard } from './WorkBuddyCard.tsx'
-import { OAuthSignIn } from './OAuthSignIn.tsx'
 import { GeneralSettings } from './GeneralSettings.tsx'
 import { HoverCard } from './HoverCard.tsx'
 import {
@@ -203,7 +203,6 @@ export function UnifiedSettingsPanel(props: UnifiedSettingsPanelProps) {
   const cnState: RegionState = states.cn
   const globalState: RegionState = states.global
   const checkinState: RegionState = states[region] ?? states.cn ?? states.global
-  const stateRegion: WorkBuddyWebRegion = region
 
   const settings = (checkinState && checkinState.settings) || { autoCheckin: true, checkinHour: 8, retryMinutes: 30 }
   const nowMs = (checkinState && checkinState.serverNowMs) || Date.now()
@@ -426,7 +425,8 @@ export function UnifiedSettingsPanel(props: UnifiedSettingsPanelProps) {
       : null
 
   // The single "通用设置" entry: shared keys directly merged, region-scoped
-  // keys marked 国内版 / 国际版 in the same entry. Placed ABOVE "更多设置".
+  // keys marked 国内版 / 国际版 in the same entry. Hoisted into the account card
+  // right above 「更多设置」 (see `generalSettingsSlot` below).
   const generalSettings = h(GeneralSettings, {
     t: t as unknown as (key: string, params?: Record<string, unknown>) => string,
     ct,
@@ -445,7 +445,7 @@ export function UnifiedSettingsPanel(props: UnifiedSettingsPanelProps) {
 
   // One check-in history for BOTH regions, sorted newest first, each row
   // tagged 国内版 / 国际版. The per-region account card is gone — account
-  // management lives in the account pool sub-tab and the OAuth guide.
+  // management lives in the account pool sub-tab.
   const mergedHistory = [
     ...((cnState && cnState.history) || []).map((item: any) => ({ ...item, region: 'cn' as const })),
     ...((globalState && globalState.history) || []).map((item: any) => ({ ...item, region: 'global' as const })),
@@ -493,22 +493,6 @@ export function UnifiedSettingsPanel(props: UnifiedSettingsPanelProps) {
     h('span', null, ct('footer.note')),
   )
 
-  // Always visible on BOTH regions: step 1→2→3 OAuth guide + existing sign-in
-  // flow so the user can add/switch plugin OAuth accounts at any time.
-  const oauthGuide = checkinState
-    ? h(
-        'div',
-        { className: 'dswba-unified-oauth-guide', style: Object.assign({}, cardStyle, { display: 'flex', flexDirection: 'column', gap: 6 }) },
-        h('div', { style: { fontSize: 14, fontWeight: 600 } }, t('unified.oauthGuideTitle')),
-        h('ol', { style: { margin: 0, paddingLeft: 20, color: C.sub, fontSize: 12.5, lineHeight: 1.55 } },
-          h('li', null, t('unified.oauthGuideStep1')),
-          h('li', null, t('unified.oauthGuideStep2')),
-          h('li', null, t('unified.oauthGuideStep3')),
-        ),
-        h(OAuthSignIn, { t, region: stateRegion, onAdded: () => { void loadCheckin(true) } }),
-      )
-    : null
-
   return h(
     'div',
     {
@@ -519,7 +503,6 @@ export function UnifiedSettingsPanel(props: UnifiedSettingsPanelProps) {
     switchRow,
     summaryGrid,
     banner,
-    generalSettings,
     h(
       'div',
       { className: 'dswba-unified-workbuddy' },
@@ -529,6 +512,7 @@ export function UnifiedSettingsPanel(props: UnifiedSettingsPanelProps) {
         ...settingsScope === undefined ? {} : { settingsScope },
         autoCheckinHoisted: true,
         generalSettingsHoisted: true,
+        generalSettingsSlot: generalSettings,
         onRegionChange,
         onUsageSnapshot,
         onBatchControl: setBatchControl,
@@ -536,7 +520,6 @@ export function UnifiedSettingsPanel(props: UnifiedSettingsPanelProps) {
       }),
     ),
     mergedHistory.length > 0 ? historyCard : null,
-    oauthGuide,
     checkinState ? footer : null,
   )
 }

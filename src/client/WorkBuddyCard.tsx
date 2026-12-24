@@ -183,6 +183,8 @@ export type WorkBuddyCardProps =
     autoCheckinHoisted?: boolean
     /** Shared settings are hoisted into the unified 通用设置 block. */
     generalSettingsHoisted?: boolean
+    /** The unified 通用设置 block, inserted between account tools and 「更多设置」. */
+    generalSettingsSlot?: ReactNode
     /** Unified top action row drives the batch actions. */
     onBatchControl?: (control: {
       run: (action: 'growth-redeem' | 'growth-activity' | 'test') => void
@@ -747,7 +749,7 @@ export function WorkBuddyCard(props: WorkBuddyCardProps) {
 
 function WorkBuddyCardBody({
   t, settingsScope, view, surface, backToConversation,
-  onRegionChange, onUsageSnapshot, autoCheckinHoisted, generalSettingsHoisted, onBatchControl, onRescanControl, onAutoCheckinDraft, onAutoCheckinDraftControl,
+  onRegionChange, onUsageSnapshot, autoCheckinHoisted, generalSettingsHoisted, generalSettingsSlot, onBatchControl, onRescanControl, onAutoCheckinDraft, onAutoCheckinDraftControl,
 }: WorkBuddyCardProps) {
   if (t === undefined) throw new Error('WorkBuddy plugin card requires its translation function')
   const pageSurface = surface === 'page'
@@ -4420,6 +4422,7 @@ function WorkBuddyCardBody({
                       {...settingsScope === undefined ? {} : { settingsScope }}
                       {...autoCheckinHoisted === undefined ? {} : { autoCheckinHoisted }}
                       {...generalSettingsHoisted === undefined ? {} : { generalSettingsHoisted }}
+                      {...generalSettingsSlot === undefined ? {} : { generalSettingsSlot }}
                       {...generalSettingsHoisted === undefined ? {} : { batchButtonsHoisted: true }}
                       {...onBatchControl === undefined ? {} : { onBatchControl }}
                       {...onAutoCheckinDraft === undefined ? {} : { onAutoCheckinDraft }}

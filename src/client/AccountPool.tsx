@@ -284,6 +284,8 @@ export interface AccountPoolProps {
   autoCheckinHoisted?: boolean
   /** Shared settings are hoisted into the unified 通用设置 block. */
   generalSettingsHoisted?: boolean
+  /** Unified 通用设置 block inserted right above 「更多设置」 (below account tools). */
+  generalSettingsSlot?: ReactNode
   /** Batch buttons moved to the unified top action row. */
   batchButtonsHoisted?: boolean
   /** Register the batch runner for the unified top action row. */
@@ -393,7 +395,7 @@ function formatClock(value: number): string {
 export function AccountPool(props: AccountPoolProps): ReturnType<typeof h> | null {
   const { t, region, pool, settingsScope, siblingBusy, onBusyChange, onSaved, onRefresh, onRescan, rescanning, onSelectAccount, selectingAccount, accountTools } = props
   const { deviceMode, deviceProfiles, deviceDerived, onDeviceModeChange, onSaveDeviceProfile, realTier } = props
-  const { autoCheckinHoisted, generalSettingsHoisted, batchButtonsHoisted, onBatchControl, onAutoCheckinDraft, onAutoCheckinDraftControl } = props
+  const { autoCheckinHoisted, generalSettingsHoisted, generalSettingsSlot, batchButtonsHoisted, onBatchControl, onAutoCheckinDraft, onAutoCheckinDraftControl } = props
   /**
    * 「真实值」能不能用。`undefined`（老 Host 没这一项）必须落到 `true`——读不到就
    * 禁用等于替用户取消一个可能可用的功能。
@@ -2219,6 +2221,7 @@ export function AccountPool(props: AccountPoolProps): ReturnType<typeof h> | nul
     renderSettings({
       t, pool, active, dirty, saving, siblingBusy: siblingBusy === true,
       ...generalSettingsHoisted === undefined ? {} : { generalSettingsHoisted },
+      ...generalSettingsSlot === undefined ? {} : { generalSettingsSlot },
       saveError, staleNotice, settingsScope,
       onEdit: editDraft, onSave: () => { void save() }, onDiscard: discard,
       appendLog, targetProvenance, orderRules,
@@ -2904,11 +2907,12 @@ function renderSettings(input: {
    */
   orderRules: ReactNode
   generalSettingsHoisted?: boolean
+  generalSettingsSlot?: ReactNode
 }): ReturnType<typeof h> {
   const {
     t, pool, active, dirty, saving, siblingBusy,
     saveError, staleNotice, settingsScope,
-    onEdit, onSave, onDiscard, targetProvenance, accountTools, orderRules, generalSettingsHoisted,
+    onEdit, onSave, onDiscard, targetProvenance, accountTools, orderRules, generalSettingsHoisted, generalSettingsSlot,
   } = input
   const canEdit = settingsScope !== undefined
 
@@ -2926,6 +2930,7 @@ function renderSettings(input: {
     // Above the heading, the dashed border and the absence of a save button say
     // the truth: these are actions, the rows below are preferences.
     accountTools === undefined ? null : h('div', { className: 'dsm-workbuddy-pool-tools' }, accountTools),
+    generalSettingsSlot === undefined ? null : generalSettingsSlot,
     // A SUBHEADING, not a second page title. This block is "the rest of the
     // settings" — a target model and a probe size — not the panel's main event,
     // so it must not compete with 「账号池」 at the top. The unsaved-changes chip

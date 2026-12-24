@@ -26,7 +26,6 @@ import {
   writePollIntervalMs,
   writePoolPreferences,
   writeRegionCreditsShown,
-  writeRegionEnabled,
   writeRegionImageToolEnabled,
   writeRegionNewModelsShown,
   writeSidebarPanelEnabled,
@@ -40,8 +39,6 @@ import { PROBE_INPUT_TOKEN_CHOICES } from '../probe.ts'
 import {
   WORKBUDDY_POLL_INTERVALS_MS,
   nextRegionCreditsShown,
-  regionEnabledOf,
-  nextRegionEnabled,
   nextRegionImageToolEnabled,
   nextRegionNewModelsShown,
   regionImageToolEnabledOf,
@@ -211,7 +208,6 @@ export function GeneralSettings(props: GeneralSettingsProps) {
     regionToggle(t('row.poolGrowthActivity'), r => regionPoolPrefs(config, r).growthActivity, (r, v) => void patchPool(r, { growthActivity: v }), 'growthActivity'),
     regionToggle(t('row.imageToolLabel'), r => regionImageToolEnabledOf(config, r), (r, v) => void patchRegionSlot(r, writeRegionImageToolEnabled, nextRegionImageToolEnabled, v), 'imageTool'),
     regionToggle(t('row.showNewModels'), r => regionNewModelsShownOf(config, r), (r, v) => void patchRegionSlot(r, writeRegionNewModelsShown, nextRegionNewModelsShown, v), 'showNewModels'),
-    regionToggle(t('unified.general.provider'), r => regionEnabledOf(config, r), (r, v) => void patchRegionSlot(r, writeRegionEnabled, nextRegionEnabled, v), 'providerEnabled'),
     row('targetModel', t('row.poolTargetLabel'), t('row.poolTargetHint'), REGIONS.map(region => {
       const current = regionPoolPrefs(config, region).targetModelId
       const catalog = catalogByRegion[region] ?? []

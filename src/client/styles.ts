@@ -1830,7 +1830,7 @@ export const WORKBUDDY_CARD_CSS = `
 .dswba-hover-card-wrap{position:relative;display:inline-flex;min-width:0}
 .dswba-hover-card{user-select:none}
 .dswba-unified-general select,.dswba-unified-general input[type=number]{border:1px solid var(--dswba-border);border-radius:10px;background:var(--dswba-card-strong);padding:5px 8px;font-size:12.5px;color:inherit;max-width:240px}
-.dswba-unified-general .dswba-unified-general-shared,.dswba-unified-general .dswba-unified-general-regions{display:flex;flex-direction:column}
+.dswba-unified-general .dswba-unified-general-shared,.dswba-unified-general .dswba-unified-general-regions{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:6px;align-items:start}
 .dswba-unified-head .sw,.dswba-unified-general .sw,.dswba-unified-workbuddy .dsm-workbuddy-pool .sw{position:relative;display:inline-block;width:38px;height:22px;flex:none;cursor:pointer}
 .dswba-unified-head .sw input,.dswba-unified-general .sw input,.dswba-unified-workbuddy .dsm-workbuddy-pool .sw input{position:absolute;opacity:0;width:0;height:0}
 .dswba-unified-head .sw-track,.dswba-unified-general .sw-track,.dswba-unified-workbuddy .dsm-workbuddy-pool .sw-track{position:absolute;inset:0;border-radius:999px;background:var(--dswba-border-strong,#3a3d45);transition:background .18s}

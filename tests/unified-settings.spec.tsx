@@ -11,14 +11,15 @@
  *   3. FOUR shared summary cards with combined totals and a per-region
  *      breakdown — identical labels/structure for both regions.
  *   4. "Refresh status" refreshes BOTH regions in one click.
- *   5. ONE "通用设置" entry above "更多设置": shared keys use one control,
- *      region-specific keys are marked 国内版 / 国际版 and read/write their own
- *      region key; duplicated controls are removed from the sub-tabs.
+ *   5. ONE "通用设置" entry inserted inside the account card, between the
+ *      account tools and 「更多设置」: shared keys use one control, region-specific
+ *      keys are marked 国内版 / 国际版 and read/write their own region key; the
+ *      duplicate 「启用该供应商」 toggle is removed (the account region tabs own it).
  *   6. "本池包含的账号" card sits above the "账号池" card; the per-region
  *      "国际版账号 N 个" card is deleted; check-in history shows both regions
  *      with region tags.
- *   7. The 1→2→3 OAuth guide + OAuthSignIn are always visible, with or without
- *      plugin accounts, on both regions.
+ *   7. The standalone 1→2→3 OAuth guide card is gone; OAuthSignIn stays in the
+ *      account pool's account tools in both sign-in states.
  *   8. All original WorkBuddy features stay in the DOM; active states are clean.
  */
 import { readFileSync } from 'node:fs'
@@ -332,7 +333,7 @@ describe('the redesigned single settings page', () => {
     await m.unmount()
   })
 
-  it('merges shared and region-scoped settings into ONE 通用设置 entry ABOVE 更多设置', async () => {
+  it('merges shared and region-scoped settings into ONE 通用设置 entry between account tools and 更多设置', async () => {
     const scope = fakeScope({
       regions: {
         cn: { enabled: true, pool: { enabled: true, refreshCredentials: true, growthRedeem: false, growthActivity: false, memberAccountIds: [], orderAccountIds: [] } },
@@ -345,10 +346,19 @@ describe('the redesigned single settings page', () => {
     expect(general?.textContent).toContain('unified.general.title')
     expect(general?.textContent).toContain('unified.general.shared')
     expect(m.container.querySelectorAll('.dswba-unified-general')).toHaveLength(1)
-    // 通用设置 sits ABOVE the WorkBuddyCard (hence above 更多设置).
-    const order = Array.from(m.container.querySelector('.dswba-unified-settings')?.children ?? [])
-    const indexOfClass = (cls: string) => order.findIndex(node => node.classList.contains(cls))
-    expect(indexOfClass('dswba-unified-general')).toBeLessThan(indexOfClass('dswba-unified-workbuddy'))
+    // 通用设置 now lives INSIDE the account card: after account tools, before 「更多设置」.
+    const workbuddy = m.container.querySelector('.dswba-unified-workbuddy')!
+    expect(workbuddy.contains(general!)).toBe(true)
+    const tools = m.container.querySelector('.dsm-workbuddy-pool-tools')!
+    const moreHeading = Array.from(m.container.querySelectorAll('.dsm-workbuddy-pool-card-title'))
+      .find(node => node.textContent?.includes('row.poolSettingsTitle'))!
+    expect(tools).not.toBeNull()
+    expect(moreHeading).toBeDefined()
+    expect(tools.compareDocumentPosition(general!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(general!.compareDocumentPosition(moreHeading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    // The duplicate 「启用该供应商」 toggle is gone; region tabs remain the only entry.
+    expect(general?.textContent).not.toContain('unified.general.provider')
+    expect(general?.querySelectorAll('.dswba-unified-general-row')).toHaveLength(13)
     // Shared keys: one select for checkinHour + one for retryMinutes.
     const shared = general?.querySelector('.dswba-unified-general-shared')
     expect(shared?.querySelectorAll('select')).toHaveLength(3) // hour, retry, poll interval
@@ -394,7 +404,7 @@ describe('the redesigned single settings page', () => {
     await m.unmount()
   })
 
-  it('always shows the 3-step OAuth guide and sign-in entry, with or without plugin accounts', async () => {
+  it('removes the standalone OAuth guide card while keeping sign-in in account tools', async () => {
     for (const empty of [false, true]) {
       const { m } = await mountUnified(fakeScope(), { empty })
       for (const regionKey of ['row.tabCn', 'row.tabGlobal']) {
@@ -402,14 +412,69 @@ describe('the redesigned single settings page', () => {
           .find(btn => btn.textContent?.includes(regionKey))
         expect(tab).toBeDefined()
         await m.click(tab!)
-        const guide = m.container.querySelector('.dswba-unified-oauth-guide')
-        expect(guide, `guide for ${regionKey} empty=${empty}`).not.toBeNull()
-        expect(guide?.textContent).toContain('unified.oauthGuideStep1')
-        expect(guide?.textContent).toContain('unified.oauthGuideStep2')
-        expect(guide?.textContent).toContain('unified.oauthGuideStep3')
-        expect(guide?.querySelector('button')?.textContent).toContain('row.oauth')
+        expect(m.container.querySelector('.dswba-unified-oauth-guide'), `guide for ${regionKey} empty=${empty}`).toBeNull()
+        const tools = m.container.querySelector('.dsm-workbuddy-pool-tools')
+        expect(tools?.textContent, `sign-in for ${regionKey} empty=${empty}`).toContain('row.oauthStart')
       }
       await m.unmount()
+    }
+  })
+
+  it('clamps leftmost and rightmost hover cards inside the settings panel', async () => {
+    const { m } = await mountUnified()
+    const panel = m.container.querySelector('.dswba-unified-settings') as HTMLElement
+    const wraps = Array.from(m.container.querySelectorAll<HTMLElement>('.dswba-unified-head-actions .dswba-hover-card-wrap'))
+    expect(wraps).toHaveLength(6)
+    // Simulate a 386px panel with six 60px buttons: a 250px tooltip centered on
+    // the first or last button would overflow the panel by 55px without clamping.
+    const panelLeft = 8
+    const panelRight = 394
+    const buttonWidth = 60
+    const rect = (left: number, top: number, width: number, height: number) => ({
+      left, right: left + width, top, bottom: top + height, width, height,
+      x: left, y: top, toJSON: () => ({}),
+    }) as DOMRect
+    // A single prototype-level mock keyed by element identity: spying on the
+    // prototype first and then on each wrap would collapse onto the same spy
+    // in Vitest, so the last wrap's rect would overwrite every other element.
+    const rects = new Map<HTMLElement, DOMRect>()
+    rects.set(panel, rect(panelLeft, 0, panelRight - panelLeft, 800))
+    wraps.forEach((wrap, index) => {
+      rects.set(wrap, rect(panelLeft + index * buttonWidth, 100, buttonWidth, 44))
+    })
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      return rects.get(this) ?? (this.classList.contains('dswba-hover-card') ? rect(0, 0, 250, 60) : rect(0, 0, 0, 0))
+    })
+    const tipWidth = 250
+    for (const index of [0, 5]) {
+      await act(async () => {
+        wraps[index]!.dispatchEvent(new MouseEvent('mouseover', { bubbles: true, relatedTarget: document.body }))
+      })
+      const tip = m.container.querySelector<HTMLElement>('.dswba-unified-head-actions [role=tooltip]')!
+      expect(tip).not.toBeNull()
+      const wrapLeft = panelLeft + index * buttonWidth
+      const centeredLeft = wrapLeft + buttonWidth / 2 - tipWidth / 2
+      const expectedShift = Math.min(Math.max(centeredLeft, panelLeft + 4), panelRight - 4 - tipWidth) - centeredLeft
+      expect(tip.style.transform).toBe(`translateX(calc(-50% + ${expectedShift}px))`)
+      expect(centeredLeft + expectedShift).toBeGreaterThanOrEqual(panelLeft)
+      expect(centeredLeft + expectedShift + tipWidth).toBeLessThanOrEqual(panelRight)
+      await act(async () => {
+        wraps[index]!.dispatchEvent(new MouseEvent('mouseout', { bubbles: true, relatedTarget: document.body }))
+      })
+    }
+    await m.unmount()
+  })
+
+  it('uses a two-column grid for shared and region switch rows when wide enough', () => {
+    expect(WORKBUDDY_CARD_CSS).toContain(
+      '.dswba-unified-general .dswba-unified-general-shared,.dswba-unified-general .dswba-unified-general-regions{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:6px;align-items:start}')
+  })
+
+  it('drops unused OAuth guide and duplicate provider locale keys', () => {
+    for (const dict of [en, zh]) {
+      for (const key of ['unified.oauthGuideTitle', 'unified.oauthGuideStep1', 'unified.oauthGuideStep2', 'unified.oauthGuideStep3', 'unified.general.provider']) {
+        expect(key in dict).toBe(false)
+      }
     }
   })
 
