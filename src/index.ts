@@ -24,6 +24,8 @@
  * @module dsh-workbuddy-account
  */
 
+import { readFile } from 'node:fs/promises'
+import { join } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
 import z from '@deepseek-ai/schemastery'
 import type { SettingsNamespace } from '@deepseek-ai/dsh-settings'
@@ -66,6 +68,7 @@ import {
 import {
   addAccountToRegionPool,
   clearRegionAccountSelection,
+  serializeRegionWrite,
   healRegionsField,
   writeRegionCatalog,
   writeRegionRepricedCatalog,
@@ -162,7 +165,19 @@ import {
   testAllAccounts,
   type WorkBuddyPoolCheckinRow,
 } from './account-pool-run.ts'
-import { checkedOnDay, createGlobalCheckinEngine } from './global-checkin.ts'
+import {
+  checkedOnDay,
+  createGlobalCheckinEngine,
+  HISTORY_LIMIT,
+  loadGlobalCheckinState,
+  normalizeSettings,
+  resolveGlobalCheckinStateDir,
+  STATE_VERSION,
+  type GlobalCheckinStateDoc,
+} from './global-checkin.ts'
+import { deviceSaltPath, readDeviceSalt } from './device-salt.ts'
+import { withFileLock, writeFileAtomic } from './host-peers.ts'
+import { collectTransferSettings, REGION_KEYS as TRANSFER_REGION_KEYS, SHARED_SETTING_TYPES } from './transfer-settings.ts'
 import { createGlobalCheckinTool, registerGlobalCheckinRoutes } from './global-checkin-host.ts'
 import { WORKBUDDY_ACCOUNT_VERSION } from './version.ts'
 import type {
@@ -173,7 +188,7 @@ import { exclusionOf } from './account-pool.ts'
 import type { WorkBuddyPoolCredits, WorkBuddyPoolExclusion, WorkBuddyPoolMember, WorkBuddyPoolProbe } from './account-pool.ts'
 import { resolveProbeModel } from './account-pool.ts'
 import { oauthPoll, oauthStart } from './oauth.ts'
-import { mergeTransferRecords, parseTransferFile, previewTransferFile, transferRecordOf } from './transfer.ts'
+import { credentialOfTransferRecord, fullTransferRecordOf, mergeTransferRecords, parseTransferDocument, parseTransferFile, previewTransferFile, transferRecordOf } from './transfer.ts'
 import {
   effectiveMembersOf,
   poolExclusionOf,
@@ -3786,6 +3801,12 @@ export function apply(ctx: Context, config: Config): void {
   // Same-origin routes backing the Plugin-configuration card. `webServer`
   // can mount after this row, so wait reactively for it instead of sampling
   // ctx.get() once during apply (which silently loses all routes on Desktop).
+
+  const isPlainRecord = (value: unknown): value is Record<string, unknown> =>
+    typeof value === 'object' && value !== null && !Array.isArray(value)
+  const safeMessage = (error: unknown): string =>
+    error instanceof Error ? error.message : String(error)
+
   ctx.inject(['webServer'], (webCtx) => {
     /**
      * 池子里每个账号的 uid，用来算"留空时会发出什么"。
@@ -4809,58 +4830,223 @@ export function apply(ctx: Context, config: Config): void {
      * vault; the route only ferries parsed answers.
      */
     transfer: {
-      async exportAccounts(region, accountIds): Promise<WorkBuddyTransferExportAnswer> {
-        const store = stacks[region].store
-        const accounts = await store.accounts().catch(() => [])
-        const wanted = new Set(accountIds)
-        const records: WorkBuddyTransferRecord[] = []
-        for (const account of accounts) {
-          if (!wanted.has(account.id)) continue
-          const credential = await store.credentialForUse(account.id).catch(() => undefined)
-          if (credential === undefined) continue
-          records.push(transferRecordOf(credential, {
-            auth: {
-              accessToken: credential.accessToken,
-              refreshToken: credential.refreshToken,
-              expiresAt: credential.expiresAtMs > 0 ? Math.floor(credential.expiresAtMs / 1000) : 0,
-              ...credential.refreshExpiresAtMs === undefined ? {} : { refreshExpiresAt: Math.floor(credential.refreshExpiresAtMs / 1000) },
-              ...credential.lastRefreshAtMs === undefined ? {} : { lastRefreshTime: Math.floor(credential.lastRefreshAtMs / 1000) },
-              domain: credential.domain,
-            },
-            account: {
-              uid: credential.uid,
-              ...credential.enterpriseId === undefined ? {} : { enterpriseId: credential.enterpriseId },
-              ...credential.nickname === undefined ? {} : { nickname: credential.nickname },
-              ...credential.uin === undefined ? {} : { uin: credential.uin },
-            },
-          }))
+      async exportAccounts(region, accountIds, options): Promise<WorkBuddyTransferExportAnswer> {
+        const all = options?.all === true
+        // Legacy single-region export: unchanged shape and region gate.
+        if (!all) {
+          const store = stacks[region].store
+          const wanted = new Set(accountIds)
+          const records: WorkBuddyTransferRecord[] = []
+          for (const account of await store.accounts().catch(() => [])) {
+            if (!wanted.has(account.id)) continue
+            const credential = await store.credentialForUse(account.id).catch(() => undefined)
+            if (credential === undefined) continue
+            records.push(transferRecordOf(credential, {
+              auth: {
+                accessToken: credential.accessToken,
+                refreshToken: credential.refreshToken,
+                expiresAt: credential.expiresAtMs > 0 ? Math.floor(credential.expiresAtMs / 1000) : 0,
+                ...credential.refreshExpiresAtMs === undefined ? {} : { refreshExpiresAt: Math.floor(credential.refreshExpiresAtMs / 1000) },
+                ...credential.lastRefreshAtMs === undefined ? {} : { lastRefreshTime: Math.floor(credential.lastRefreshAtMs / 1000) },
+                domain: credential.domain,
+              },
+              account: {
+                uid: credential.uid,
+                ...credential.enterpriseId === undefined ? {} : { enterpriseId: credential.enterpriseId },
+                ...credential.nickname === undefined ? {} : { nickname: credential.nickname },
+                ...credential.uin === undefined ? {} : { uin: credential.uin },
+              },
+            }))
+          }
+          return { accounts: records }
         }
-        return { accounts: records }
+        // Full export: EVERY account in BOTH regions, tagged with its region,
+        // plus every persistable setting. Tokens stay in the HTTP response only
+        // (generated when the user clicks export, never logged or cached).
+        const records: WorkBuddyTransferRecord[] = []
+        for (const target of TRANSFER_REGION_KEYS) {
+          const store = stacks[target].store
+          for (const account of await store.accounts().catch(() => [])) {
+            const credential = await store.credentialForUse(account.id).catch(() => undefined)
+            if (credential === undefined) continue
+            records.push(fullTransferRecordOf(credential, {
+              auth: {
+                accessToken: credential.accessToken,
+                refreshToken: credential.refreshToken,
+                expiresAt: credential.expiresAtMs > 0 ? Math.floor(credential.expiresAtMs / 1000) : 0,
+                ...credential.refreshExpiresAtMs === undefined ? {} : { refreshExpiresAt: Math.floor(credential.refreshExpiresAtMs / 1000) },
+                ...credential.lastRefreshAtMs === undefined ? {} : { lastRefreshTime: Math.floor(credential.lastRefreshAtMs / 1000) },
+                domain: credential.domain,
+              },
+              account: {
+                uid: credential.uid,
+                ...credential.enterpriseId === undefined ? {} : { enterpriseId: credential.enterpriseId },
+                ...credential.nickname === undefined ? {} : { nickname: credential.nickname },
+                ...credential.uin === undefined ? {} : { uin: credential.uin },
+              },
+            }, target))
+          }
+        }
+        const stateDir = resolveGlobalCheckinStateDir()
+        const checkinStates: Partial<Record<'cn' | 'global', unknown>> = {}
+        for (const target of TRANSFER_REGION_KEYS) {
+          const fileName = target === 'cn' ? 'cn-checkin.json' : 'global-checkin.json'
+          try {
+            checkinStates[target] = JSON.parse(await readFile(join(stateDir, fileName), 'utf8'))
+          } catch {
+            checkinStates[target] = undefined
+          }
+        }
+        const saltReadout = await readDeviceSalt()
+        return {
+          accounts: records,
+          settings: collectTransferSettings({
+            config: current(),
+            checkinStates,
+            deviceSalt: saltReadout.state === 'ok' ? { version: 1, salt: saltReadout.salt } : undefined,
+          }),
+        }
       },
       async previewImport(region, text): Promise<WorkBuddyTransferPreview> {
         void region
         return previewTransferFile(text)
       },
-      async importAccounts(region, text, indexes): Promise<WorkBuddyTransferImportAnswer> {
-        // Parse FIRST so a malformed file fails the request before any vault
-        // write, with the parse error as the message.
-        const records = parseTransferFile(text)
-        const { changes, imported, skipped } = mergeTransferRecords(
-          records,
-          indexes,
-          region,
-          domain => knownRegionOf(domain),
-        )
-        const store = stacks[region].store
-        for (const [id, credential] of changes) {
-          await store.addOAuthAccount(credential, 'import').catch(error => {
-            throw new Error(
-              'imported account ' + id + ' could not be stored: '
-              + (error instanceof Error ? error.message : String(error)),
-            )
-          })
+      async importAccounts(region, text, indexes, options): Promise<WorkBuddyTransferImportAnswer> {
+        // Parse FIRST so a malformed file fails before any vault or settings
+        // write. Old files (bare array / {"accounts": [...]}) have no settings.
+        const { records, settings, settingsErrors: parseSettingsErrors } = parseTransferDocument(text)
+        // Group the selected records by their own region mark; records without
+        // one fall back to the addressed region (legacy sibling files).
+        const byRegion = new Map<'cn' | 'global', Map<string, Omit<WorkBuddyCredential, 'source' | 'filePath'>>>()
+        let imported = 0
+        let skipped = 0
+        for (const index of indexes) {
+          const record = records[index]
+          if (record === undefined) { skipped += 1; continue }
+          const credential = credentialOfTransferRecord(record)
+          if (credential === undefined) { skipped += 1; continue }
+          const declared = record['region']
+          const target: 'cn' | 'global' = declared === 'cn' || declared === 'global'
+            ? declared
+            : knownRegionOf(credential.domain) ?? region
+          // A record with an explicit region tag must match that region's domain
+          // gate; legacy untagged records keep the old strict gate.
+          if (knownRegionOf(credential.domain) !== target) { skipped += 1; continue }
+          const id = workbuddyAccountId(credential)
+          let bucket = byRegion.get(target)
+          if (bucket === undefined) { bucket = new Map(); byRegion.set(target, bucket) }
+          bucket.set(id, credential)
+          imported += 1
         }
-        return { imported, skipped }
+        const accountErrors: string[] = []
+        for (const [target, bucket] of byRegion) {
+          const store = stacks[target].store
+          for (const [id, credential] of bucket) {
+            await store.addOAuthAccount(credential, 'import').catch(error => {
+              accountErrors.push(
+                'imported account ' + id + ' could not be stored: '
+                + (error instanceof Error ? error.message : String(error)),
+              )
+            })
+          }
+        }
+        // Settings restore is opt-in from the preview dialog and only touches
+        // allowlisted keys; unknown keys are ignored and each write reports its
+        // own failure without aborting the rest.
+        const settingsApplied: string[] = []
+        const settingsErrors: string[] = [...(parseSettingsErrors ?? [])]
+        if (options?.settings === true && settings !== undefined) {
+          const host = hostSettings()
+          if (host?.mutate === undefined || host.describe === undefined) {
+            settingsErrors.push('settings service unavailable')
+          } else {
+            const ops: { key: string, op: { op: 'set', path: string[], value: unknown } }[] = []
+            for (const [key, value] of Object.entries(settings.shared ?? {})) {
+              if (SHARED_SETTING_TYPES[key] === undefined) continue
+              ops.push({ key, op: { op: 'set', path: [key], value } })
+            }
+            await serializeRegionWrite(async () => {
+              const row = host.describe!().find((entry: { ns: string }) => entry.ns === settingsNs)
+              if (row === undefined) {
+                settingsErrors.push('settings namespace missing')
+                return
+              }
+              const rowValue = (row as unknown as { value?: unknown }).value as Record<string, unknown> | undefined
+              if (settings.regions !== undefined && Object.keys(settings.regions).length > 0) {
+                const currentRegions = regionsMapOf(rowValue?.['regions'])
+                const merged = { ...currentRegions }
+                for (const key of TRANSFER_REGION_KEYS) {
+                  const slot = settings.regions[key]
+                  if (slot === undefined) continue
+                  const prior = merged[key]
+                  merged[key] = isPlainRecord(prior) ? { ...prior, ...slot } : slot
+                }
+                ops.push({ key: 'regions', op: { op: 'set', path: ['regions'], value: merged } })
+              }
+              if (settings.accounts !== undefined && Object.keys(settings.accounts).length > 0) {
+                const currentAccounts = unwrapVolatileDeep(rowValue?.['accounts'])
+                const merged = isPlainRecord(currentAccounts)
+                  ? { ...currentAccounts, ...settings.accounts } : { ...settings.accounts }
+                ops.push({ key: 'accounts', op: { op: 'set', path: ['accounts'], value: merged } })
+              }
+              for (const { key, op } of ops) {
+                try {
+                  await host.mutate!(settingsNs, [op], undefined)
+                  settingsApplied.push(key)
+                } catch (error: unknown) {
+                  settingsErrors.push(`${key}: ${safeMessage(error)}`)
+                }
+              }
+            })
+          }
+          const stateDir = resolveGlobalCheckinStateDir()
+          for (const key of TRANSFER_REGION_KEYS) {
+            const incoming = settings.checkin?.[key]
+            if (incoming === undefined) continue
+            const fileName = key === 'cn' ? 'cn-checkin.json' : 'global-checkin.json'
+            try {
+              const current = await loadGlobalCheckinState(stateDir, undefined, fileName)
+              const normalized = normalizeSettings(incoming['settings'] ?? {}, current.settings)
+              const merged: GlobalCheckinStateDoc = {
+                ...current,
+                version: STATE_VERSION,
+                settings: normalized.ok ? normalized.value : current.settings,
+                cache: isPlainRecord(incoming['cache']) ? { ...current.cache, ...incoming['cache'] as unknown as GlobalCheckinStateDoc['cache'] } : current.cache,
+                history: Array.isArray(incoming['history']) ? incoming['history'].slice(-HISTORY_LIMIT) : current.history,
+                lastRun: isPlainRecord(incoming['lastRun']) ? incoming['lastRun'] as unknown as GlobalCheckinStateDoc['lastRun'] : current.lastRun,
+                dailyTarget: isPlainRecord(incoming['dailyTarget']) ? incoming['dailyTarget'] as GlobalCheckinStateDoc['dailyTarget'] : current.dailyTarget,
+              }
+              await checkinEngines[key].restoreState(merged)
+              settingsApplied.push(`checkin.${key}`)
+            } catch (error: unknown) {
+              settingsErrors.push(`checkin.${key}: ${safeMessage(error)}`)
+            }
+          }
+          if (settings.deviceSalt !== undefined) {
+            try {
+              const path = deviceSaltPath()
+              const doc = settings.deviceSalt
+              await withFileLock(path, async () => {
+                await writeFileAtomic(path, `${JSON.stringify({
+                  version: 1,
+                  salt: doc.salt,
+                  createdAt: doc.createdAt ?? new Date().toISOString(),
+                }, null, 2)}\n`, { mode: 0o600, dirMode: 0o700 })
+              })
+              settingsApplied.push('deviceSalt')
+            } catch (error: unknown) {
+              settingsErrors.push(`deviceSalt: ${safeMessage(error)}`)
+            }
+          }
+        }
+        return {
+          imported,
+          skipped,
+          ...settingsApplied.length === 0 && settingsErrors.length === 0 ? {} : {
+            settingsApplied,
+            ...settingsErrors.length === 0 ? {} : { settingsErrors },
+          },
+        }
       },
     },
     })

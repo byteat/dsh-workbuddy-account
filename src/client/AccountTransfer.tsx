@@ -1,16 +1,20 @@
 /**
- * The card's account-transfer section: batch export / import of the region's
- * stored credentials, in the file format shared with sibling credential
- * managers for the same upstream.
+ * The card's account-transfer section: batch export / import of EVERY account
+ * and setting across both regions, in an extension of the sibling transfer
+ * file format.
  *
- * 参考：扫码登录小节（OAuthSignIn）的组件形态 —— 单个 section、就地管理
- *   全部状态（busy / 结果行 / 错误）、零跨组件往返。导出弹框的交互（多选
- *   账号 → 下载 JSON）与导入弹框（选文件 → 脱敏预览 → 勾选 → 导入）沿用
- *   通行实现的步骤划分；预览只含展示字段与 hasToken 布尔量，token 明文
- *   永不进入浏览器。
+ * A full export is `{"accounts": [...], "settings": {...}}`: each account
+ * record carries `region` and the existing snake_case credential fields, so
+ * sibling tools can still read it; `settings` holds shared Host keys,
+ * per-region slots, account selections, both check-in engines' sanitized state
+ * and (opt-in) the device salt. Files from older builds and sibling tools
+ * (bare arrays or `{"accounts": [...]}`) remain importable and leave settings
+ * untouched.
  *
- * 导出用 <a download> Blob：卡片运行在设置页 iframe 里，无宿主保存对话框
- *   可用；a[download] 同源下载是沙箱内最可靠的方式。
+ * Export uses `<a download>` Blob: the card runs inside the Settings iframe
+ * with no host save dialog, and the file stays on this machine. Import preview
+ * carries only desensitized fields and `hasToken`; token plaintext never
+ * reaches the browser on import.
  *
  * @module dsh-workbuddy-account/client/AccountTransfer
  */
@@ -30,54 +34,43 @@ export interface AccountTransferProps {
   region: WorkBuddyWebRegion
   /** The region's accounts (id + name), token-free, from the usage snapshot. */
   accounts: readonly { id: string, accountName: string }[]
+  /** All accounts across BOTH regions, token-free; enables full export. */
+  allAccounts?: readonly { id: string, accountName: string, region: 'cn' | 'global' }[]
+  /** Setting categories present on this machine, shown in the export dialog. */
+  settingsCategories?: readonly string[]
   /**
    * Called after an import actually added something, so the CARD can re-read
-   * its snapshot.
-   *
-   * Without this the import was invisible: the freshly written vault entry
-   * only reaches the account table on the card's next usage poll — and when
-   * the region had NO account before the import, that poll is not even
-   * running (it starts only once a region is signed in), so the new account
-   * appeared only after the settings page was closed and reopened. That is
-   * the exact "imported but still not listed" the veil below now narrates.
-   *
-   * Resolves when the re-read has landed; the veil stays up until it does,
-   * which is what turns the old silent gap into a visible step — but only up to
-   * {@link REFRESH_SETTLE_TIMEOUT_MS}, because a re-read that never settles
-   * must not be able to hold the veil forever (issue #51).
+   * its snapshot (and the unified settings page can re-read the engine state).
    */
   onChanged?: () => void | Promise<unknown>
 }
 
-/**
- * How long the veil may wait on the card's re-read before it comes down.
- *
- * Same ceiling and same reasoning as the sign-in path's
- * `SYNC_SETTLE_TIMEOUT_MS` (issue #51): the veil is the only feedback this
- * operation gives, so its exit condition must not be a promise that can stay
- * pending. The `refreshing` phase has no other way out — no deadline, no
- * failure branch — so an unsettled re-read left the operator staring at
- * 「正在导入…」 over an import that had already succeeded.
- */
 const REFRESH_SETTLE_TIMEOUT_MS = 5_000
 
 type Phase =
   | { kind: 'idle' }
   | { kind: 'exporting' }
   | { kind: 'importing' }
-  /** The write landed; the list re-read is still in flight. */
   | { kind: 'refreshing', message: string }
   | { kind: 'done', message: string }
   | { kind: 'error', message: string }
 
-/** Build the default export file name: workbuddy-accounts-YYYY-MM-DD.json. */
+const SETTING_CATEGORY_LABELS: Record<string, string> = {
+  shared: 'row.transferSettingsShared',
+  regions: 'row.transferSettingsRegions',
+  accounts: 'row.transferSettingsAccounts',
+  checkin: 'row.transferSettingsCheckin',
+  deviceSalt: 'row.transferSettingsDeviceSalt',
+}
+
+/** Build the default export file name: workbuddy-backup-YYYY-MM-DD.json. */
 function exportFileName(): string {
   const pad = (value: number): string => String(value).padStart(2, '0')
   const d = new Date()
-  return `workbuddy-accounts-${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}.json`
+  return `workbuddy-backup-${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}.json`
 }
 
-/** Download a JSON array as a local file (no host save dialog inside the iframe). */
+/** Download a JSON document as a local file (no host save dialog inside the iframe). */
 function downloadJson(fileName: string, data: unknown): void {
   const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' })
   const url = URL.createObjectURL(blob)
@@ -90,26 +83,18 @@ function downloadJson(fileName: string, data: unknown): void {
   URL.revokeObjectURL(url)
 }
 
-/** The section. Rendered on both sign-in states — a signed-out machine can
- * still import a file exported elsewhere; export without accounts answers
- * the error line. */
-export function AccountTransfer({ t, region, accounts, onChanged }: AccountTransferProps): ReactElement {
+export function AccountTransfer({ t, region, accounts, allAccounts, settingsCategories, onChanged }: AccountTransferProps): ReactElement {
+  const full = allAccounts !== undefined
+  const list: readonly { id: string, accountName: string, region?: 'cn' | 'global' }[] = allAccounts ?? accounts
+  const label = (key: string): string => (t as unknown as (k: string) => string)(key)
   const [phase, setPhase] = useState<Phase>({ kind: 'idle' })
   const [dialog, setDialog] = useState<'export' | 'import' | undefined>(undefined)
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set())
+  const [includeSettings, setIncludeSettings] = useState(true)
   const [preview, setPreview] = useState<WorkBuddyTransferPreview | undefined>(undefined)
   const [importSelected, setImportSelected] = useState<ReadonlySet<number>>(new Set())
+  const [restoreSettings, setRestoreSettings] = useState(true)
   const fileInput = useRef<HTMLInputElement | null>(null)
-  /**
-   * The text of the file the user just picked.
-   *
-   * Held here rather than re-read from the input at import time: the picker
-   * is a bare system dialog that closes immediately (see the import button),
-   * so between preview and confirm there is no dialog on screen holding the
-   * File. Re-reading `fileInput.current.files` would also break the moment
-   * anything clears the input — and it must be cleared after every pick, or
-   * choosing the SAME file twice fires no change event.
-   */
   const importText = useRef('')
   const mounted = useRef(true)
   useEffect(() => {
@@ -132,17 +117,21 @@ export function AccountTransfer({ t, region, accounts, onChanged }: AccountTrans
         method: 'POST',
         headers: { 'content-type': 'application/json', accept: 'application/json' },
         credentials: 'same-origin',
-        body: JSON.stringify({ accountIds: [...selected] }),
+        body: JSON.stringify(full ? { all: true, accountIds: [...selected] } : { accountIds: [...selected] }),
       })
-      const body = await response.json() as { accounts?: unknown, error?: string }
+      const body = await response.json() as { accounts?: unknown, settings?: unknown, error?: string }
       if (!mounted.current) return
       if (!response.ok || !Array.isArray(body.accounts)) {
         setPhase({ kind: 'error', message: body.error ?? `HTTP ${response.status}` })
         return
       }
-      downloadJson(exportFileName(), body.accounts)
+      const fileName = exportFileName()
+      const document = full && includeSettings && body.settings !== undefined
+        ? { accounts: body.accounts, settings: body.settings }
+        : body.accounts
+      downloadJson(fileName, document)
       closeDialog()
-      setPhase({ kind: 'done', message: t('row.transferExported', { count: body.accounts.length, fileName: exportFileName() }) })
+      setPhase({ kind: 'done', message: t('row.transferExported', { count: body.accounts.length, fileName }) })
     } catch (error: unknown) {
       if (mounted.current) {
         setPhase({ kind: 'error', message: error instanceof Error ? error.message : String(error) })
@@ -150,28 +139,9 @@ export function AccountTransfer({ t, region, accounts, onChanged }: AccountTrans
     }
   }
 
-  /**
-   * Turn a transport-level failure into something a person can act on.
-   *
-   * `fetch()` rejects with a bare `TypeError: Failed to fetch` whenever no HTTP
-   * response arrives at all — the connection was reset, or the text could not be
-   * posted. Rendered verbatim that reads like a bug in the plugin (issue #229:
-   * the user saw "传输失败：Failed to fetch" and had nothing to go on). The two
-   * causes worth naming are a file too large to upload and a local service that
-   * is not answering; anything else keeps its own message, which is more
-   * informative than a generic one.
-   *
-   * Note this is the CLIENT's guess: the server now answers 413 for an oversized
-   * body, so a size problem usually arrives as a normal error response and never
-   * reaches here. This path is what is left when the request dies before an
-   * answer — which is also what a half-open local port looks like.
-   */
   const transportMessage = (error: unknown, text: string): string => {
     if (!(error instanceof TypeError)) return error instanceof Error ? error.message : String(error)
     const kilobytes = Math.round(new Blob([text]).size / 1024)
-    // One message naming BOTH plausible causes and the file's own size: the
-    // client cannot tell a reset connection from a service that is not up, and
-    // guessing between them would be worse than naming both.
     return t('row.transferNoService', { size: String(kilobytes) })
   }
 
@@ -194,6 +164,7 @@ export function AccountTransfer({ t, region, accounts, onChanged }: AccountTrans
       }
       setPreview(body)
       setImportSelected(new Set(body.accounts.filter(entry => entry.hasToken).map(entry => entry.index)))
+      setRestoreSettings(body.hasSettings === true)
       setPhase({ kind: 'idle' })
     } catch (error: unknown) {
       if (mounted.current) setPhase({ kind: 'error', message: transportMessage(error, importText.current) })
@@ -201,7 +172,8 @@ export function AccountTransfer({ t, region, accounts, onChanged }: AccountTrans
   }
 
   const runImport = async (): Promise<void> => {
-    if (preview === undefined || importSelected.size === 0 || importText.current === '') return
+    if (preview === undefined || importText.current === '') return
+    if (importSelected.size === 0 && !restoreSettings) return
     setPhase({ kind: 'importing' })
     try {
       const text = importText.current
@@ -209,9 +181,9 @@ export function AccountTransfer({ t, region, accounts, onChanged }: AccountTrans
         method: 'POST',
         headers: { 'content-type': 'application/json', accept: 'application/json' },
         credentials: 'same-origin',
-        body: JSON.stringify({ text, indexes: [...importSelected] }),
+        body: JSON.stringify({ text, indexes: [...importSelected], settings: restoreSettings }),
       })
-      const body = await response.json() as { imported?: number, skipped?: number, error?: string }
+      const body = await response.json() as { imported?: number, skipped?: number, settingsApplied?: readonly string[], settingsErrors?: readonly string[], error?: string }
       if (!mounted.current) return
       if (!response.ok || typeof body.imported !== 'number') {
         setPhase({ kind: 'error', message: body.error ?? `HTTP ${response.status}` })
@@ -219,12 +191,7 @@ export function AccountTransfer({ t, region, accounts, onChanged }: AccountTrans
       }
       closeDialog()
       const message = t('row.transferImported', { imported: body.imported, skipped: body.skipped ?? 0 })
-      // Hold the veil across the re-read, not just across the write. The write
-      // is the fast half; the account table is what the user is looking at, and
-      // it only changes once the fresh snapshot lands.
       setPhase({ kind: 'refreshing', message })
-      // Bounded, exactly as the sign-in path is (see REFRESH_SETTLE_TIMEOUT_MS):
-      // both veils wait on the same card re-read, so both need the same ceiling.
       await settlesWithin(Promise.resolve(onChanged?.()), REFRESH_SETTLE_TIMEOUT_MS)
       if (!mounted.current) return
       setPhase({ kind: 'done', message })
@@ -236,7 +203,6 @@ export function AccountTransfer({ t, region, accounts, onChanged }: AccountTrans
   }
 
   const busy = phase.kind === 'exporting' || phase.kind === 'importing' || phase.kind === 'refreshing'
-  /** The veil's scenario line: what is happening, in the user's terms. */
   const veilMessage = phase.kind === 'exporting'
     ? t('row.transferExporting')
     : phase.kind === 'importing' || phase.kind === 'refreshing'
@@ -244,12 +210,7 @@ export function AccountTransfer({ t, region, accounts, onChanged }: AccountTrans
       : ''
 
   return (
-    // No visible caption: the two buttons are named 「导出账号」/「导入账号」, so a
-    // heading reading 「导出 / 导入账号」 above them was the same sentence twice.
-    // The title survives as the section's accessible name only.
     <section className="dsm-workbuddy-bar" aria-label={t('row.transferTitle')}>
-      {/* The hint is passed only when there IS a veil: `exactOptionalPropertyTypes`
-          treats an explicit `undefined` as a different type from an absent prop. */}
       <BusyOverlay visible={busy} message={veilMessage} {...busy ? { hint: t('row.veilHintList') } : {}} />
       {phase.kind === 'done'
         ? <p className="dsm-workbuddy-bar-status dsm-workbuddy-bar-ok">{phase.message}</p>
@@ -260,20 +221,15 @@ export function AccountTransfer({ t, region, accounts, onChanged }: AccountTrans
         <button
           type="button"
           className="dsm-btn dsm-btn-outline"
-          disabled={busy || accounts.length === 0}
-          onClick={() => { setSelected(new Set()); setDialog('export') }}
+          disabled={busy || list.length === 0}
+          onClick={() => {
+            setSelected(new Set(list.map(account => account.id)))
+            setIncludeSettings(true)
+            setDialog('export')
+          }}
         >
           {t('row.transferExport')}
         </button>
-        {/*
-          The import button opens the SYSTEM file picker directly. It used to
-          open a one-line dialog first ("choose a JSON file exported by this
-          plugin or a sibling tool") whose only content was that sentence and
-          a file input — one click of ceremony in front of a dialog the OS is
-          about to show anyway. The preview dialog still appears, with the
-          parsed entries to confirm, which is the step that actually needs
-          the user's attention.
-        */}
         <button
           type="button"
           className="dsm-btn dsm-btn-outline"
@@ -283,9 +239,6 @@ export function AccountTransfer({ t, region, accounts, onChanged }: AccountTrans
           {t('row.transferImport')}
         </button>
       </div>
-      {/* The picker's input is mounted with the section, not inside the preview
-          dialog: the button must be able to open it before any dialog exists,
-          and `value=""` after every pick lets the same file be chosen twice. */}
       <input
         ref={fileInput}
         type="file"
@@ -304,30 +257,52 @@ export function AccountTransfer({ t, region, accounts, onChanged }: AccountTrans
       />
       {dialog === 'export'
         ? <div className="dsm-workbuddy-transfer-dialog" role="dialog" aria-label={t('row.transferExport')}>
-            <p>{t('row.transferExportPick', { total: accounts.length })}</p>
-            {/* The privacy note lives here rather than on the resting bar: it
-                matters at the moment credentials leave the machine, and on the
-                bar it would cost a third of a line to repeat forever. */}
+            <p>{t('row.transferExportPick', { total: list.length })}</p>
             <p className="dsm-workbuddy-hint">{t('row.transferHint')}</p>
+            {full
+              ? <div className="dsm-workbuddy-transfer-selectall">
+                  <button type="button" className="dsm-btn dsm-btn-outline" onClick={() => setSelected(new Set(list.map(a => a.id)))}>{t('row.transferSelectAll')}</button>
+                  <button type="button" className="dsm-btn dsm-btn-outline" onClick={() => setSelected(new Set())}>{t('row.transferSelectNone')}</button>
+                </div>
+              : null}
             <ul className="dsm-workbuddy-transfer-list">
-              {accounts.map(account => (
-                <li key={account.id}>
-                  <label>
-                    <input
-                      type="checkbox"
-                      checked={selected.has(account.id)}
-                      onChange={event => {
-                        const next = new Set(selected)
-                        if (event.target.checked) next.add(account.id)
-                        else next.delete(account.id)
-                        setSelected(next)
-                      }}
-                    />
-                    {' '}{account.accountName === '' ? t('row.accountUnnamed') : account.accountName}
-                  </label>
+              {(['cn', 'global'] as const).map(group => {
+                const entries = full ? list.filter(a => a.region === group) : list
+                if (full && entries.length === 0) return null
+                return <li key={group} className="dsm-workbuddy-transfer-group">
+                  {full ? <b>{group === 'cn' ? t('row.tabCn') : t('row.tabGlobal')}（{entries.length}）</b> : null}
+                  <ul>
+                    {entries.map(account => (
+                      <li key={account.id}>
+                        <label>
+                          <input
+                            type="checkbox"
+                            checked={selected.has(account.id)}
+                            onChange={event => {
+                              const next = new Set(selected)
+                              if (event.target.checked) next.add(account.id)
+                              else next.delete(account.id)
+                              setSelected(next)
+                            }}
+                          />
+                          {' '}{account.accountName === '' ? t('row.accountUnnamed') : account.accountName}
+                        </label>
+                      </li>
+                    ))}
+                  </ul>
                 </li>
-              ))}
+              })}
             </ul>
+            {full
+              ? <div className="dsm-workbuddy-transfer-settings">
+                  <label>
+                    <input type="checkbox" checked={includeSettings} onChange={event => setIncludeSettings(event.target.checked)} />
+                    {' '}{t('row.transferSettingsTitle')}
+                    {' '}（{(settingsCategories ?? ['shared', 'regions', 'accounts', 'checkin']).map(key => label(SETTING_CATEGORY_LABELS[key] ?? key)).join(' / ')}）
+                  </label>
+                  <p className="dsm-workbuddy-hint">{t('row.transferSettingsHint')}</p>
+                </div>
+              : null}
             <div className="dsm-workbuddy-transfer-dialog-actions">
               <button type="button" className="dsm-btn dsm-btn-outline" onClick={closeDialog}>{t('row.transferCancel')}</button>
               <button
@@ -343,11 +318,6 @@ export function AccountTransfer({ t, region, accounts, onChanged }: AccountTrans
         : null}
       {dialog === 'import'
         ? <div className="dsm-workbuddy-transfer-dialog" role="dialog" aria-label={t('row.transferImport')}>
-            {/* Only the CONFIRMATION lives here: the file was already chosen
-                (the system picker opened straight from the button), so this
-                dialog shows what was found and which entries will be written.
-                While the preview is in flight it says so instead of showing an
-                empty box. */}
             {preview === undefined
               ? <p>{t('row.transferPreviewing')}</p>
               : <>
@@ -367,18 +337,33 @@ export function AccountTransfer({ t, region, accounts, onChanged }: AccountTrans
                               setImportSelected(next)
                             }}
                           />
-                          {' '}{entry.nickname !== '' ? entry.nickname : entry.email !== '' ? entry.email : entry.uid !== '' ? entry.uid : t('row.transferEntryUnknown')}
+                          {' '}{entry.region === 'cn' ? `[${t('unified.region.cn')}] ` : entry.region === 'global' ? `[${t('unified.region.global')}] ` : ''}
+                          {entry.nickname !== '' ? entry.nickname : entry.email !== '' ? entry.email : entry.uid !== '' ? entry.uid : t('row.transferEntryUnknown')}
                           {entry.hasToken ? '' : ` — ${t('row.transferNoToken')}`}
                         </label>
                       </li>
                     ))}
                   </ul>
+                  {preview.hasSettings === true
+                    ? <div className="dsm-workbuddy-transfer-settings">
+                        <label>
+                          <input type="checkbox" checked={restoreSettings} onChange={event => setRestoreSettings(event.target.checked)} />
+                          {' '}{t('row.transferSettingsTitle')}
+                        </label>
+                        <p className="dsm-workbuddy-hint">
+                          {(preview.settingsCategories ?? []).map(key => label(SETTING_CATEGORY_LABELS[key] ?? key)).join(' / ')}
+                        </p>
+                        {(preview.settingsCategories ?? []).includes('deviceSalt')
+                          ? <p className="dsm-workbuddy-hint">{t('row.transferSettingsSaltHint')}</p>
+                          : null}
+                      </div>
+                    : null}
                   <div className="dsm-workbuddy-transfer-dialog-actions">
                     <button type="button" className="dsm-btn dsm-btn-outline" onClick={closeDialog}>{t('row.transferCancel')}</button>
                     <button
                       type="button"
                       className="dsm-btn dsm-btn-outline"
-                      disabled={importSelected.size === 0 || phase.kind === 'importing'}
+                      disabled={(importSelected.size === 0 && !restoreSettings) || phase.kind === 'importing'}
                       onClick={() => { void runImport() }}
                     >
                       {phase.kind === 'importing' ? t('row.transferImporting') : t('row.transferImportConfirm', { count: importSelected.size })}

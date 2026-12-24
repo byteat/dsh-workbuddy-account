@@ -576,6 +576,8 @@ export interface GlobalCheckinEngine {
   getStatePath(): string
   getStateDir(): string
   _state(): GlobalCheckinStateDoc
+  /** Replace the in-memory state (used by full-export restore) and persist it. */
+  restoreState(doc: GlobalCheckinStateDoc): Promise<void>
 }
 
 /**
@@ -1135,5 +1137,12 @@ export function createGlobalCheckinEngine(deps: GlobalCheckinEngineDeps): Global
     getStatePath: () => statePath,
     getStateDir: () => stateDir,
     _state: () => state,
+    restoreState: async (doc: GlobalCheckinStateDoc) => {
+      await ensureLoaded()
+      state = doc
+      lastDecision = null
+      await persist()
+      deps.onSettingsUpdated?.()
+    },
   }
 }

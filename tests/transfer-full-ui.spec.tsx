@@ -1,0 +1,66 @@
+// @vitest-environment jsdom
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { act } from 'react'
+import { AccountTransfer } from '../src/client/AccountTransfer.tsx'
+import { mount, stubFetch, t } from './pool-render-helpers.tsx'
+
+afterEach(() => { vi.unstubAllGlobals() })
+
+describe('full account + settings transfer dialog', () => {
+  it('groups both regions and offers all settings categories on export, posting all:true', async () => {
+    const calls = stubFetch(() => ({ body: { accounts: [{ access_token: 'at-1', region: 'cn' }], settings: { version: 1, shared: {} } } }))
+    const view = await mount(AccountTransfer, {
+      t,
+      region: 'cn',
+      accounts: [{ id: 'cn-1', accountName: '账号A' }],
+      allAccounts: [
+        { id: 'cn-1', accountName: '账号A', region: 'cn' },
+        { id: 'gl-1', accountName: '账号B', region: 'global' },
+      ],
+      settingsCategories: ['shared', 'regions', 'accounts', 'checkin'],
+    })
+    await view.click(view.button('row.transferExport'))
+    expect(view.text()).toContain('row.tabCn')
+    expect(view.text()).toContain('row.tabGlobal')
+    expect(view.text()).toContain('row.transferSettingsTitle')
+    expect(view.text()).toContain('row.transferSettingsShared')
+    expect(view.text()).toContain('row.transferSettingsCheckin')
+    expect(view.container.querySelectorAll('.dsm-workbuddy-transfer-dialog input[type=checkbox]').length).toBeGreaterThanOrEqual(3)
+    await view.click(view.button('row.transferExportConfirm'))
+    await view.settle()
+    const exported = calls.find(c => c.url.includes('action=export'))
+    expect(exported).toBeDefined()
+    expect(JSON.parse(String(exported!.init.body))).toEqual({ all: true, accountIds: ['cn-1', 'gl-1'] })
+    await view.unmount()
+  })
+
+  it('shows settings categories in the import preview and posts settings:true', async () => {
+    const calls = stubFetch((url, init) => {
+      const body = typeof init?.body === 'string' ? JSON.parse(init.body) : {}
+      if (url.includes('action=preview')) {
+        return { body: {
+          accounts: [{ index: 0, uid: 'u1', nickname: '账号A', email: '', hasToken: true, region: 'cn' }],
+          total: 1,
+          hasSettings: true,
+          settingsCategories: ['shared', 'regions', 'checkin', 'deviceSalt'],
+        } }
+      }
+      return { body: { imported: 1, skipped: 0, settingsApplied: ['shared'] } }
+    })
+    const view = await mount(AccountTransfer, { t, region: 'cn', accounts: [] })
+    const input = view.container.querySelector<HTMLInputElement>('input[type=file]')!
+    const file = new File(['{}'], 'backup.json', { type: 'application/json' })
+    Object.defineProperty(input, 'files', { value: [file], configurable: true })
+    await act(() => { input.dispatchEvent(new window.Event('change', { bubbles: true })); return Promise.resolve() })
+    await view.settle()
+    expect(view.text()).toContain('row.transferSettingsTitle')
+    expect(view.text()).toContain('row.transferSettingsSaltHint')
+    expect(view.text()).toContain('unified.region.cn')
+    await view.click(view.button('row.transferImportConfirm'))
+    await view.settle()
+    const imported = calls.find(c => c.url.includes('action=import'))
+    expect(JSON.parse(String(imported!.init.body)).settings).toBe(true)
+    expect(JSON.parse(String(imported!.init.body)).indexes).toEqual([0])
+    await view.unmount()
+  })
+})

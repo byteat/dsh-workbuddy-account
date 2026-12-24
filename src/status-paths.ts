@@ -367,12 +367,17 @@ export interface WorkBuddyTransferPreviewEntry {
   nickname: string
   email: string
   hasToken: boolean
+  /** Which region the record belongs to, when the export carries one. */
+  region?: 'cn' | 'global'
 }
 
 /** The preview answer: the desensitized listing plus the file's total count. */
 export interface WorkBuddyTransferPreview {
   accounts: readonly WorkBuddyTransferPreviewEntry[]
   total: number
+  /** Setting categories present in the file, for the import preview. */
+  settingsCategories?: readonly string[]
+  hasSettings?: boolean
 }
 
 /**
@@ -384,6 +389,9 @@ export interface WorkBuddyTransferPreview {
 export interface WorkBuddyTransferImportAnswer {
   imported: number
   skipped: number
+  settingsApplied?: readonly string[]
+  settingsErrors?: readonly string[]
+  accountErrors?: readonly string[]
 }
 
 /**
@@ -416,11 +424,32 @@ export interface WorkBuddyTransferRecord {
   lastRefreshTime?: number
   /** The sibling tool's original credential document, preserved verbatim. */
   auth_raw?: unknown
+  /** Target region for multi-region exports; absent in sibling/legacy files. */
+  region?: 'cn' | 'global'
+  /** Original vault credential owner, when exported by this plugin. */
+  owner?: 'plugin' | 'import' | 'desktop'
 }
 
 /** The export answer: the records themselves, tokens included. */
 export interface WorkBuddyTransferExportAnswer {
   accounts: WorkBuddyTransferRecord[]
+  settings?: TransferSettingsDocument
+}
+
+/**
+ * The settings section of a full export. Shared keys are Host top-level
+ * settings; region keys are `regions.cn` / `regions.global`; `accounts` holds
+ * each region's current account selection; `checkin` holds the two engines'
+ * sanitized state; `deviceSalt` is the machine's device identity (sensitive).
+ */
+export interface TransferSettingsDocument {
+  version: 1
+  shared?: Record<string, unknown>
+  regions?: Partial<Record<'cn' | 'global', Record<string, unknown>>>
+  accounts?: Partial<Record<'cn' | 'global', string>>
+  checkin?: Partial<Record<'cn' | 'global', Record<string, unknown>>>
+  deviceSalt?: { version: 1, salt: string, createdAt?: string }
+  categories?: readonly string[]
 }
 
 /** Read the per-row account id off a request URL, when the action takes one. */

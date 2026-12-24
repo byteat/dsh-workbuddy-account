@@ -3097,6 +3097,13 @@ function WorkBuddyCardBody({
         accounts={status.status === 'error'
           ? []
           : status.accounts.map(account => ({ id: account.id, accountName: account.accountName }))}
+        allAccounts={WORKBUDDY_REGIONS.flatMap(item => {
+          const snapshot = statusByRegion[item]
+          return snapshot === undefined || snapshot.status === 'error'
+            ? []
+            : snapshot.accounts.map(account => ({ id: account.id, accountName: account.accountName, region: item }))
+        })}
+        settingsCategories={['shared', 'regions', 'accounts', 'checkin']}
       />
     </>
   )

@@ -698,7 +698,7 @@ export interface WorkBuddyTransferDeps {
    * records means nothing named was exportable (the caller decides whether
    * that is an error).
    */
-  exportAccounts(region: WorkBuddyRegion, accountIds: readonly string[]): Promise<WorkBuddyTransferExportAnswer>
+  exportAccounts(region: WorkBuddyRegion, accountIds: readonly string[], options?: { all?: boolean, accountIdsProvided?: boolean }): Promise<WorkBuddyTransferExportAnswer>
   /** Parse transfer-file text into the desensitized preview. */
   previewImport(region: WorkBuddyRegion, text: string): Promise<WorkBuddyTransferPreview>
   /**
@@ -706,7 +706,7 @@ export interface WorkBuddyTransferDeps {
    * counters the card reports; `skipped` covers missing tokens, bad indexes,
    * and records belonging to the other region.
    */
-  importAccounts(region: WorkBuddyRegion, text: string, indexes: readonly number[]): Promise<WorkBuddyTransferImportAnswer>
+  importAccounts(region: WorkBuddyRegion, text: string, indexes: readonly number[], options?: { settings?: boolean }): Promise<WorkBuddyTransferImportAnswer>
 }
 
 /**
@@ -3126,17 +3126,19 @@ export function registerWorkBuddyStatusRoute(ctx: Context, deps: WorkBuddyStatus
         }
         try {
           if (action === 'export') {
-            const body = await readJsonBody(req) as { accountIds?: unknown }
+            const body = await readJsonBody(req) as { accountIds?: unknown, all?: unknown }
+            const all = body.all === true
             const accountIds = Array.isArray(body.accountIds)
               ? body.accountIds.filter((id): id is string => typeof id === 'string' && id !== '')
               : []
             // An empty selection is a client bug, not "nothing to export":
             // answering an empty success would write an empty (and useless)
             // credentials file the user believes holds their accounts.
-            if (accountIds.length === 0) {
+            // `all: true` is the full export (both regions + all settings).
+            if (!all && accountIds.length === 0) {
               return json(res, 400, { error: 'accountIds must be a non-empty array of strings' })
             }
-            const answer = await transfer.exportAccounts(region, accountIds)
+            const answer = await transfer.exportAccounts(region, accountIds, all ? { all: true, accountIdsProvided: Array.isArray(body.accountIds) } : undefined)
             if (answer.accounts.length === 0) {
               return json(res, 409, { error: 'none of the named accounts was found in this region' })
             }
@@ -3147,7 +3149,7 @@ export function registerWorkBuddyStatusRoute(ctx: Context, deps: WorkBuddyStatus
           // THE FILE ROUTE GETS THE FILE CAP, not the probe's. `text` is the whole
           // export file, and a single account from a sibling tool measured 108 KiB
           // (issue #229) — past the probe's 64 KiB, so a valid import failed.
-          const body = await readJsonBody(req, TRANSFER_BODY_LIMIT) as { text?: unknown, indexes?: unknown }
+          const body = await readJsonBody(req, TRANSFER_BODY_LIMIT) as { text?: unknown, indexes?: unknown, settings?: unknown }
           if (typeof body.text !== 'string' || body.text.trim() === '') {
             return json(res, 400, { error: 'text must be the transfer file\'s JSON content' })
           }
@@ -3157,10 +3159,11 @@ export function registerWorkBuddyStatusRoute(ctx: Context, deps: WorkBuddyStatus
           const indexes = Array.isArray(body.indexes)
             ? body.indexes.filter((value): value is number => typeof value === 'number' && Number.isInteger(value) && value >= 0)
             : []
-          if (indexes.length === 0) {
+          const restoreSettings = body.settings === true
+          if (indexes.length === 0 && !restoreSettings) {
             return json(res, 400, { error: 'indexes must name at least one file entry to import' })
           }
-          return json(res, 200, await transfer.importAccounts(region, body.text, indexes))
+          return json(res, 200, await transfer.importAccounts(region, body.text, indexes, restoreSettings ? { settings: true } : undefined))
         } catch (error: unknown) {
           // TOO LARGE IS THE CLIENT'S ERROR, NOT OURS (issue #229): 413 is what the
           // protocol says, and 500 sends the reader hunting for a server-side fault

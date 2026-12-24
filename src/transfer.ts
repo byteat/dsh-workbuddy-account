@@ -16,9 +16,11 @@
  * @module dsh-workbuddy-account/transfer
  */
 
-import { expiryToMs, workbuddyAccountId } from './auth.ts'
+import { credentialOwnerOf, expiryToMs, workbuddyAccountId } from './auth.ts'
 import type { WorkBuddyCredential } from './auth.ts'
+import { validateTransferSettings } from './transfer-settings.ts'
 import type {
+  TransferSettingsDocument,
   WorkBuddyTransferPreview,
   WorkBuddyTransferPreviewEntry,
   WorkBuddyTransferRecord,
@@ -32,6 +34,21 @@ import type {
  * broken record in their editor.
  */
 export function parseTransferFile(text: string): WorkBuddyTransferRecord[] {
+  return parseTransferDocument(text).records
+}
+
+/**
+ * Parse a full export document: accounts plus the optional `settings` section.
+ *
+ * Bare arrays and the legacy wrappers (`{"accounts": [...]}`) remain valid and
+ * yield no settings, so a file from a sibling tool or an older build of this
+ * plugin imports accounts only and leaves settings untouched.
+ */
+export function parseTransferDocument(text: string): {
+  records: WorkBuddyTransferRecord[]
+  settings?: TransferSettingsDocument
+  settingsErrors?: string[]
+} {
   if (text.trim() === '') throw new Error('transfer file is empty')
   let parsed: unknown
   try {
@@ -59,6 +76,16 @@ export function parseTransferFile(text: string): WorkBuddyTransferRecord[] {
       throw new Error('transfer file item ' + (index + 1) + ' is not an account object')
     }
   }
+  let settings: TransferSettingsDocument | undefined
+  let settingsErrors: string[] | undefined
+  if (typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)) {
+    const rawSettings = (parsed as Record<string, unknown>)['settings']
+    if (rawSettings !== undefined) {
+      const validated = validateTransferSettings(rawSettings)
+      settings = validated.settings
+      if (validated.errors.length > 0) settingsErrors = validated.errors
+    }
+  }
   // STRIP THE REDUNDANT SNAPSHOTS (issue #229, second report).
   //
   // Files from sibling tools carry the raw upstream responses they happened to
@@ -73,7 +100,10 @@ export function parseTransferFile(text: string): WorkBuddyTransferRecord[] {
   // punish the exact files this importer exists to accept. Only keys ENDING in
   // `_raw` are dropped, and `auth_raw` is exempt — it is the one raw document the
   // importer genuinely uses (see `uinOfRaw`).
-  return records.map(item => stripRedundantRaw(item as WorkBuddyTransferRecord))
+  const cleaned = records.map(item => stripRedundantRaw(item as WorkBuddyTransferRecord))
+  return settings === undefined
+    ? { records: cleaned, ...settingsErrors === undefined ? {} : { settingsErrors } }
+    : { records: cleaned, settings, ...settingsErrors === undefined ? {} : { settingsErrors } }
 }
 
 /**
@@ -171,16 +201,25 @@ function hasToken(record: WorkBuddyTransferRecord): boolean {
  * than letting a non-renderable value reach the card.
  */
 export function previewTransferFile(text: string): WorkBuddyTransferPreview {
-  const records = parseTransferFile(text)
+  const { records, settings } = parseTransferDocument(text)
   const accounts: WorkBuddyTransferPreviewEntry[] = records.map((record, index) => ({
     index,
     uid: displayString(record['uid']),
     nickname: displayString(record['nickname']),
     email: displayString(record['email']),
     hasToken: hasToken(record),
+    ...record['region'] === 'cn' || record['region'] === 'global' ? { region: record['region'] } : {},
   }))
-  return { accounts, total: records.length }
+  return {
+    accounts,
+    total: records.length,
+    ...settings === undefined ? {} : {
+      hasSettings: true,
+      settingsCategories: settings.categories ?? [],
+    },
+  }
 }
+
 
 /**
  * Project one vault credential into the shared transfer record shape.
@@ -205,6 +244,25 @@ export function transferRecordOf(
     auth_raw: vaultDocument,
   }
   return record
+}
+
+/**
+ * Build a full-export record with explicit region and owner tags.
+ *
+ * The extra keys are additive on top of the sibling format: older importers
+ * read the snake_case fields and ignore them, while this plugin uses them to
+ * route the record back to the right region on import.
+ */
+export function fullTransferRecordOf(
+  credential: WorkBuddyCredential,
+  vaultDocument: { auth: Record<string, unknown>, account: Record<string, unknown> },
+  region: 'cn' | 'global',
+): WorkBuddyTransferRecord {
+  return {
+    ...transferRecordOf(credential, vaultDocument),
+    region,
+    owner: credentialOwnerOf(credential) === 'plugin' ? 'plugin' : 'import',
+  }
 }
 
 /**

@@ -1535,6 +1535,14 @@ export const WORKBUDDY_CARD_CSS = `
    removes it from the tab order in some engines, which is fine here, but the
    clip-based form is the one that reliably keeps programmatic .click() working
    across browsers. */
+/* Full export/import: region grouping and settings categories in the dialog. */
+.dsm-workbuddy-transfer-selectall{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+.dsm-workbuddy-transfer-group{margin-bottom:6px}
+.dsm-workbuddy-transfer-group>b{display:block;margin:4px 0;font-size:12px;color:var(--dsw-alias-label-secondary,#c6c9d0)}
+.dsm-workbuddy-transfer-group>ul{list-style:none;margin:0;padding:0}
+.dsm-workbuddy-transfer-settings{margin:0 0 8px;padding:8px 10px;border:1px solid var(--dsw-alias-border-l1,#36373b);border-radius:10px;background:var(--dsw-alias-bg-layer-2,rgba(128,128,128,.06))}
+.dsm-workbuddy-transfer-settings label{display:flex;align-items:center;gap:6px;font-size:12px;cursor:pointer}
+.dsm-workbuddy-transfer-settings p{margin:6px 0 0}
 .dsm-workbuddy-transfer-file{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 /* The sign-in URL inside the OAuth dialog: long https links must wrap rather
    than push the dialog wide — break-all, since URLs have no soft wrap points. */

@@ -83,6 +83,7 @@
     "tests/issue430-selection-lost-picker.spec.tsx",
     "tests/ledger-panel-url.spec.tsx",
     "tests/ledger-fetcher-stable.spec.tsx",
-    "tests/unified-settings.spec.tsx"
+    "tests/unified-settings.spec.tsx",
+    "tests/transfer-full-ui.spec.tsx"
   ]
 }
