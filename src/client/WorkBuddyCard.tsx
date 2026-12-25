@@ -3104,10 +3104,12 @@ function WorkBuddyCardBody({
       <AccountTransfer
         t={t}
         region={activeRegion}
-        // An import writes vault entries the Host already had no snapshot of;
-        // re-read so the new accounts join the table while the veil is still
-        // up, instead of on some later poll the region may not even run.
-        onChanged={() => refreshUsage(activeRegion)}
+        // An import (possibly cross-region) writes vault entries the Host's
+        // snapshots predate; re-read BOTH regions so the combined `allAccounts`
+        // export count is correct immediately, not only after switching tabs.
+        onChanged={async () => {
+          await Promise.all(WORKBUDDY_REGIONS.map(item => refreshUsage(item)))
+        }}
         // The error branch reports no accounts, and the transfer section is
         // not rendered there — passing an empty list keeps the type honest
         // without inventing a fallback that could only ever be wrong.

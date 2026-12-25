@@ -1930,6 +1930,8 @@ export const WORKBUDDY_CARD_CSS = `
 /* 底部操作栏（截图「鼓励一下 ★ / 放弃修改 / 保存」） */
 .dswba-unified-workbuddy .dsm-workbuddy-model-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:12px 0 16px;padding:12px 14px;border:1px solid var(--dswba-border);border-radius:12px;background:var(--dswba-card)}
 .dswba-unified-workbuddy .dsm-workbuddy-usage-cheer{color:var(--dswba-brand);font-size:13px;font-weight:550;text-decoration:none}
+.dswba-unified-cheer-card .dsm-workbuddy-usage-cheer{color:var(--dswba-brand);font-size:13px;font-weight:550;text-decoration:none}
+.dswba-unified-cheer-card .dsm-workbuddy-usage-cheer:hover{text-decoration:underline}
 .dswba-unified-workbuddy .dsm-workbuddy-usage-cheer:hover{text-decoration:underline}
 .dswba-unified-workbuddy .dsm-workbuddy-model-actions-buttons{display:flex;gap:8px;flex-wrap:wrap;margin-left:auto}
 .dswba-unified-workbuddy .dsm-workbuddy-model-save-error{color:var(--dswba-red);font-size:12px}

@@ -503,9 +503,10 @@ export function workbuddyVaultDir(region: WorkBuddyRegion): string {
  * Account ids whose vault document is a PLUGIN OAuth session (`owner: 'plugin'`).
  *
  * Both regions' pool UI and batch actions accept only these accounts; import
- * credentials stay selectable outside the pool and desktop credentials are only
- * a chat-shim fallback, never pool members. Read straight from the vault files so the answer
- * cannot lag behind a scan-merge race or a desktop file for the same account.
+ * credentials stay selectable outside the pool, while desktop `owner: 'desktop'`
+ * credentials are excluded from this store's account set altogether (never pool
+ * members and never used by the chat shim). Read straight from the vault files
+ * so the answer cannot lag behind a scan-merge race.
  */
 export async function workbuddyPluginVaultAccountIds(region: WorkBuddyRegion): Promise<Set<string>> {
   const dir = workbuddyVaultDir(region)
@@ -633,20 +634,18 @@ function parseVaultDocumentWithWriteTime(
  * account from the plugin's own copies: a legacy per-region own copy or an
  * in-flight read could otherwise re-list the account on the next scan.
  *
- * Dismissal means HIDDEN UNTIL THE USER SCANS AGAIN, not deleted forever. A
- * desktop sign-in is still there in the app, and the manual 「re-scan」 action is
- * the user asking to see what the machine currently has — so
- * {@link WorkBuddyCredentialStore.clearDismissals} empties this list on every
- * manual scan and the accounts return. Without that, a removed account could
- * never be recovered except by reinstalling or re-signing in.
+ * Dismissal means HIDDEN UNTIL THE USER SCANS AGAIN, not deleted forever. For
+ * legacy plugin-owned own copies (which `removeAccount` does not delete) the
+ * manual 「re-scan」 action calls {@link WorkBuddyCredentialStore.clearDismissals}
+ * to clear this list and bring them back. It never restores deleted vault OAuth
+ * files and never lists desktop `owner: 'desktop'` credentials.
  *
  * The list must survive the automatic refreshes in between: the card polls the
  * usage route every 60 seconds, and an in-memory-only dismissal would let the
  * account reappear a minute after the user removed it. Hence a file.
  *
- * Dismissal is per ACCOUNT, not per source: hiding only the vault copy would
- * leave the same account listed from the desktop file, which is the
- * half-measure that produced the report.
+ * Dismissal is per ACCOUNT: an in-memory-only dismissal would let a still-present
+ * legacy own copy reappear on the next poll, hence this file.
  */
 const VAULT_DISMISSED_FILENAME = '.dismissed.json'
 
@@ -2383,12 +2382,11 @@ export class WorkBuddyCredentialStore {
   /**
    * WHY no credential resolved, as the error to throw.
    *
-   * `resolve()` seeing zero accounts has two very different causes, and the
-   * generic "sign in once" message is only correct for one of them. When a
-   * probe finds a credential file whose fields are encrypted and the key could
-   * not be obtained, the user is signed in and re-authenticating cannot help —
-   * so that case gets {@link WorkBuddyEncryptedCredentialError} instead, naming
-   * the file and the environment variable that actually fixes it.
+   * `resolve()` only resolves plugin/import sessions now. Desktop files are
+   * still probed by `diagnose()` so an encrypted desktop file is reported with
+   * {@link WorkBuddyEncryptedCredentialError} (for diagnostics), while the
+   * generic error's remedy points to plugin OAuth sign-in or import rather than
+   * telling the user to sign in to the desktop app.
    *
    * The probe is only run on the failure path, so the healthy case pays nothing.
    * A probe that itself throws must not replace the real error, hence the
@@ -2415,8 +2413,8 @@ export class WorkBuddyCredentialStore {
     const candidates = this.resolveDesktopCandidates()
     const desktop = candidates.length > 0 ? candidates.join(' or ') : '(no desktop path on this platform)'
     return new Error(
-      `workbuddy: no signed-in WorkBuddy account found; sign in once in the WorkBuddy desktop app`
-      + ` (expected ${desktop} or ${WORKBUDDY_AUTH_FILE_ENV}), or refresh an existing session`,
+      `workbuddy: no signed-in WorkBuddy account found; sign in with plugin OAuth or import an account in the plugin settings`
+      + ` (desktop auth files probed: ${desktop})`,
     )
   }
 
@@ -2497,10 +2495,9 @@ export class WorkBuddyCredentialStore {
    * Forget EVERY dismissal, so the next read lists the accounts again.
    *
    * Called by the manual 「re-scan」 action. Dismissal is "hide until I ask to
-   * scan again", and this is that ask: the user is requesting what the machine
-   * currently has, which includes accounts they hid earlier. Leaving the list
-   * intact would make a removed desktop account unrecoverable from the UI — the
-   * opposite of what the button promises.
+   * scan again", and this is that ask: clearing hides restores legacy plugin
+   * own copies the user hid earlier (never desktop accounts, and never a vault
+   * credential file that was deleted).
    *
    * PREFERS deleting the file over writing an empty list: an absent file is the
    * normal state and keeps the vault directory free of a file that says nothing.

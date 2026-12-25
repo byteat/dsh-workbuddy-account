@@ -26,6 +26,7 @@
  * Each test names the mutant it kills. A survivor here is a user-visible
  * defect, not a guard gap.
  */
+import { act } from 'react'
 import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -399,6 +400,50 @@ describe('commit buttons placement after moving model save to the head row', () 
     expect(labels.some(text => text?.includes('row.modelsRefresh'))).toBe(true)
     expect(labels.some(text => text?.includes('row.discard'))).toBe(true)
     expect(labels.some(text => text?.includes('row.save'))).toBe(true)
+    await m.unmount()
+  })
+
+  it('refreshes BOTH region usage snapshots when an import completes (not just activeRegion)', async () => {
+    const calls = stubFetch(url => {
+      if (url.startsWith(USAGE_PATH)) {
+        const isGlobal = /[?&]region=global/.test(url)
+        return {
+          body: usageOf({
+            region: isGlobal ? 'global' : 'cn',
+            accountId: isGlobal ? 'gl-1' : 'real-1',
+            accounts: [{ accountId: isGlobal ? 'gl-1' : 'real-1', accountName: isGlobal ? '账号B' : 'Real One' }],
+          }),
+        }
+      }
+      if (url.includes('action=preview')) {
+        return { body: { accounts: [{ index: 0, uid: 'u1', nickname: 'New One', email: '', hasToken: true }], total: 1 } }
+      }
+      if (url.includes('action=import')) return { body: { imported: 1, skipped: 0 } }
+      return { body: {} }
+    })
+
+    const m = await mount(WorkBuddyCard, { t, settingsScope: fakeScope({}), view: 'page' })
+    await m.settle()
+    const input = m.container.querySelector<HTMLInputElement>('input[type=file]')
+    expect(input).not.toBeNull()
+    const file = new File(['[]'], 'accounts.json', { type: 'application/json' })
+    Object.defineProperty(input!, 'files', { value: [file], configurable: true })
+    await act(() => {
+      input!.dispatchEvent(new window.Event('change', { bubbles: true }))
+      return Promise.resolve()
+    })
+    await m.settle()
+
+    const cnBefore = calls.filter(c => c.url.startsWith(USAGE_PATH) && /[?&]region=cn/.test(c.url)).length
+    const glBefore = calls.filter(c => c.url.startsWith(USAGE_PATH) && /[?&]region=global/.test(c.url)).length
+    await m.click(m.button('row.transferImportConfirm'))
+    await m.settle()
+    await m.settle()
+
+    const cnAfter = calls.filter(c => c.url.startsWith(USAGE_PATH) && /[?&]region=cn/.test(c.url)).length
+    const glAfter = calls.filter(c => c.url.startsWith(USAGE_PATH) && /[?&]region=global/.test(c.url)).length
+    expect(cnAfter - cnBefore, 'active region usage re-read after import').toBeGreaterThanOrEqual(1)
+    expect(glAfter - glBefore, 'other region usage also re-read after import so export count updates').toBeGreaterThanOrEqual(1)
     await m.unmount()
   })
 })

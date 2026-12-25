@@ -668,6 +668,7 @@ describe('the redesigned single settings page', () => {
     expect(en['unified.author']).toBe('Author: byteat')
     expect(zh['unified.author']).toContain('byteat')
     expect(en['unified.author']).toContain('byteat')
+    expect(WORKBUDDY_CARD_CSS).toContain('.dswba-unified-cheer-card .dsm-workbuddy-usage-cheer{color:var(--dswba-brand);font-size:13px;font-weight:550;text-decoration:none}')
     // Bottom card sits after both the model pool area and the check-in history card.
     expect(lastCard.compareDocumentPosition(m.container.querySelector('.dswba-unified-history')!) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy()
     await m.unmount()

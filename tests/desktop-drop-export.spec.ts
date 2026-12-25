@@ -260,6 +260,39 @@ describe('owner: desktop credentials are dropped everywhere', () => {
     expect(singleRecords.every(r => r.region === 'cn' && r.owner === 'plugin')).toBe(true)
   })
 
+  it('downgrades a plugin-owned import record to read-only import when refresh_token is missing', async () => {
+    await mount({ regions: {} })
+    const records = [
+      {
+        access_token: 'at-missing-rt', uid: 'uid-missing-rt', domain: 'www.codebuddy.cn',
+        region: 'cn', owner: 'plugin',
+        auth_raw: { account: { uid: 'uid-missing-rt', uin: '100000000001' } },
+      },
+      {
+        access_token: 'at-full-rt', refresh_token: 'rt-present', uid: 'uid-full-rt', domain: 'www.codebuddy.cn',
+        region: 'cn', owner: 'plugin',
+        auth_raw: { account: { uid: 'uid-full-rt', uin: '100000000002' } },
+      },
+    ]
+    const imported = await callRoute(
+      WORKBUDDY_TRANSFER_PATH,
+      `${WORKBUDDY_TRANSFER_PATH}?region=cn&action=import`,
+      { text: JSON.stringify({ accounts: records }), indexes: [0, 1] },
+    )
+    expect(imported.status).toBe(200)
+    const accounts = await storeFor('cn').accounts()
+    expect(accounts).toHaveLength(2)
+    const ownersByToken = new Map<string, string>()
+    for (const a of accounts) {
+      const cred = await storeFor('cn').credentialFor(a.id)
+      const doc = JSON.parse(await readFile(join(root, 'workbuddy-vault', 'cn', `${a.id}.json`), 'utf8'))
+      ownersByToken.set(cred!.accessToken, doc.owner)
+      expect(a.credentialOwner).toBe(doc.owner)
+    }
+    expect(ownersByToken.get('at-missing-rt')).toBe('import')
+    expect(ownersByToken.get('at-full-rt')).toBe('plugin')
+  })
+
   it('round-trip import keeps owner=plugin and rejects owner=desktop records without residue', async () => {
     const cnId = await seedPlugin('cn', 'rcn', 'uid-rcn', '100000000007', 'www.codebuddy.cn')
     await seedPlugin('cn', 'rcn2', 'uid-rcn-2', '100000000008', 'www.codebuddy.cn')

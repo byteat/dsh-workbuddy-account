@@ -31,7 +31,7 @@ const ALL_REASONS = ['missing', 'unreadable', 'invalid', 'encrypted', 'wrong-reg
 
 /** A `resolve()`-style error that enumerates paths, as the Host really emits. */
 const RESOLVE_MESSAGE
-  = 'workbuddy: no signed-in WorkBuddy account found; sign in once in the WorkBuddy desktop app'
+  = 'workbuddy: no signed-in WorkBuddy account found; sign in with plugin OAuth or import an account in the plugin settings'
     + ' (expected C:\\Users\\u\\AppData\\Local\\...\\workbuddy-desktop.info or WORKBUDDY_AUTH_FILE),'
     + ' or refresh an existing session'
 
@@ -196,13 +196,28 @@ describe('signed-out diagnostics copy', () => {
     expect(notice.fallback).toBeUndefined()
   })
 
-  it('says the desktop app is needed, and does not tell the user to sign in again', () => {
+  it('directs users to plugin QR sign-in or import instead of decrypting desktop files', () => {
     const notice = zh['row.signedOutEncrypted']
-    expect(notice).toContain('WORKBUDDY_APP_EXECUTABLE')
-    expect(notice).toContain('重新登录')
-    expect(notice).toContain('无法解决')
-    expect(en['row.signedOutEncrypted']).toContain('WORKBUDDY_APP_EXECUTABLE')
-    expect(en['row.signedOutEncrypted']).toContain('will not change this')
+    expect(notice).toContain('扫码登录')
+    expect(notice).toContain('导入')
+    expect(notice).toContain('不使用桌面 App')
+    expect(notice).not.toContain('WORKBUDDY_APP_EXECUTABLE')
+    expect(en['row.signedOutEncrypted']).toContain('QR sign-in')
+    expect(en['row.signedOutEncrypted']).toContain('import')
+    expect(en['row.signedOutEncrypted']).not.toContain('WORKBUDDY_APP_EXECUTABLE')
+  })
+
+  it('signed-out and removal copy match the plugin-only account policy (no desktop follow / no rescan restore)', () => {
+    expect(zh['row.signedOutHint']).toContain('本插件扫码登录')
+    expect(zh['row.signedOutHint']).toContain('扫码登录')
+    expect(zh['row.signedOutHint']).not.toContain('在 WorkBuddy 桌面 App 里登录一次')
+    expect(en['row.signedOutHint']).toContain('QR sign-in')
+    expect(en['row.signedOutHint']).not.toContain('Sign in once in the WorkBuddy desktop app')
+    expect(zh['row.signedOutWrongRegion']).toContain('扫码登录')
+    expect(en['row.signedOutWrongRegion']).toContain('QR sign-in')
+    expect(zh['row.poolRowRemoved']).toBe('{accountName}：已移除该账号。')
+    expect(zh['row.poolRowRemoved']).not.toContain('重新检测')
+    expect(en['row.poolRowRemoved']).not.toContain('re-adds')
   })
 
   it('never tells an encrypted-credential user to sign in again', () => {
@@ -215,7 +230,7 @@ describe('signed-out diagnostics copy', () => {
       signedOutNotice({ selectionLost: false, message: RESOLVE_MESSAGE, searched: [failure('encrypted')] }),
       (key) => en[key],
     )
-    expect(rendered).not.toContain('Sign in once in the WorkBuddy desktop app')
+    expect(rendered).toContain('QR sign-in')
   })
 
   it('names the auth-file override in the hint so the user can redirect the probe', () => {

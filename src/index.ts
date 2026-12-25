@@ -4973,7 +4973,13 @@ export function apply(ctx: Context, config: Config): void {
           const id = workbuddyAccountId(credential)
           let bucket = byRegion.get(target)
           if (bucket === undefined) { bucket = new Map(); byRegion.set(target, bucket) }
-          bucket.set(id, { credential, owner: record['owner'] === 'plugin' ? 'plugin' : 'import' })
+          // Only a complete token pair can renew as a plugin session; a record
+          // missing refresh_token would die as read-only once expired, so store
+          // it as read-only `import` instead.
+          bucket.set(id, {
+            credential,
+            owner: record['owner'] === 'plugin' && credential.refreshToken.trim() !== '' ? 'plugin' : 'import',
+          })
           imported += 1
         }
         const accountErrors: string[] = []

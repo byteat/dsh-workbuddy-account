@@ -2643,6 +2643,17 @@ describe('batch actions default to checked members and scope=all covers every pl
     const [firstId, secondId] = ids as [string, string]
     await promoteFirstFixtureToPlugin(firstId)
     await promoteSecondFixtureToPlugin(secondId)
+    // Write the extra global plugin vault entry BEFORE mount() so mount's first
+    // scan sees it — writing after mount can land inside the 1s shared-scan
+    // window of mount's startup global scan and read a stale empty list.
+    const globalVaultDir = join(process.env['DSH_HOME']!, 'workbuddy-vault', 'global')
+    await mkdir(globalVaultDir, { recursive: true })
+    const globalVaultId = WorkBuddy.workbuddyAccountId({ uin: '100000000003', uid: 'uid-gl-test' })
+    await writeFile(join(globalVaultDir, `${globalVaultId}.json`), JSON.stringify({
+      version: 1, accountId: globalVaultId, refreshedAtMs: Date.now(), owner: 'plugin',
+      auth: { accessToken: 'gl-test-token', refreshToken: 'gl-test-refresh', domain: 'www.workbuddy.ai', expiresAt: Math.floor(Date.now() / 1000) + 172800 },
+      account: { uid: 'uid-gl-test', uin: '100000000003', nickname: '国际账号D' },
+    }), 'utf8')
     const realFetch = globalThis.fetch
     const probed: string[] = []
     globalThis.fetch = (async (url: unknown, init?: { body?: unknown, headers?: unknown }) => {
@@ -2668,17 +2679,8 @@ describe('batch actions default to checked members and scope=all covers every pl
       })
       expect(empty.status).toBe(409)
       expect(probed).toHaveLength(0)
-      // Add a plugin OAuth account in the GLOBAL vault too: scope=all must
-      // probe accounts in BOTH regions, not only `region=cn`.
-      const home = process.env['DSH_HOME']!
-      const gDir = join(home, 'workbuddy-vault', 'global')
-      await mkdir(gDir, { recursive: true })
-      const globalVaultId = WorkBuddy.workbuddyAccountId({ uin: '100000000003', uid: 'uid-gl-test' })
-      await writeFile(join(gDir, `${globalVaultId}.json`), JSON.stringify({
-        version: 1, accountId: globalVaultId, refreshedAtMs: Date.now(), owner: 'plugin',
-        auth: { accessToken: 'gl-test-token', refreshToken: 'gl-test-refresh', domain: 'www.workbuddy.ai', expiresAt: Math.floor(Date.now() / 1000) + 172800 },
-        account: { uid: 'uid-gl-test', uin: '100000000003', nickname: '国际账号D' },
-      }), 'utf8')
+      // The GLOBAL plugin OAuth account seeded before mount joins scope=all
+      // alongside the CN accounts.
       const result = await call(WORKBUDDY_POOL_PATH, {
         method: 'POST',
         url: `${WORKBUDDY_POOL_PATH}?region=cn&action=test`,
