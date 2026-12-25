@@ -1294,6 +1294,8 @@ export const WORKBUDDY_CARD_CSS = `
    Pushed to the right edge the three buttons looked like the tail of the row
    above rather than the start of this one. */
 .dsm-workbuddy-pool-tools{display:flex;flex-direction:row;flex-wrap:wrap;align-items:center;justify-content:flex-start;gap:8px;border:1px dashed var(--dsw-alias-border-l2,#3a3d45);border-radius:12px;padding:6px 10px}
+/* 共享区：分栏标签之外的账号工具 + 设置卡，独立于任何 tabpanel。 */
+.dsm-workbuddy-shared-area{display:flex;flex-direction:column;gap:6px}
 /* A bar inside the toolbar is a flex item, not a full-width row: it keeps only
    its own content width, and the toolbar decides where the group sits. */
 .dsm-workbuddy-pool-tools .dsm-workbuddy-bar{flex:0 1 auto;min-width:0;margin:0}
@@ -1902,6 +1904,9 @@ export const WORKBUDDY_CARD_CSS = `
 }
 .dswba-unified-workbuddy .dsm-workbuddy-pool-current-badge,.dswba-unified-workbuddy .dsm-workbuddy-pool-modebar-state,.dswba-unified-workbuddy .dsm-workbuddy-pool-benefit-tag{border-radius:999px;border-color:var(--dswba-border);background:var(--dswba-card-strong);color:var(--dswba-sub)}
 .dswba-unified-workbuddy .dsm-workbuddy-pool-tools{border-color:var(--dswba-border);border-radius:12px;background:var(--dswba-card)}
+/* 共享区在五个分栏标签之外：扫码登录/导出导入行 + 两张设置卡，样式与间距一致。 */
+.dswba-unified-workbuddy .dsm-workbuddy-shared-area{display:flex;flex-direction:column;gap:6px;margin-bottom:10px}
+.dswba-unified-workbuddy .dsm-workbuddy-shared-area .dsm-workbuddy-pool-tools{padding:8px 10px;border-style:solid;border-radius:12px;background:var(--dswba-card);gap:8px}
 .dswba-unified-workbuddy .dsm-workbuddy-pool-log{border-color:var(--dswba-border);border-radius:12px;background:var(--dswba-card)}
 .dswba-unified-workbuddy .dsm-workbuddy-pool-log-head{background:var(--dswba-card-strong);border-bottom-color:var(--dswba-border-soft)}
 /* 两张设置卡片内的所有交互控件统一 28px 高、同一字号/内边距/圆角/边框，

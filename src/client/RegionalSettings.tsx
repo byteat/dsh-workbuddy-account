@@ -270,6 +270,8 @@ export function RegionalSettings(props: RegionalSettingsProps) {
       return regionCell(region, t, region, [
         settingsToggle(
           t('row.showCreditsLabel'),
+          // key is supplied by HoverCard's parent wrapper; React needs a key on
+          // each element of this two-line array.
           regionOn ? regionCreditsShownOf(config, region) : false,
           next => void commit(async () => {
             const regions = nextRegionCreditsShown(settingsScope!.getSnapshot().value, region, next)
@@ -281,6 +283,7 @@ export function RegionalSettings(props: RegionalSettingsProps) {
           false,
         ),
         h('select', {
+          key: 'creditPosition',
           className: 'dsm-workbuddy-credit-position',
           disabled: disabled || !regionOn,
           'aria-label': t('row.creditPositionAria', { region: regionName }),

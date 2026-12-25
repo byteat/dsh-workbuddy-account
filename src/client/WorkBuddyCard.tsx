@@ -3095,11 +3095,11 @@ function WorkBuddyCardBody({
 
   /**
    * Account-adding and account-migration controls, defined ONCE and rendered
-   * in both sign-in states: inside the pool settings block when an account
-   * exists, and in the signed-out branch when it does not (the pool section is
-   * not rendered there at all). Two JSX copies would be free to drift, and the
-   * two states are the same feature — a user who learns these controls in one
-   * must find them in the same order in the other.
+   * in both sign-in states. On the unified settings surface they sit in the
+   * shared area right above 「通用设置」/「分区设置」, outside every tabpanel;
+   * on the standalone page surface they stay inside the pool settings block
+   * (or the signed-out branch when no pool exists). Two JSX copies would be
+   * free to drift, and the two states are the same feature.
    */
   const accountTools = (
     <>
@@ -4169,9 +4169,22 @@ function WorkBuddyCardBody({
                    now lives outside every panel it stays readable from all five
                    sections instead of disappearing with the first one. */}
               <p className="dsm-workbuddy-models-summary dsm-workbuddy-tab-hint">{t('row.tabHint')}</p>
+              {/* SHARED AREA — outside every tabpanel, so the sign-in/import
+                  tools and the two settings cards stay visible from all five
+                  sections and in the signed-out state. Only the unified
+                  settings surface hoists them here; the standalone page
+                  surface keeps its existing in-panel layout. */}
+              {settingsSurface ? (
+                <div className="dsm-workbuddy-shared-area" data-setting="sharedArea">
+                  {accountTools === undefined
+                    ? null
+                    : <div className="dsm-workbuddy-pool-tools">{accountTools}</div>}
+                  {generalSettingsSlot}
+                </div>
+              ) : null}
               {/* THE CARD'S SECTIONS. Above them, the region pair is the
-                  SCOPE (which provider's data this whole panel is about) and
-                  scrolls with the content like any other header row.
+                  SCOPE and the shared area holds account tools + settings,
+                  both outside every tabpanel and visible from all sections.
                   「统计」(ledger) 与「SDK」是只读分栏：前者只读 Host
                   每日写下的积分快照（不访问上游、不写盘），所以和「诊断」一样放在编辑类分栏之后。 */}
               {signedIn
@@ -4438,7 +4451,6 @@ function WorkBuddyCardBody({
                       {...settingsScope === undefined ? {} : { settingsScope }}
                       {...autoCheckinHoisted === undefined ? {} : { autoCheckinHoisted }}
                       {...generalSettingsHoisted === undefined ? {} : { generalSettingsHoisted }}
-                      {...generalSettingsSlot === undefined ? {} : { generalSettingsSlot }}
                       {...generalSettingsHoisted === undefined ? {} : { batchButtonsHoisted: true }}
                       {...onBatchControl === undefined ? {} : { onBatchControl }}
                       {...onAutoCheckinDraft === undefined ? {} : { onAutoCheckinDraft }}
@@ -4459,7 +4471,7 @@ function WorkBuddyCardBody({
                       // control that changes nothing.
                       onSelectAccount={(accountId) => { void switchAccount(accountId) }}
                       selectingAccount={switchingAccount}
-                      accountTools={accountTools}
+                      {...settingsSurface ? {} : { accountTools }}
                       siblingBusy={saving || togglingRegion !== undefined}
                       onBusyChange={setPoolBusy}
                       // Returns the promise so the pool section can AWAIT the
@@ -4498,13 +4510,6 @@ function WorkBuddyCardBody({
                       }}
                     />
                   </>
-                : null}
-              {/* Old Host without pool state: AccountPool returns null, so its
-                  `generalSettingsSlot` would never mount. Render the hoisted
-                  「通用设置」 here instead so CN gateway, icon style and every
-                  migrated control stay reachable. */}
-              {(!('pool' in status) || status.pool === undefined) && generalSettingsSlot !== undefined
-                ? generalSettingsSlot
                 : null}
               {/* Standalone page surface: no hoisted 「通用设置」 slot is passed,
                   so the former capability controls stay reachable in one compact

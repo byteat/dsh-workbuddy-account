@@ -494,8 +494,9 @@ export function UnifiedSettingsPanel(props: UnifiedSettingsPanelProps) {
       : null
 
   // Two independent cards: 通用设置 holds shared keys, 分区设置 holds the
-  // region-scoped keys with 国内版 / 国际版 labels. Both are hoisted into the
-  // account card (see `generalSettingsSlot` below).
+  // region-scoped keys with 国内版 / 国际版 labels. Both are rendered by
+  // WorkBuddyCard in the shared area right under the sign-in/import tools and
+  // outside every tabpanel (see `generalSettingsSlot` below).
   const catalogByRegion = {
     cn: usageByRegion.cn?.status === 'signed-in' ? usageByRegion.cn.models ?? [] : [],
     global: usageByRegion.global?.status === 'signed-in' ? usageByRegion.global.models ?? [] : [],

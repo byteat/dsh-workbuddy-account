@@ -359,22 +359,24 @@ describe('the readout renders as preference lines, not as the pool heading\'s ex
     expect(creditSwitches(m.container)).toHaveLength(1)
   })
 
-  it('renders the hoisted 通用设置 slot even when the Host reports no pool state', async () => {
+  it('renders the hoisted 通用设置 slot in the shared area even when the Host reports no pool state', async () => {
     // On the unified settings page the slot carries CN gateway, icon style and
-    // every migrated control. AccountPool returns null without `pool`, so the
-    // card must mount that slot outside AccountPool rather than dropping it.
+    // every migrated control. It now lives in the shared area before the five
+    // section tabs, so an old Host without `pool` never drops it.
     stubFetch(() => ({ body: usageOf('cn') }))
     const slot = h('div', { className: 'dswba-unified-general' }, 'hoisted-general')
     const m = await mount(WorkBuddyCard as never, {
       t,
       settingsScope: fakeScope(),
       view: 'page',
+      surface: 'settings',
       generalSettingsHoisted: true,
       generalSettingsSlot: slot,
     })
     await m.settle()
     expect(m.container.querySelector('.dswba-unified-general')?.textContent).toBe('hoisted-general')
     expect(m.container.querySelector('.dsm-workbuddy-pool-head')).toBeNull()
+    expect(m.container.querySelector('.dsm-workbuddy-shared-area .dswba-unified-general')).not.toBeNull()
     await m.unmount()
   })
 
