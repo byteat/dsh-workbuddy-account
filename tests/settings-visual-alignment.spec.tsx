@@ -22,6 +22,11 @@ import { fakeScope, mount, stubFetch, t } from './pool-render-helpers.tsx'
 
 afterEach(() => { vi.unstubAllGlobals() })
 
+function ruleBody(css: string, selector: string): string {
+  const at = css.indexOf(`${selector}{`)
+  return at < 0 ? '' : css.slice(at + selector.length + 1, css.indexOf('}', at))
+}
+
 function usageOf(region: 'cn' | 'global') {
   return {
     status: 'signed-in', region, domain: region === 'cn' ? 'www.workbuddy.cn' : 'www.workbuddy.ai',
@@ -122,9 +127,15 @@ describe('settings visual alignment', () => {
     const at = css.indexOf('.dswba-unified-workbuddy .dswba-unified-regional .dswba-unified-general-row.dswba-unified-card-row-inline{')
     expect(at).toBeGreaterThanOrEqual(0)
     const rule = css.slice(at, css.indexOf('}', at) + 1)
-    expect(rule).toContain('grid-template-columns:minmax(104px,auto) minmax(0,1fr) minmax(0,1fr)')
+    expect(rule).toContain('grid-template-columns:minmax(100px,120px) minmax(0,1fr) minmax(0,1fr)')
     expect(rule).toContain('align-items:center')
     expect(css).toContain('.dswba-unified-regional .dswba-unified-general-row.dswba-unified-card-row-inline:not(:has(.dswba-unified-general-region-global))')
+    // Long titles ellipsize instead of stretching the title column and forcing
+    // the two region cells to wrap the credit readout switches/selects.
+    expect(ruleBody(css, '.dswba-unified-card-row-title')).toContain('white-space:nowrap')
+    expect(ruleBody(css, '.dswba-unified-card-row-title')).toContain('text-overflow:ellipsis')
+    expect(css).toContain('[data-setting=creditReadout] .dsm-workbuddy-credit-position{flex:0 1 96px;max-width:96px')
+    expect(css).toContain('.dswba-unified-workbuddy .dswba-unified-settings-card .dsm-workbuddy-cnbase{padding:0;border:0;background:transparent}')
   })
 
   it('caps the 当前使用 badge width and never intercepts clicks', () => {
