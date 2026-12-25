@@ -752,6 +752,10 @@ export const WORKBUDDY_CARD_CSS = `
 .dsm-workbuddy-pool-actions{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
 .dsm-workbuddy-pool-actions-group{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .dsm-workbuddy-pool-hint{font-size:12px;line-height:18px;color:var(--dsw-alias-label-secondary,#c6c9d0)}
+/* 已选计数按「00 / 00」预留宽度：真实值覆盖在同一网格单元，切区按钮不横移。 */
+.dsm-workbuddy-pool-selected-count{display:inline-grid;flex:none;white-space:nowrap;box-sizing:border-box;font-variant-numeric:tabular-nums}
+.dsm-workbuddy-pool-selected-count-reserve{grid-area:1 / 1;visibility:hidden;white-space:nowrap}
+.dsm-workbuddy-pool-selected-count-value{grid-area:1 / 1;white-space:nowrap}
 .dsm-workbuddy-pool-note{margin:0;font-size:12px;line-height:17px;color:var(--dsw-alias-label-secondary,#c6c9d0)}
 .dsm-workbuddy-pool-warn{margin:0;padding:9px 11px;border-radius:9px;font-size:12px;line-height:17px;color:var(--dsw-alias-state-warn-primary,#f59e0b);background:rgba(245,158,11,.09);border:1px solid rgba(245,158,11,.3)}
 /* Credits about to lapse, once for the account in use (issue #263).
@@ -2088,7 +2092,9 @@ export const WORKBUDDY_CARD_CSS = `
 .dswba-unified-general-extras>.dswba-unified-general-row{border-top:1px solid var(--dswba-border-soft)}
 .dswba-unified-general .dsm-workbuddy-credit-position,.dswba-unified-general .dsm-workbuddy-image-model-select,
 .dswba-unified-general .dsm-workbuddy-video-model-select,.dswba-unified-general .dsm-workbuddy-cli-bridge-select{max-width:240px}
+/* 「本区可用的图像模型」折叠标题与列表同为 11.5px，不继承行标题的 13px/14px。 */
 .dswba-unified-media-details{border-top:1px solid var(--dswba-border-soft);padding:6px 0}
+.dswba-unified-media-details>summary{font-size:11.5px;line-height:18px;color:var(--dswba-sub);font-weight:500;cursor:pointer}
 .dswba-unified-media-body{display:flex;flex-direction:column;align-items:flex-start;gap:6px;padding-top:6px}
 .dswba-unified-media-body .dsm-workbuddy-media-list{display:flex;flex-direction:column;gap:4px;margin:0;padding:0;list-style:none;width:100%}
 .dswba-unified-media-body .dsm-workbuddy-media-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:11.5px}

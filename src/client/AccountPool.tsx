@@ -1607,10 +1607,17 @@ export function AccountPool(props: AccountPoolProps): ReturnType<typeof h> | nul
           h('p', { className: 'dsm-workbuddy-pool-note' }, t('row.poolMembersHint')),
         ),
         h('div', { className: 'dsm-workbuddy-pool-members-actions' },
-          h('span', { className: 'dsm-workbuddy-pool-hint' }, t('row.poolSelectedCount', {
-            count: effectiveMembers.length,
-            total: pool.accounts.length,
-          })),
+          // Reserve the width of "已选 00 / 00" (or "00 of 00 selected") so
+          // switching 国内版 / 国际版 never shifts 「全选」 and the sort buttons
+          // sideways. The visible value is always the real count, never padded.
+          h('span', { className: 'dsm-workbuddy-pool-hint dsm-workbuddy-pool-selected-count' },
+            h('span', { className: 'dsm-workbuddy-pool-selected-count-reserve', 'aria-hidden': 'true' },
+              t('row.poolSelectedCount', { count: '00', total: '00' })),
+            h('span', { className: 'dsm-workbuddy-pool-selected-count-value' },
+              t('row.poolSelectedCount', {
+                count: effectiveMembers.length,
+                total: pool.accounts.length,
+              }))),
           h('button', {
             type: 'button',
             className: 'dsm-btn dsm-btn-outline dsm-workbuddy-pool-small-btn',

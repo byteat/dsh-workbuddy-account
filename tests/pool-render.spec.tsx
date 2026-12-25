@@ -18,6 +18,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createElement as h } from 'react'
 import { AccountPool, renderLog, usePoolLog } from '../src/client/AccountPool.tsx'
 import { en, zh } from '../src/client/locales.ts'
+import { WORKBUDDY_CARD_CSS } from '../src/client/styles.ts'
 import { accountOf, fakeScope, mount, poolOf, stubFetch, t } from './pool-render-helpers.tsx'
 
 afterEach(() => { vi.unstubAllGlobals() })
@@ -51,6 +52,36 @@ function baseProps(overrides: Record<string, unknown> = {}): Record<string, unkn
     ...overrides,
   }
 }
+
+describe('已选计数预留固定宽度，切区时后方按钮不横移', () => {
+  it('reserves the 00 / 00 width while displaying the real count', async () => {
+    const css = WORKBUDDY_CARD_CSS
+    expect(css).toContain('.dsm-workbuddy-pool-selected-count{display:inline-grid;flex:none;white-space:nowrap;box-sizing:border-box;font-variant-numeric:tabular-nums}')
+    expect(css).toContain('.dsm-workbuddy-pool-selected-count-reserve{grid-area:1 / 1;visibility:hidden;white-space:nowrap}')
+    expect(css).toContain('.dsm-workbuddy-pool-selected-count-value{grid-area:1 / 1;white-space:nowrap}')
+
+    const m = await mount(PoolWithLog, baseProps({
+      pool: poolOf({ memberAccountIds: [GENUINE_ID], effectiveMemberAccountIds: [GENUINE_ID], accounts: [GENUINE_ACCOUNT] }),
+    }))
+    const reserve = m.container.querySelector('.dsm-workbuddy-pool-selected-count-reserve')!
+    const value = m.container.querySelector('.dsm-workbuddy-pool-selected-count-value')!
+    expect(reserve.getAttribute('aria-hidden')).toBe('true')
+    expect(reserve.textContent).toBe('row.poolSelectedCount|count=00|total=00')
+    expect(value.textContent).toBe('row.poolSelectedCount|count=1|total=1')
+
+    // Switch to a different region's pool (different total): the reserve stays
+    // at the 00 / 00 width while the visible figure changes to the real count.
+    const second = accountOf({ accountId: 'real-2', accountName: '账号B', current: false, checkedInToday: false })
+    await m.update(baseProps({
+      pool: poolOf({ memberAccountIds: [GENUINE_ID], effectiveMemberAccountIds: [GENUINE_ID], accounts: [GENUINE_ACCOUNT, second] }),
+    }))
+    expect(m.container.querySelector('.dsm-workbuddy-pool-selected-count-reserve')?.textContent).toBe('row.poolSelectedCount|count=00|total=00')
+    expect(m.container.querySelector('.dsm-workbuddy-pool-selected-count-value')?.textContent).toBe('row.poolSelectedCount|count=1|total=2')
+    expect(zh['row.poolSelectedCount']).toContain('已选 {count} / {total}')
+    expect(en['row.poolSelectedCount']).toContain('{count} of {total} selected')
+    await m.unmount()
+  })
+})
 
 describe('save keeps the draft unless the write AND the re-read both verify (A-8 / N1)', () => {
   /** A draft edit: unchecking the only member. Any edit dirties the draft. */

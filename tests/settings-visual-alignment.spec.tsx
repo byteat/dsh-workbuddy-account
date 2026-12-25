@@ -169,6 +169,12 @@ describe('settings visual alignment', () => {
     expect(css).toContain('[data-setting=creditReadout]>.dswba-unified-card-row-copy{align-self:center}')
   })
 
+  it('uses the compact 11.5px font for the 本区可用的图像模型 summary and its list', () => {
+    const css = WORKBUDDY_CARD_CSS
+    expect(ruleBody(css, '.dswba-unified-media-details>summary')).toContain('font-size:11.5px')
+    expect(ruleBody(css, '.dswba-unified-media-body .dsm-workbuddy-media-row')).toContain('font-size:11.5px')
+  })
+
   it('bounds selects, keeps account row buttons on one line, and keeps the switch inside the capsule', () => {
     const css = WORKBUDDY_CARD_CSS
     expect(ruleBody(css, '.dswba-unified-workbuddy .dswba-unified-settings-card select')).toContain('flex:1 1 0')
