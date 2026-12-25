@@ -310,12 +310,12 @@ DSH's shipped gate (`evaluatePluginCompatibility` in `packages/boot/app-boot/src
 > it evaluates those peer ranges with `semver.satisfies(rt, range, { includePrerelease: true })` — so rc hosts are **admitted**: the gate
 > really does check, it just lets prereleases through (the corrected attribution is in
 > [`docs/DSH-0.2.1-RC3-FOLLOWUP.md`](docs/DSH-0.2.1-RC3-FOLLOWUP.md) §3). It is also **not fixable by editing the range** — no static range
-> can cover "any `0.2.x` prerelease"; five candidate formulations were computed and refuted (see CHANGELOG 4.7.0). It resolves itself once
+> can cover "any `0.2.x` prerelease"; five candidate formulations were computed and refuted. It resolves itself once
 > the host ships `0.2.1` GA.
 
 > The upper bound is written `<0.4.0-0`, not `<0.4.0`: **every DSH tag to date is a prerelease** (`-alpha.N` / `-rc.N`), so `<0.4.0` alone would admit the entire unverified `0.4.0-alpha.1` / `0.4.0-rc.1` line, leaving the guardrail inert — exactly the defect shape 2.1.2 fixes. `tests/dsh-line.spec.ts` guards this contract, including the prerelease cliff.
 
-> 🪟 **Platform support: macOS is a first-class target**, with Windows and Linux supported side by side.** The plugin is built and verified on a real Mac for macOS; CI runs the full suite on `windows-latest` and `ubuntu-latest`, and four areas carry Windows-specific branches with their own tests — credential paths, process heartbeat, desktop-app executable lookup, and settings writes. **When fixing a defect that only reproduces on Windows, the Windows reporter's field evidence and an encryption vector captured from a real Windows install are what the fix is judged against** (see the 2.0.6 / 2.0.11 / 2.0.12 sections of [CHANGELOG](CHANGELOG.md)). See the [Platform support](#platform-support) section for the per-platform differences and known limitations.
+> 🪟 **Platform support: macOS is a first-class target**, with Windows and Linux supported side by side.** The plugin is built and verified on a real Mac for macOS; CI runs the full suite on `windows-latest` and `ubuntu-latest`, and four areas carry Windows-specific branches with their own tests — credential paths, process heartbeat, desktop-app executable lookup, and settings writes. **When fixing a defect that only reproduces on Windows, the Windows reporter's field evidence and an encryption vector captured from a real Windows install are what the fix is judged against** (see `docs/WINDOWS.md` for the platform register). See the [Platform support](#platform-support) section for the per-platform differences and known limitations.
 
 Prerequisite: the WorkBuddy desktop app is installed and signed in (the plugin reuses the app's sign-in state).
 
@@ -699,7 +699,7 @@ The plugin has **no telemetry and no analytics, and sends nothing to the author 
 
 **This section is about a different thing — the repository must not keep anything that points back to a specific account, machine or session**: account names in screenshots, phone numbers and uins in prose, home paths in pasted logs.
 
-This is not politeness. **A screenshot that was never redacted, or one real account number pasted into the CHANGELOG, cannot be taken back once it reaches GitHub or the npm tarball** — old npm tarballs stay downloadable forever and anyone can clone the git history. So it is enforced as a process, not a habit:
+This is not politeness. **A screenshot that was never redacted, or one real account number committed to this repository, cannot be taken back once it reaches GitHub** — old npm tarballs stay downloadable forever and anyone can clone the git history. So it is enforced as a process, not a habit:
 
 ```bash
 node scripts/check-pii.mjs     # non-zero exit blocks the release
