@@ -45,7 +45,7 @@ node node_modules/vitest/vitest.mjs run tests/dsh-line.spec.ts tests/platform-st
    - `README.md`、`README.en.md`
    - `docs/README/07-安装.md`
    - `awesome-dsh-plugin-submission/byteat__dsh-workbuddy-account.yml` 的 `tarball`
-3. `RELEASE_NOTES.md` **只写当前版本**，中英对照（`## 中文` 与 `## English`），首行形如 `# X.Y.Z — 中文一句话 / English one-liner`。不堆历史版本段落，**不要 `--generate-notes`** 生成提交列表来充当正文，也不要把历史变更列表复制进正文。
+3. `RELEASE_NOTES.md` **只写当前版本**，中英对照（`## 中文` 与 `## English`），首行形如 `# 中文一句话 / English one-liner`，**不带版本号**（版本号只出现在 Release 标题里）。不堆历史版本段落，**不要 `--generate-notes`** 生成提交列表来充当正文，也不要把历史变更列表复制进正文。
 4. 若 `description` 或 `meta` 变动，保持 `locale/en.json`、`locale/zh.json` 与 `awesome-dsh-plugin-submission/byteat__dsh-workbuddy-account.yml` 三处同步（`locale-meta.spec.ts` 会校验）。
 
 ### 2.6 跑完整门禁与全新构建
@@ -117,12 +117,12 @@ git push origin vX.Y.Z
 gh release create vX.Y.Z /绝对路径/dsh-workbuddy-account-X.Y.Z.tgz \
   --repo byteat/dsh-workbuddy-account \
   --verify-tag \
-  --title "vX.Y.Z — 中文一句话 / English one-liner" \
+  --title "vX.Y.Z" \
   --notes-file RELEASE_NOTES.md
 ```
 
 约定：
-- 标题用 `vX.Y.Z — `（破折号 `—`，不是冒号），英文标题与 `RELEASE_NOTES.md` H1 英文半句对应；正文用 `--notes-file` 传 `RELEASE_NOTES.md`（只写当前版本、中英对照），明确不要用 `--generate-notes`。
+- Release 标题**只写版本号** `vX.Y.Z`（不带说明）；版本号后的说明只放在正文一级标题里，正文首行形如 `# 中文一句话 / English one-liner`（不带版本号），与 `RELEASE_NOTES.md` H1 一致；正文用 `--notes-file` 传 `RELEASE_NOTES.md`（只写当前版本、中英对照），明确不要用 `--generate-notes`。
 - 必须上传 `.tgz` 构建产物作为资产（不要像旧上游流程那样「不附产物」），`--verify-tag` 保证 tag 已存在。
 
 ## 5. 发布后核对（保存证据）

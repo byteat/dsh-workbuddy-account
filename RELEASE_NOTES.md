@@ -1,4 +1,4 @@
-# 1.1.0 — 设置页层级重排、积分合计自动刷新与鼓励行版本号 / Clearer settings hierarchy, auto-refreshing credit total & version in the footer
+# 设置页层级重排、积分合计自动刷新与鼓励行版本号 / Clearer settings hierarchy, auto-refreshing credit total & version in the footer
 
 ## 中文
 
