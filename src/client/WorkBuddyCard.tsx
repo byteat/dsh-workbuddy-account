@@ -4104,10 +4104,11 @@ function WorkBuddyCardBody({
                 {WORKBUDDY_REGIONS.map(region => {
                   const regionStatus = statusByRegion[region]
                   const regionOnState = regionOn(region)
-                  // Both regions' "当前使用" badges live here so the two independent
-                  // pools are visible side by side without switching tabs. Same
-                  // source and same wording as the former pool-head badge.
-                  const currentName = regionStatus?.status === 'signed-in'
+                  // Only the ACTIVE region's "当前使用" badge is shown: which
+                  // pool is in use follows the region tab, and the inactive
+                  // cell keeps no empty placeholder. Same source and wording as
+                  // the former pool-head badge.
+                  const currentName = region === activeRegion && regionStatus?.status === 'signed-in'
                     ? nameOf(
                         regionStatus.pool?.accounts.find(account => account.current)?.accountName
                         ?? regionStatus.accountName,

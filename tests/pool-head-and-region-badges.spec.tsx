@@ -70,21 +70,27 @@ describe('pool heading notes and both-region current badges', () => {
     }
   })
 
-  it('shows both CN and global 当前使用 badges with the same class and wording', async () => {
+  it('shows only the active region 当前使用 badge and follows the tab switch', async () => {
     const m = await render()
     try {
       const cells = Array.from(m.container.querySelectorAll('.dsm-workbuddy-tab-cell'))
       expect(cells).toHaveLength(2)
-      // Same line as the region label, inside .dsm-workbuddy-tab-row.
       const badges = cells.map(cell => cell.querySelector('.dsm-workbuddy-tab-row .dsm-workbuddy-pool-current-badge'))
-      expect(cells[0]?.querySelectorAll('.dsm-workbuddy-tab-row').length).toBe(1)
+      expect(badges.filter(Boolean)).toHaveLength(1)
       expect(badges[0]).not.toBeNull()
-      expect(badges[1]).not.toBeNull()
+      expect(badges[1]).toBeNull()
       expect(badges[0]?.textContent).toBe('row.poolCurrentHeader|account=国内账号A')
-      expect(badges[1]?.textContent).toBe('row.poolCurrentHeader|account=国际账号A')
-      expect(badges[0]?.className).toBe(badges[1]?.className)
       // No duplicate badge in the pool head.
       expect(m.container.querySelector('.dsm-workbuddy-pool-head .dsm-workbuddy-pool-current-badge')).toBeNull()
+      // Switching to the international tab moves the single badge to that cell.
+      const globalTab = cells[1]?.querySelector<HTMLButtonElement>('button[role=tab]')!
+      await m.click(globalTab)
+      await m.settle()
+      const after = Array.from(m.container.querySelectorAll('.dsm-workbuddy-tab-cell'))
+        .map(cell => cell.querySelector('.dsm-workbuddy-tab-row .dsm-workbuddy-pool-current-badge'))
+      expect(after.filter(Boolean)).toHaveLength(1)
+      expect(after[0]).toBeNull()
+      expect(after[1]?.textContent).toBe('row.poolCurrentHeader|account=国际账号A')
     } finally {
       await m.unmount()
     }

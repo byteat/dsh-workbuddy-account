@@ -61,8 +61,9 @@ describe('settings visual alignment', () => {
       const rows = Array.from(m.container.querySelectorAll('.dsm-workbuddy-tab-row'))
       expect(rows).toHaveLength(2)
       const badges = rows.map(row => row.querySelector('.dsm-workbuddy-pool-current-badge'))
+      expect(badges.filter(Boolean)).toHaveLength(1)
       expect(badges[0]?.textContent).toBe('row.poolCurrentHeader|account=国内账号A')
-      expect(badges[1]?.textContent).toBe('row.poolCurrentHeader|account=国际账号A')
+      expect(badges[1]).toBeNull()
       expect(m.container.querySelector('.dsm-workbuddy-tab-cell>.dsm-workbuddy-pool-current-badge')).toBeNull()
     } finally {
       await m.unmount()
