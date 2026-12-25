@@ -9,10 +9,10 @@
 不要用不带版本的仓库短地址当作「指定版本」；直接写目标 Release 的完整资产 URL（tag `vX.Y.Z`、文件 `dsh-workbuddy-account-X.Y.Z.tgz`）：
 
 ```sh
-dsh plugin --profile desktop add https://github.com/byteat/dsh-workbuddy-account/releases/download/v1.0.4/dsh-workbuddy-account-1.0.4.tgz
+dsh plugin --profile desktop add https://github.com/byteat/dsh-workbuddy-account/releases/download/v1.0.5/dsh-workbuddy-account-1.0.5.tgz
 ```
 
-把 URL 中的 `v1.0.4` 与 `1.0.4` 一起换成目标版本。所有可用 tag 与资产 URL 以 [GitHub Releases](https://github.com/byteat/dsh-workbuddy-account/releases) 页面为准；社区市场或徽章显示的版本可能只是定时生成的快照，可能滞后。
+把 URL 中的 `v1.0.5` 与 `1.0.5` 一起换成目标版本。所有可用 tag 与资产 URL 以 [GitHub Releases](https://github.com/byteat/dsh-workbuddy-account/releases) 页面为准；社区市场或徽章显示的版本可能只是定时生成的快照，可能滞后。
 
 ## 2. 如果通过源码或 git 协议安装：pnpm 的 minimumReleaseAge
 
