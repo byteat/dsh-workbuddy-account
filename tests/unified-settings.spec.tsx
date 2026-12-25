@@ -482,16 +482,15 @@ describe('the redesigned single settings page', () => {
       expect(general.classList.contains('dswba-unified-settings-card')).toBe(true)
       expect(regional.classList.contains('dswba-unified-settings-card')).toBe(true)
       expect(m.container.querySelectorAll('.dswba-unified-settings-card')).toHaveLength(2)
-      // Both cards live inside the account card, after account tools, before the
-      // collapsed ordering rules; no empty draft shell remains.
+      // Both cards live inside the account card, after account tools; no empty
+      // draft shell or ordering-rules disclosure remains.
       const workbuddy = m.container.querySelector('.dswba-unified-workbuddy')!
       expect(workbuddy.contains(general)).toBe(true)
       expect(workbuddy.contains(regional)).toBe(true)
       const tools = m.container.querySelector('.dsm-workbuddy-pool-tools')!
-      const orderRules = m.container.querySelector('.dsm-workbuddy-pool-order-rules')!
       expect(tools.compareDocumentPosition(general) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
       expect(general.compareDocumentPosition(regional) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-      expect(regional.compareDocumentPosition(orderRules) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+      expect(m.container.querySelector('.dsm-workbuddy-pool-order-rules')).toBeNull()
       expect(m.container.querySelector('.dsm-workbuddy-pool-save-bar')).toBeNull()
       // 通用设置 only holds shared keys (5 rows); all region keys are in 分区设置.
       expect(general.querySelectorAll('.dswba-unified-general-row')).toHaveLength(5)

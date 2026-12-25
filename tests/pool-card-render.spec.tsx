@@ -937,8 +937,12 @@ describe('the free-quota warning sits beside the pool heading', () => {
     expect(head, 'no pool heading row').not.toBeNull()
     const warn = head?.querySelector('.dsm-workbuddy-free-quota-warn')
     expect(warn, 'the warning is not on the pool heading row').not.toBeNull()
-    // Beside the TITLE, not somewhere else on the row.
-    expect(warn?.previousElementSibling?.className).toContain('dsm-workbuddy-pool-title')
+    // Right after the two-region independence note, which itself follows the
+    // 「账号池」 title: scope first, then caveat, both before any control.
+    const note = warn?.previousElementSibling
+    expect(note?.className).toContain('dsm-workbuddy-pool-note')
+    expect(note?.textContent).toContain('row.poolRegionNote')
+    expect(note?.previousElementSibling?.className).toContain('dsm-workbuddy-pool-title')
     expect(warn?.textContent).toContain('row.tabFreeQuotaWarn')
     await m.unmount()
   })

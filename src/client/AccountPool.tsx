@@ -432,12 +432,6 @@ export function AccountPool(props: AccountPoolProps): ReturnType<typeof h> | nul
   // Which region the drafts belong to. Switching tabs must not carry one
   // region's unsaved edits onto the other, and the two pools are independent.
   const [draftRegion, setDraftRegion] = useState<WorkBuddyWebRegion | undefined>(undefined)
-  // The ordering rule is reference material, not a setting: collapsed by
-  // default so it cannot push the actual controls below the fold. Held in
-  // component state rather than in the saved draft, because opening it is not
-  // something the user would ever want to "save", and it must survive the
-  // re-renders that a pool refresh causes.
-  const [orderRulesOpen, setOrderRulesOpen] = useState(false)
   /**
    * 设备头编辑器：哪个账号、是否在保存、上一次失败的原因。
    *
@@ -1501,36 +1495,6 @@ export function AccountPool(props: AccountPoolProps): ReturnType<typeof h> | nul
     : null
 
   /**
-   * The full ordering rule, collapsed — pure reference text.
-   *
-   * It used to sit between 「本池包含的账号」 and the first account row, which put
-   * a paragraph of explanation ahead of the accounts it explains and pushed the
-   * table down. Reference text belongs BELOW the data it describes; here it is,
-   * at the top of 「更多设置」, next to the controls it explains.
-   *
-   * A <details>/<summary> pair rather than a stateful button: it is
-   * keyboard-operable and screen-reader-expanded natively, and cannot fall out
-   * of sync with what is on screen. `open` is controlled so a background refresh
-   * cannot collapse a section the user just opened.
-   */
-  const orderRules = h('details', {
-    className: 'dsm-workbuddy-pool-order-rules',
-    open: orderRulesOpen,
-    onToggle: (event: { currentTarget: { open: boolean } }) => setOrderRulesOpen(event.currentTarget.open),
-  },
-    h('summary', { className: 'dsm-workbuddy-pool-order-rules-summary' },
-      t('row.poolOrderRulesTitle')),
-    h('div', { className: 'dsm-workbuddy-pool-order-rules-body' },
-      h('p', { className: 'dsm-workbuddy-pool-note' }, t('row.poolOrderRulesIntro')),
-      h('ol', { className: 'dsm-workbuddy-pool-order-rules-list' },
-        ...ORDER_RULE_KEYS.map(key => h('li', { key }, t(key))),
-      ),
-      h('p', { className: 'dsm-workbuddy-pool-order-rules-why' }, t('row.poolOrderWhy')),
-      h('p', { className: 'dsm-workbuddy-pool-note' }, t('row.poolOrderBadgeNote')),
-    ),
-  )
-
-  /**
    * 切换设备头档位。**即时生效**，不走草稿：这个开关决定每一行那个齿轮是否可用，
    * 如果它要等一次「保存」才生效，用户会先看到齿轮没反应、再去找保存按钮。
    */
@@ -1611,45 +1575,24 @@ export function AccountPool(props: AccountPoolProps): ReturnType<typeof h> | nul
           hint: t('row.veilHintList'),
         })
       : null,
-    // The header is the title plus ONE answer to "who is serving?".
-    //
-    // The subtitle ("4 accounts in this region · target model X") and the
-    // paragraph beside the badge are both GONE. Neither was wrong, but both
-    // stated things the rest of the block already shows: the account count is
-    // the member table's row count, and the target model is the value of the
-    // 「target test model」 control right below — including where that value came
-    // from. Two extra lines of prose above the first control is a lot of reading
-    // before anything can be acted on.
+    // The 「账号池」 heading is followed by the two caveats that apply to EVERY
+    // row below: first that the two regions are independent pools, then that ×0
+    // models are not unlimited. Both sit before any control so a user reads the
+    // scope before acting on it, and the two sentences are adjacent as requested.
     h('div', { className: 'dsm-workbuddy-pool-head' },
       h('h3', { className: 'dsm-workbuddy-pool-title' }, t('row.poolTitle')),
-      // The free-model quota caveat, in the gap beside the heading (moved here
-      // on request; before that it sat under the region pair, and briefly above
-      // the model list).
-      //
-      // WHY BESIDE THE HEADING. It is a CAVEAT that applies to the whole tab —
-      // every account below serves the same gateways, so the limit is a property
-      // of the panel rather than of one row, one account or one model. Sitting
-      // on the heading's own line makes it read as a note ON this section
-      // instead of as a paragraph that interrupts whatever follows it. It is the
-      // space that was empty anyway: the heading is short and the serving-account
-      // badge is pushed to the right edge.
-      //
+      h('p', { className: 'dsm-workbuddy-pool-note' }, t('row.poolRegionNote')),
       // BOLD, and deliberately not an error banner: it corrects the assumption
       // that ×0 means unlimited (issue #56), and the behaviour it states is
       // normal product behaviour rather than a failure.
       h('p', { className: 'dsm-workbuddy-free-quota-warn' }, t('row.tabFreeQuotaWarn')),
-      // One slot, not two. With the pool off this is the picker — the name is
-      // there because the control carries it, so a badge repeating it would be
-      // the same fact twice in one row of pixels. With the pool on there is
-      // nothing to pick, so the slot falls back to the badge: the pool's whole
-      // job is deciding who gets billed, and a row tint alone answers "who is it
-      // right now" only for someone already looking.
+      // With the pool off this is the manual picker (the badge would repeat its
+      // name). With the pool on, both regions' "当前使用" badges live in the
+      // region tab cells above so the two pools are visible side by side without
+      // duplicating the active region's badge here.
       manualPicker !== null
         ? manualPicker
-        : currentName === undefined
-          ? null
-          : h('span', { className: 'dsm-workbuddy-pool-current-badge' },
-              t('row.poolCurrentHeader', { account: currentName })),
+        : null,
     ),
 
     // 「本池包含的账号」 is a nested sub-card under the 「账号池」 heading:
@@ -1806,12 +1749,6 @@ export function AccountPool(props: AccountPoolProps): ReturnType<typeof h> | nul
               }, rescanning === true ? t('row.accountsScanning') : t('row.accountsRescan')),
             ),
       ),
-
-      // The ordering rules are NOT here any more: this is reference text, and it
-      // used to sit between the member heading and the first account row, so a
-      // collapsed disclosure line was the last thing read before the accounts
-      // themselves — annotation before data. It now lives at the top of 「更多
-      // 设置」, below everything actionable (see `orderRules`).
 
       // 设备头档位：它同时决定"这台机器对外声称自己是谁"和每一行那个齿轮能不能
       // 用，所以必须贴着账号表——埋进「更多设置」会让齿轮看起来时好时坏。
@@ -2234,11 +2171,9 @@ export function AccountPool(props: AccountPoolProps): ReturnType<typeof h> | nul
       ...generalSettingsSlot === undefined ? {} : { generalSettingsSlot },
       saveError, staleNotice, settingsScope,
       onEdit: editDraft, onSave: () => { void save() }, onDiscard: discard,
-      appendLog, targetProvenance, orderRules,
+      appendLog, targetProvenance,
       ...accountTools === undefined ? {} : { accountTools },
     }),
-
-    h('p', { className: 'dsm-workbuddy-pool-note' }, t('row.poolRegionNote')),
 
     renderLog({ t, log, busy: busy !== undefined, onClear: () => { updateSharedLog([]) } }),
 
@@ -2915,14 +2850,13 @@ function renderSettings(input: {
    * function of its input — the open/closed state is component state, and a
    * second copy of it here would drift.
    */
-  orderRules: ReactNode
   generalSettingsHoisted?: boolean
   generalSettingsSlot?: ReactNode
 }): ReturnType<typeof h> {
   const {
     t, pool, active, dirty, saving, siblingBusy,
     saveError, staleNotice, settingsScope,
-    onEdit, onSave, onDiscard, targetProvenance, accountTools, orderRules, generalSettingsHoisted, generalSettingsSlot,
+    onEdit, onSave, onDiscard, targetProvenance, accountTools, generalSettingsHoisted, generalSettingsSlot,
   } = input
   const canEdit = settingsScope !== undefined
 
@@ -2944,12 +2878,10 @@ function renderSettings(input: {
     // On the unified settings page 「通用设置」 owns every preference and applies
     // each on the click, so the old draft shell here (「更多设置」 heading,
     // 「点保存才生效」 note, disabled discard/save bar) would be an empty frame
-    // with buttons that can never do anything. Only the collapsed ordering rules
-    // remain, right under the hoisted general settings.
+    // with buttons that can never do anything.
     generalSettingsHoisted === true ? null : h('div', { className: 'dsm-workbuddy-pool-card-head' },
       h('h4', { className: 'dsm-workbuddy-pool-card-title' }, t('row.poolSettingsTitle')),
     ),
-    orderRules,
     generalSettingsHoisted === true ? null : h('p', { className: 'dsm-workbuddy-pool-note' }, t('row.poolSettingsHint')),
 
     generalSettingsHoisted === true ? null : h('div', { className: 'dsm-workbuddy-pool-settings' },
@@ -3178,26 +3110,6 @@ function renderLog(input: {
  *   pure function of the input, which is what stops the table from jittering
  *   when the same snapshot arrives twice.
  */
-/**
- * The ordering rules, in EXACTLY the comparator's priority order.
- *
- * Kept as one table rather than inline literals so the order is a single thing
- * a reader can compare against `src/account-pool.ts` — the rule text and the
- * code must never drift, and a flat list makes that diff trivial. Typed as
- * `WorkBuddySettingsKey` so a renamed or removed locale key is a compile error
- * instead of a raw key rendered to the user.
- */
-const ORDER_RULE_KEYS = [
-  'row.poolOrderRuleUsable',
-  'row.poolOrderRuleExpiring',
-  'row.poolOrderRuleManual',
-  'row.poolOrderRuleNearestExpiry',
-  'row.poolOrderRuleExpiringAmount',
-  'row.poolOrderRuleTotal',
-  'row.poolOrderRuleFreshness',
-  'row.poolOrderRuleId',
-] as const satisfies readonly WorkBuddySettingsKey[]
-
 export function sortAccountsByOrder(
   accounts: readonly WorkBuddyWebPoolAccount[],
   orderIds: readonly string[],

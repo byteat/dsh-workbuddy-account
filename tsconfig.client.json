@@ -82,6 +82,7 @@
     "tests/image-default-on-enable.spec.tsx",
     "tests/settings-layout-and-credit-readout.spec.tsx",
     "tests/turn-credits-shared-and-pool-order.spec.tsx",
+    "tests/pool-head-and-region-badges.spec.tsx",
     "tests/image-model-picker.spec.tsx",
     "tests/model-label-diagnostics.spec.ts",
     "tests/plugin-icon.spec.tsx",

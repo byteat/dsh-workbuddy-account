@@ -112,7 +112,7 @@ describe('账号池 heading precedes its nested members sub-card', () => {
       // Every control class still exists (no controls lost in the reorder).
       for (const cls of [
         'dsm-workbuddy-pool-members-actions', 'dsm-workbuddy-pool-table',
-        'dsm-workbuddy-pool-order-rules', 'dsm-workbuddy-pool-settings-wrap',
+        'dsm-workbuddy-pool-settings-wrap',
         'dsm-workbuddy-pool-log', 'dsm-workbuddy-free-quota-warn',
       ]) {
         expect(m.container.querySelector('.' + cls), cls).not.toBeNull()

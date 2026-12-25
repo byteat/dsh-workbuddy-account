@@ -4104,40 +4104,59 @@ function WorkBuddyCardBody({
                 {WORKBUDDY_REGIONS.map(region => {
                   const regionStatus = statusByRegion[region]
                   const regionOnState = regionOn(region)
+                  // Both regions' "当前使用" badges live here so the two independent
+                  // pools are visible side by side without switching tabs. Same
+                  // source and same wording as the former pool-head badge.
+                  const currentName = regionStatus?.status === 'signed-in'
+                    ? nameOf(
+                        regionStatus.pool?.accounts.find(account => account.current)?.accountName
+                        ?? regionStatus.accountName,
+                      )
+                    : undefined
                   return (
                     <div key={region} className="dsm-workbuddy-tab-cell">
-                      <button
-                        type="button"
-                        role="tab"
-                        aria-selected={region === activeRegion}
-                        className={`dsm-workbuddy-tab${region === activeRegion ? ' dsm-workbuddy-tab-active' : ''}${regionOnState ? '' : ' dsm-workbuddy-tab-off'}`}
-                        onClick={() => {
-                          setActiveRegion(region)
-                          onRegionChange?.(region)
-                          setAccountError(undefined)
-                        }}
-                      >
-                        {regionStatus === undefined
-                          ? null
-                          : <span aria-hidden="true" className="dsm-workbuddy-tab-dot" style={dotStyle(regionStatus.status)} />}
-                        {region === 'cn' ? t('row.tabCn') : t('row.tabGlobal')}
-                      </button>
-                      <label className="dsm-workbuddy-tab-switch" title={t('row.tabSwitchHint')}>
-                        <input
-                          type="checkbox"
-                          checked={regionOnState}
-                          /* Serialized with the two SAVE writers. All three
-                             write the SAME region slot, and the Host's
-                             `__save` merges PER REGION (`{ ...current,
-                             ...incoming }`), so a toggle carrying a stale
-                             snapshot can roll back a concurrent save — and vice
-                             versa. Gating only two of the three left exactly
-                             that window open. */
-                          disabled={togglingRegion === region || !canWrite || saving || poolBusy}
-                          aria-label={t('row.tabSwitchAria', { region: region === 'cn' ? t('row.tabCn') : t('row.tabGlobal') })}
-                          onChange={(event) => { void toggleRegion(region, event.target.checked) }}
-                        />
-                      </label>
+                      <div className="dsm-workbuddy-tab-row">
+                        <button
+                          type="button"
+                          role="tab"
+                          aria-selected={region === activeRegion}
+                          className={`dsm-workbuddy-tab${region === activeRegion ? ' dsm-workbuddy-tab-active' : ''}${regionOnState ? '' : ' dsm-workbuddy-tab-off'}`}
+                          onClick={() => {
+                            setActiveRegion(region)
+                            onRegionChange?.(region)
+                            setAccountError(undefined)
+                          }}
+                        >
+                          {regionStatus === undefined
+                            ? null
+                            : <span aria-hidden="true" className="dsm-workbuddy-tab-dot" style={dotStyle(regionStatus.status)} />}
+                          {region === 'cn' ? t('row.tabCn') : t('row.tabGlobal')}
+                        </button>
+                        <label className="dsm-workbuddy-tab-switch" title={t('row.tabSwitchHint')}>
+                          <input
+                            type="checkbox"
+                            checked={regionOnState}
+                            /* Serialized with the two SAVE writers. All three
+                               write the SAME region slot, and the Host's
+                               `__save` merges PER REGION (`{ ...current,
+                               ...incoming }`), so a toggle carrying a stale
+                               snapshot can roll back a concurrent save — and vice
+                               versa. Gating only two of the three left exactly
+                               that window open. */
+                            disabled={togglingRegion === region || !canWrite || saving || poolBusy}
+                            aria-label={t('row.tabSwitchAria', { region: region === 'cn' ? t('row.tabCn') : t('row.tabGlobal') })}
+                            onChange={(event) => { void toggleRegion(region, event.target.checked) }}
+                          />
+                        </label>
+                      </div>
+                      {currentName === undefined
+                        ? null
+                        : <span
+                            className="dsm-workbuddy-pool-current-badge"
+                            title={t('row.poolCurrentHeader', { account: currentName })}
+                          >
+                            {t('row.poolCurrentHeader', { account: currentName })}
+                          </span>}
                     </div>
                   )
                 })}

@@ -458,7 +458,9 @@ describe('the account in use is marked in words, not only by a tint', () => {
       }),
     }))
     const text = m.text()
-    expect(text).toContain('row.poolCurrentHeader|account=Real One')
+    // The 「当前使用」 badge now lives in the region tab cells (both regions),
+    // not in the AccountPool head, so no duplicate appears here.
+    expect(m.container.querySelector('.dsm-workbuddy-pool-head .dsm-workbuddy-pool-current-badge')).toBeNull()
     expect(text).toContain('row.poolCurrentBadge')
     // The paragraph that used to explain the badge here is GONE, along with the
     // header subtitle: both stated what the rest of the block already shows, and
@@ -479,7 +481,7 @@ describe('the account in use is marked in words, not only by a tint', () => {
     const m = await mount(AccountPool, baseProps({
       pool: poolOf({ accounts: [accountOf({ accountId: GENUINE_ID, accountName: 'Real One', current: false })] }),
     }))
-    expect(m.text()).not.toContain('row.poolCurrentHeader')
+    expect(m.container.querySelector('.dsm-workbuddy-pool-head .dsm-workbuddy-pool-current-badge')).toBeNull()
     expect(m.container.querySelectorAll('.dsm-workbuddy-pool-current-tag')).toHaveLength(0)
     await m.unmount()
   })
@@ -1516,104 +1518,13 @@ describe('manual priority: rows, rank badges and the up/down arrows', () => {
 })
 
 /**
- * The ordering rule, disclosed in the settings panel.
- *
- * The rule is invisible in normal use — it lives in `rankPool`'s comparator —
- * and users were asking "why wasn't the account at position 1 used?". These
- * assertions pin the two things that make the disclosure useful: it is present
- * but COLLAPSED by default (so it does not push the table down), and when
- * opened it states the priority order a reader would otherwise have to read the
- * source to discover.
+ * The ordering-rule disclosure was removed on request; it must not reappear.
  */
-describe('ordering-rule disclosure in the settings panel', () => {
-  it('is rendered, collapsed, and sits below the member table', async () => {
+describe('no ordering-rule disclosure', () => {
+  it('does not render the old collapsed reference block', async () => {
     stubFetch(() => ({ body: {} }))
     const m = await mount(AccountPool, baseProps())
-    const rules = m.container.querySelector('details.dsm-workbuddy-pool-order-rules')
-    expect(rules, 'the rule must be discoverable from the panel').not.toBeNull()
-    // Collapsed by default: reference text must not push the controls down.
-    expect(rules!.hasAttribute('open')).toBe(false)
-    expect(rules!.querySelector('summary')!.textContent).toBe('row.poolOrderRulesTitle')
-    // BELOW the table and ABOVE the settings rows. It explains the 「第 N 位」
-    // badges and the ↑/↓ arrows in the data above it, so it belongs under the
-    // data: it used to sit between the member heading and the first row, which
-    // put a paragraph of annotation in front of the accounts themselves.
-    const table = m.container.querySelector('.dsm-workbuddy-pool-table')!
-    expect(table.compareDocumentPosition(rules!) & Node.DOCUMENT_POSITION_FOLLOWING,
-      'the rule must follow the member table').toBeTruthy()
-    const modelSelect = m.container.querySelector(
-      'select.dsm-workbuddy-pool-select:not(.dsm-workbuddy-pool-account-select)')!
-    expect(rules!.compareDocumentPosition(modelSelect) & Node.DOCUMENT_POSITION_FOLLOWING,
-      'the rule must open the settings block, before its first control').toBeTruthy()
-    await m.unmount()
-  })
-
-  it('states all eight rules IN THE COMPARATOR ORDER', async () => {
-    // Ordering here is the point: the list must match `rankPool`. A rule moved
-    // to the wrong slot would teach the user the opposite of what the code does.
-    stubFetch(() => ({ body: {} }))
-    const m = await mount(AccountPool, baseProps())
-    const rules = Array.from(
-      m.container.querySelectorAll('.dsm-workbuddy-pool-order-rules-list li'),
-    ).map(li => li.textContent ?? '')
-    expect(rules).toEqual([
-      expect.stringContaining('row.poolOrderRuleUsable'),
-      expect.stringContaining('row.poolOrderRuleExpiring'),
-      expect.stringContaining('row.poolOrderRuleManual'),
-      expect.stringContaining('row.poolOrderRuleNearestExpiry'),
-      expect.stringContaining('row.poolOrderRuleExpiringAmount'),
-      expect.stringContaining('row.poolOrderRuleTotal'),
-      expect.stringContaining('row.poolOrderRuleFreshness'),
-      expect.stringContaining('row.poolOrderRuleId'),
-    ])
-    await m.unmount()
-  })
-
-  it('explains why expiring credits outrank the manual order', async () => {
-    // The single most surprising rule, and the one this section exists for.
-    // Without it "No. 2 was skipped" looks like a bug.
-    stubFetch(() => ({ body: {} }))
-    const m = await mount(AccountPool, baseProps())
-    expect(m.container.querySelector('.dsm-workbuddy-pool-order-rules-why')!.textContent)
-      .toBe('row.poolOrderWhy')
-    // And the badge caveat: saved position != live ranking.
-    expect(m.text()).toContain('row.poolOrderBadgeNote')
-    await m.unmount()
-  })
-
-  it('stays open across a props refresh', async () => {
-    // The pool re-renders on every usage poll; a disclosure that snapped shut
-    // mid-read would be worse than not having one.
-    stubFetch(() => ({ body: {} }))
-    const props = baseProps()
-    const m = await mount(AccountPool, props)
-    const rules = m.container.querySelector('details.dsm-workbuddy-pool-order-rules') as HTMLDetailsElement
-    rules.open = true
-    rules.dispatchEvent(new window.Event('toggle', { bubbles: false }))
-    await m.settle()
-    await m.update({ ...props, pool: poolOf({
-      memberAccountIds: [GENUINE_ID],
-      effectiveMemberAccountIds: [GENUINE_ID],
-      accounts: [GENUINE_ACCOUNT],
-    }) })
-    expect(
-      (m.container.querySelector('details.dsm-workbuddy-pool-order-rules') as HTMLDetailsElement).open,
-      'the opened rule must survive a refresh',
-    ).toBe(true)
-    await m.unmount()
-  })
-
-  it('is not a SAVED setting — opening it must not dirty the draft', async () => {
-    // Reading the rules is not an edit. If it dirtied the draft, Save would
-    // light up and the user would be asked to commit nothing at all.
-    stubFetch(() => ({ body: {} }))
-    const m = await mount(AccountPool, baseProps())
-    expect(m.button('row.poolSaved').disabled).toBe(true)
-    const rules = m.container.querySelector('details.dsm-workbuddy-pool-order-rules') as HTMLDetailsElement
-    rules.open = true
-    rules.dispatchEvent(new window.Event('toggle', { bubbles: false }))
-    await m.settle()
-    expect(m.button('row.poolSaved').disabled, 'opening the rule is not an unsaved change').toBe(true)
+    expect(m.container.querySelector('.dsm-workbuddy-pool-order-rules')).toBeNull()
     await m.unmount()
   })
 })

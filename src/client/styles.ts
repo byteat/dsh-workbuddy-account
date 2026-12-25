@@ -89,7 +89,11 @@ export const WORKBUDDY_CARD_CSS = `
  * point: the box then follows the reader's OS and theme, which is what makes
  * it read as a checkbox rather than as a painted square. */
 .dsm-workbuddy-tabs{display:flex;gap:8px;align-items:stretch}
-.dsm-workbuddy-tab-cell{display:flex;align-items:center;gap:4px;flex:1;min-width:0;padding:8px 12px;border:1px solid var(--dsw-alias-border-l2,#3a3d45);border-radius:10px;background:var(--dsw-alias-bg-layer-3,#2a2c33);transition:border-color .15s,background .15s}
+.dsm-workbuddy-tab-cell{display:flex;flex-direction:column;align-items:stretch;gap:4px;flex:1;min-width:0;padding:8px 12px;border:1px solid var(--dsw-alias-border-l2,#3a3d45);border-radius:10px;background:var(--dsw-alias-bg-layer-3,#2a2c33);transition:border-color .15s,background .15s}
+.dsm-workbuddy-tab-row{display:flex;align-items:center;gap:4px;min-width:0}
+/* 区域 tab 里的「当前使用」徽标与 series-layout 的池内徽标共用类名，
+   这里覆盖其 margin-left:auto 与换行，改为左对齐 + 长账号名省略号。 */
+.dsm-workbuddy-tab-cell .dsm-workbuddy-tab-row~span[class~="dsm-workbuddy-pool-current-badge"]{margin-left:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;overflow-wrap:normal;max-width:100%}
 .dsm-workbuddy-tab-cell:hover{border-color:var(--dsw-alias-label-dimmed,#777)}
 .dsm-workbuddy-tab-cell:has(.dsm-workbuddy-tab-active){border-color:var(--dsw-alias-brand-primary,#5686fe);background:var(--dsw-alias-bg-layer-2,#232529)}
 .dsm-workbuddy-tab{appearance:none;font:inherit;cursor:pointer;flex:1;min-width:0;border:0;border-radius:7px;padding:0;color:var(--dsw-alias-label-tertiary,#999);font-size:13px;font-weight:600;line-height:20px;text-align:left;background:transparent;transition:color .15s;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -724,7 +728,9 @@ export const WORKBUDDY_CARD_CSS = `
  * a sentence: it is read as a shape first, a word second. The border keeps the
  * pill from bleeding into the row tint if a theme remaps success to something
  * dark. */
-.dsm-workbuddy-pool-current-badge{margin-left:auto;max-width:100%;overflow:hidden;text-overflow:ellipsis;padding:2px 10px;border-radius:999px;background:var(--dsw-alias-state-success-primary,#22c55e);border:1px solid rgba(34,197,94,.55);color:#fff;font-size:12px;font-weight:600;line-height:18px;white-space:nowrap}
+/* Both regions' "当前使用" badges live in their region tab cells; no badge is
+   drawn in the pool head any more, so the pill aligns to the cell's left edge. */
+.dsm-workbuddy-pool-current-badge{margin-left:0;align-self:flex-start;max-width:100%;overflow:hidden;text-overflow:ellipsis;padding:2px 10px;border-radius:999px;background:var(--dsw-alias-state-success-primary,#22c55e);border:1px solid rgba(34,197,94,.55);color:#fff;font-size:12px;font-weight:600;line-height:18px;white-space:nowrap}
 /* Sits under the header block, before the batch buttons: account discovery is
    the first step of using the pool, so it reads above the actions it enables. */
 /* THE HEAD SLOT — one place that answers "who is serving?".
@@ -936,24 +942,7 @@ export const WORKBUDDY_CARD_CSS = `
 .dsm-workbuddy-pool-account-name .dsm-workbuddy-pool-move-btn:not(:disabled):hover,
 .dsm-workbuddy-pool-account-name .dsm-workbuddy-pool-move-btn:not(:disabled):focus-visible{background:rgba(86,134,254,.16);border-color:rgba(86,134,254,.55);color:var(--dsw-alias-brand-primary,#5686fe);outline:2px solid rgba(86,134,254,.45);outline-offset:1px}
 .dsm-workbuddy-pool-excluded{color:var(--dsw-alias-state-warn-primary,#f59e0b)}
-/* The ordering-rule disclosure, placed directly above the member table.
-   A native <details>: the marker is left to the browser so the control keeps
-   its built-in keyboard and screen-reader behaviour. The summary is a full-width
-   row because a 12px grey label on its own is a small click target, and this is
-   the one place a confused user is meant to click. */
-.dsm-workbuddy-pool-order-rules{border:1px solid var(--dsw-alias-border-l1,#2c2d31);border-radius:10px;background:var(--dsw-alias-bg-layer-2,#232529);overflow:hidden}
-.dsm-workbuddy-pool-order-rules-summary{padding:8px 12px;cursor:pointer;user-select:none;color:var(--dsw-alias-label-secondary,#c6c9d0);font-size:12px;font-weight:600;line-height:18px}
-.dsm-workbuddy-pool-order-rules-summary:hover{color:var(--dsw-alias-label-primary,#e6e6e6)}
-.dsm-workbuddy-pool-order-rules-summary:focus-visible{outline:2px solid rgba(86,134,254,.55);outline-offset:-2px}
-.dsm-workbuddy-pool-order-rules-body{display:flex;flex-direction:column;gap:8px;padding:0 12px 12px;border-top:1px solid var(--dsw-alias-border-l1,#2c2d31);padding-top:10px}
-/* The rules already carry their own "1." … "8." inside the sentence, so the <ol>
-   is semantic only. Suppressing the marker keeps a single number on screen
-   instead of "1. 1. …". */
-.dsm-workbuddy-pool-order-rules-list{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:6px;font-size:12px;line-height:18px;color:var(--dsw-alias-label-secondary,#c6c9d0)}
-.dsm-workbuddy-pool-order-rules-list li{padding-left:2px}
-/* The "why expiring credits win" note is the sentence users push back on, so
-   it is tinted rather than buried in the same grey as the eight rules. */
-.dsm-workbuddy-pool-order-rules-why{margin:0;padding:8px 10px;border-radius:8px;border-left:3px solid var(--dsw-alias-state-warn-primary,#f59e0b);background:rgba(245,158,11,.10);font-size:12px;line-height:18px;color:var(--dsw-alias-label-secondary,#c6c9d0)}
+/* 「本池如何挑选账号」折叠块已按用户要求删掉，相关样式一并移除。 */
 /* THE CREDITS TRACK IS ITS OWN COLUMN, right-aligned against the row's edge.
  *
  * This cell is pinned to its right end (justify-self:end) so one right edge
@@ -1870,8 +1859,12 @@ export const WORKBUDDY_CARD_CSS = `
 .dswba-unified-workbuddy .dsm-workbuddy-turn-credits-unknown{color:var(--dswba-sub);font-size:12px}
 /* 「账号池」是唯一的分区标题，不再包成与子卡平级的第二张卡片；
    「本池包含的账号」作为它内部的一张子卡，样式与通用设置/分区设置一致。 */
-.dswba-unified-workbuddy .dsm-workbuddy-pool-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:0;padding:0;border:0;border-radius:0;background:transparent}
+/* 标题 + 两区独立说明 + 免费额度提示纵向紧凑排列，不争抢宽度、窄栏自然换行。 */
+.dswba-unified-workbuddy .dsm-workbuddy-pool-head{display:flex;flex-direction:column;align-items:stretch;gap:2px;margin:0;padding:0;border:0;border-radius:0;background:transparent}
 .dswba-unified-workbuddy .dsm-workbuddy-pool-title{font-size:14px;font-weight:650}
+/* 基础规则里的 flex:1 1 12em 是横向行的宽度基准；pool-head 改为纵向后
+   它会成为高度基准并撑出大片空白，这里按内容高度排。 */
+.dswba-unified-workbuddy .dsm-workbuddy-free-quota-warn{flex:0 0 auto}
 .dswba-unified-workbuddy .dsm-workbuddy-pool-hint,.dswba-unified-workbuddy .dsm-workbuddy-tab-hint,.dswba-unified-workbuddy .dsm-workbuddy-panel-note,.dswba-unified-workbuddy .dsm-workbuddy-hint{color:var(--dswba-sub);font-size:12px;line-height:1.55}
 .dswba-unified-workbuddy .dsm-workbuddy-pool-head-pick{gap:8px;font-size:12px}
 .dswba-unified-workbuddy .dsm-workbuddy-pool-head-pick-label{color:var(--dswba-sub)}
