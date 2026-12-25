@@ -71,6 +71,7 @@
     "tests/capabilities-layout.spec.tsx",
     "tests/general-settings-extras.spec.tsx",
     "tests/clear-buttons-independence.spec.tsx",
+    "tests/image-default-on-enable.spec.tsx",
     "tests/image-model-picker.spec.tsx",
     "tests/model-label-diagnostics.spec.ts",
     "tests/plugin-icon.spec.tsx",

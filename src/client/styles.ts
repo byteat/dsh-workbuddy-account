@@ -1782,30 +1782,47 @@ export const WORKBUDDY_CARD_CSS = `
 .dswba-unified-head-actions button{width:100%;min-width:0;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;gap:4px;height:30px;min-height:30px;padding:4px 6px;font-size:12px;line-height:16px;border-radius:9px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .dswba-hover-card-wrap{position:relative;display:inline-flex;min-width:0}
 .dswba-hover-card{user-select:none}
-.dswba-unified-general select,.dswba-unified-general input[type=number]{border:1px solid var(--dswba-border);border-radius:8px;background:var(--dswba-card-strong);padding:4px 8px;font-size:12px;color:inherit;max-width:240px}
-.dswba-unified-general .dswba-unified-general-row{padding:5px 0}
-.dswba-unified-general .dsm-workbuddy-cnbase{display:flex;flex-direction:row;align-items:center;flex-wrap:wrap;gap:4px 8px;padding:0;border:0;background:transparent;max-width:100%}
-.dswba-unified-general .dsm-workbuddy-cnbase-input{flex:1 1 220px;width:auto;min-width:0;padding:4px 8px;border-radius:8px;font-size:12px;line-height:17px}
-.dswba-unified-general .dsm-workbuddy-cnbase-actions,.dswba-unified-general .dsm-workbuddy-cnbase-error,.dswba-unified-general .dsm-workbuddy-cnbase-notice{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
-.dswba-unified-general .dswba-unified-general-controls{gap:8px}
-.dswba-unified-general .dsm-icon-preference{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px 12px;width:100%}
-.dswba-unified-general .dsm-icon-preference-copy{display:flex;flex-direction:column;gap:2px;min-width:0}
-.dswba-unified-general .dsm-icon-preference-copy span{font-size:11.5px;line-height:1.4;color:var(--dswba-sub)}
-.dswba-unified-general .dsm-icon-choices{display:flex;flex-wrap:wrap;gap:6px}
-.dswba-unified-general .dswba-unified-general-shared{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:6px 14px;align-items:start}
+/* 「通用设置」与「分区设置」两张独立卡片：同样的底色、边框、圆角与内边距，
+   卡片内每一行也用同样的底色与圆角；行距紧凑，不留大片空白。 */
+.dswba-unified-settings-cards{display:flex;flex-direction:column;gap:6px}
+.dswba-unified-settings-card{display:flex;flex-direction:column;gap:6px;border:1px solid var(--dswba-border);border-radius:12px;background:var(--dswba-card);padding:8px 10px;min-width:0}
+.dswba-unified-settings-card-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.dswba-unified-settings-card-title{font-size:14px;font-weight:650}
+.dswba-unified-settings-card-sub{font-size:12px;color:var(--dswba-sub);line-height:1.45}
+.dswba-unified-card-row{display:flex;flex-direction:column;gap:4px;padding:5px 8px;border:1px solid var(--dswba-border-soft);border-radius:9px;background:var(--dswba-card);min-width:0}
+.dswba-unified-card-row-inline{display:flex;flex-direction:row;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}
+.dswba-unified-card-row-copy{flex:1 1 170px;min-width:0}
+.dswba-unified-card-row-title{font-size:13px;font-weight:550;line-height:18px;overflow:hidden;text-overflow:ellipsis}
+.dswba-unified-card-row-title-hint{cursor:help}
+.dswba-unified-card-row-hint{font-size:12px;color:var(--dswba-sub);line-height:1.45;margin-top:2px}
+.dswba-unified-general-controls{display:flex;gap:8px;flex-wrap:wrap;align-items:center;min-width:0}
+.dswba-unified-general-toggle-label{font-size:12.5px;font-weight:550;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dswba-unified-general-tag{font-size:12px;font-weight:600;color:var(--dswba-brand);white-space:nowrap}
+.dswba-unified-general-tag.dswba-unified-general-region-global{color:var(--dswba-green)}
+.dswba-unified-general .dswba-unified-general-row{padding:0;border:0}
+.dswba-unified-settings-card select,.dswba-unified-settings-card input[type=number]{border:1px solid var(--dswba-border);border-radius:8px;background:var(--dswba-card-strong);padding:4px 8px;font-size:12px;color:inherit;max-width:240px}
+.dswba-unified-settings-card .dsm-workbuddy-cnbase{display:flex;flex-direction:row;align-items:center;flex-wrap:wrap;gap:4px 8px;padding:0;border:0;background:transparent;max-width:100%}
+.dswba-unified-settings-card .dsm-workbuddy-cnbase-input{flex:1 1 220px;width:auto;min-width:0;padding:4px 8px;border-radius:8px;font-size:12px;line-height:17px}
+.dswba-unified-settings-card .dsm-workbuddy-cnbase-actions,.dswba-unified-settings-card .dsm-workbuddy-cnbase-error,.dswba-unified-settings-card .dsm-workbuddy-cnbase-notice{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
+.dswba-unified-settings-card .dsm-icon-preference{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px 12px;width:100%}
+.dswba-unified-settings-card .dsm-icon-preference-copy{display:flex;flex-direction:column;gap:2px;min-width:0}
+.dswba-unified-settings-card .dsm-icon-preference-copy span{font-size:11.5px;line-height:1.4;color:var(--dswba-sub)}
+.dswba-unified-settings-card .dsm-icon-choices{display:flex;flex-wrap:wrap;gap:6px}
+.dswba-unified-general .dswba-unified-general-shared{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:6px;align-items:start}
 /* 共享开关跨满整行：八个开关在半宽列里要折成四行，跨满后只占两行，
    省下的高度超过新增的 CN 网关与图标样式两行。 */
-.dswba-unified-general .dswba-unified-general-shared>[data-setting=sharedSwitches]{grid-column:1 / -1}
-.dswba-unified-general .dswba-unified-general-shared>[data-setting=pollInterval]{grid-column:1 / -1}
-.dswba-unified-general .dswba-unified-general-regions{display:flex;flex-direction:column;gap:2px}
-.dswba-unified-head .sw,.dswba-unified-general .sw,.dswba-unified-workbuddy .dsm-workbuddy-pool .sw{position:relative;display:inline-block;width:38px;height:22px;flex:none;cursor:pointer}
-.dswba-unified-head .sw input,.dswba-unified-general .sw input,.dswba-unified-workbuddy .dsm-workbuddy-pool .sw input{position:absolute;opacity:0;width:0;height:0}
-.dswba-unified-head .sw-track,.dswba-unified-general .sw-track,.dswba-unified-workbuddy .dsm-workbuddy-pool .sw-track{position:absolute;inset:0;border-radius:999px;background:var(--dswba-border-strong,#3a3d45);transition:background .18s}
-.dswba-unified-head .sw-track::after,.dswba-unified-general .sw-track::after,.dswba-unified-workbuddy .dsm-workbuddy-pool .sw-track::after{content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:transform .18s;box-shadow:0 1px 3px rgba(0,0,0,.3)}
-.dswba-unified-head .sw input:checked+.sw-track,.dswba-unified-general .sw input:checked+.sw-track,.dswba-unified-workbuddy .dsm-workbuddy-pool .sw input:checked+.sw-track{background:var(--dswba-brand)}
-.dswba-unified-head .sw input:checked+.sw-track::after,.dswba-unified-general .sw input:checked+.sw-track::after,.dswba-unified-workbuddy .dsm-workbuddy-pool .sw input:checked+.sw-track::after{transform:translateX(16px)}
-.dswba-unified-head .sw input:disabled+.sw-track,.dswba-unified-general .sw input:disabled+.sw-track,.dswba-unified-workbuddy .dsm-workbuddy-pool .sw input:disabled+.sw-track{opacity:.4}
-.dswba-unified-head .sw input:disabled,.dswba-unified-general .sw input:disabled,.dswba-unified-workbuddy .dsm-workbuddy-pool .sw input:disabled{cursor:default}
+.dswba-unified-general .dswba-unified-general-shared>[data-setting=sharedSwitches],
+.dswba-unified-general .dswba-unified-general-shared>[data-setting=pollInterval],
+.dswba-unified-general .dswba-unified-general-shared>[data-setting=iconStyle]{grid-column:1 / -1}
+.dswba-unified-general-regions{display:flex;flex-direction:column;gap:6px}
+.dswba-unified-head .sw,.dswba-unified-settings-card .sw,.dswba-unified-workbuddy .dsm-workbuddy-pool .sw{position:relative;display:inline-block;width:38px;height:22px;flex:none;cursor:pointer}
+.dswba-unified-head .sw input,.dswba-unified-settings-card .sw input,.dswba-unified-workbuddy .dsm-workbuddy-pool .sw input{position:absolute;opacity:0;width:0;height:0}
+.dswba-unified-head .sw-track,.dswba-unified-settings-card .sw-track,.dswba-unified-workbuddy .dsm-workbuddy-pool .sw-track{position:absolute;inset:0;border-radius:999px;background:var(--dswba-border-strong,#3a3d45);transition:background .18s}
+.dswba-unified-head .sw-track::after,.dswba-unified-settings-card .sw-track::after,.dswba-unified-workbuddy .dsm-workbuddy-pool .sw-track::after{content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:transform .18s;box-shadow:0 1px 3px rgba(0,0,0,.3)}
+.dswba-unified-head .sw input:checked+.sw-track,.dswba-unified-settings-card .sw input:checked+.sw-track,.dswba-unified-workbuddy .dsm-workbuddy-pool .sw input:checked+.sw-track{background:var(--dswba-brand)}
+.dswba-unified-head .sw input:checked+.sw-track::after,.dswba-unified-settings-card .sw input:checked+.sw-track::after,.dswba-unified-workbuddy .dsm-workbuddy-pool .sw input:checked+.sw-track::after{transform:translateX(16px)}
+.dswba-unified-head .sw input:disabled+.sw-track,.dswba-unified-settings-card .sw input:disabled+.sw-track,.dswba-unified-workbuddy .dsm-workbuddy-pool .sw input:disabled+.sw-track{opacity:.4}
+.dswba-unified-head .sw input:disabled,.dswba-unified-settings-card .sw input:disabled,.dswba-unified-workbuddy .dsm-workbuddy-pool .sw input:disabled{cursor:default}
 .dswba-unified-workbuddy{
   --dswba-border:var(--dsw-alias-border-l2,rgba(128,128,128,.22));
   --dswba-border-soft:var(--dsw-alias-border-l1,rgba(128,128,128,.14));

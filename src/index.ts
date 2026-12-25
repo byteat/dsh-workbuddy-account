@@ -2440,6 +2440,11 @@ export function apply(ctx: Context, config: Config): void {
     for (const model of models) {
       // `chosen.has` first: the saved array wins, so a model it names is never
       // added or dropped by the table.
+      // User rule (2026-12-25): a model with `supportsImages: true` is defaulted
+      // ON for image input, just like a vendor-documented multimodal model;
+      // `imageDefaultFor` now ORs the platform flag with the reviewed verdict.
+      // An explicit `imageSelectionExplicit` above still protects a user's
+      // manual untick, so this only fills in defaults they never edited.
       if (!chosen.has(model.id) && imageDefaultFor(model)) chosen.add(model.id)
     }
     return chosen
@@ -2447,8 +2452,10 @@ export function apply(ctx: Context, config: Config): void {
 
   // Runtime catalog derives from the last-refreshed directory plus the user's
   // selection; an empty selection serves the whole directory so a never-
-  // configured plugin still exposes models. Image input is the user's explicit
-  // opt-in (`imageModelIds`) and never inferred from upstream capability flags.
+  // configured plugin still exposes models. Image input defaults to ON for
+  // models that declare `supportsImages: true` (or are vendor-documented
+  // multimodal), and `imageModelIds` / `imageSelectionExplicit` preserve the
+  // user's explicit edits.
   //
   // The roster to derive FROM is resolved in three steps, and the middle one is
   // what fixes issue #32. `state.lastCatalog?.length` alone treated "saved slot

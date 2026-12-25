@@ -739,6 +739,26 @@ export function selectPromoMultiplier(
   return undefined
 }
 
+/**
+ * The single rate figure every UI surface draws for a catalog model.
+ *
+ * A running promotion (`replace` / `strikethrough`) wins over the catalog's
+ * `creditMultiplier`; otherwise the catalog figure stands. This is the rule
+ * the model list and the model-label picker already use, and the target-model
+ * dropdowns in Settings and AccountPool MUST use the same source — reading a
+ * trimmed `pool.catalog` (which drops `promos`) or only the active region's
+ * usage snapshot made identical models show a rate in one place and none in
+ * another. `undefined` means upstream published no rate at all; never invent
+ * one, and never read a missing rate as free.
+ */
+export function effectiveCreditMultiplier(
+  model: { creditMultiplier?: number, promos?: readonly WorkBuddyPromo[] } | undefined,
+  nowMs: number = Date.now(),
+): number | undefined {
+  if (model === undefined) return undefined
+  return selectPromoMultiplier(model.promos, nowMs) ?? model.creditMultiplier
+}
+
 export function selectPromoBadge(
   promos: readonly WorkBuddyPromo[] | undefined,
   nowMs: number,

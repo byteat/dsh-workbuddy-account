@@ -20,8 +20,16 @@
  *
  * Only two states are vendored because only two are ever confirmed: an id is
  * either documented `multimodal` or documented `text`. Everything else —
- * including brand-new models — is `unknown` and MUST stay unclassified rather
- * than inheriting a neighbour's answer or the platform flag.
+ * including brand-new models — is `unknown` and MUST stay unclassified in this
+ * table rather than inheriting a neighbour's answer.
+ *
+ * USER-DEFINED DEFAULT (2026-12-25): a model that the catalog declares
+ * `supportsImages: true` is now PRE-CHECKED for image input when it is newly
+ * added or when the user enables it, even when the vendor table has no entry
+ * for it. `imageDefaultFor` therefore ORs the platform flag with the reviewed
+ * verdict, while an explicit `supportsImages: false` still vetoes. The table
+ * remains the authority for advertising a model that carries no platform flag;
+ * `imageSelectionExplicit` continues to protect a user's explicit untick.
  *
  * @module dsh-workbuddy-account/native-modality
  */
@@ -156,21 +164,22 @@ export function nativeModalityOf(modelId: string): WorkBuddyNativeModality {
 /**
  * Whether a model refresh should PRE-CHECK this model's image box.
  *
- * Only a documented `multimodal` is pre-checked. `text` is documented as
- * unable to read images, and `unknown` is deliberately left unchecked rather
- * than guessed — the whole reason this table exists is that the platform flag
- * guessed wrong. A platform `supportsImages: false` still vetoes, so a
- * documented-multimodal id can never be pre-checked against the platform's
- * explicit "no".
+ * By the user's new rule, a model with `supportsImages === true` is pre-checked
+ * (including new/unknown ids); a vendor-documented `multimodal` is also
+ * pre-checked when the platform flag is absent. An explicit
+ * `supportsImages: false` vetoes both, and an existing model whose box the user
+ * unticked is never re-added by a refresh — this only decides the DEFAULT for
+ * new models and for a model being enabled, while the effective runtime flag
+ * remains the saved `imageModelIds`.
  *
  * The user can always tick a box by hand; this decides a DEFAULT only, and the
  * effective runtime flag remains the saved `imageModelIds`.
  */
 export function imageDefaultFor(info: { id: string; supportsImages?: boolean }): boolean {
   if (info.supportsImages === false) return false
-  // Go through nativeModalityOf, NOT the raw table: that is where the scoped
-  // Hy4-family rule lives (every hy4* reads images, 2026-12-09). Reading the
-  // table directly would pre-check only the two pinned GA ids and leave every
-  // newer Hy4 flash variant unticked — exactly the gap this closes.
-  return nativeModalityOf(info.id) === 'multimodal'
+  // User rule: "新增模型或者勾选模型的时候，模型如果支持图片，则默认勾选图片".
+  // The platform flag is the catalog's image-input declaration; an explicit
+  // false above already vetoes it. Fall back to nativeModalityOf (which also
+  // carries the scoped Hy4-family rule) for entries without the flag.
+  return info.supportsImages === true || nativeModalityOf(info.id) === 'multimodal'
 }

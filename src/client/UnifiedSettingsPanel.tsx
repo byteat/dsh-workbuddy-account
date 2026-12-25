@@ -10,9 +10,11 @@
  *   - the daily auto check-in switch row;
  *   - the four summary cards (combined totals with a per-region breakdown);
  *   - the "refresh status" button (refreshes both regions in one click);
- *   - the "通用设置" (general settings) block: target hour, retry interval,
- *     account scope — identical settings merged into ONE place, inserted inside
- *     the account card between the account tools and 「更多设置」.
+ *   - the "通用设置" (general settings) card: shared keys only, with one row
+ *     per setting applying to both regions;
+ *   - the "分区设置" (regional settings) card: region-scoped keys with 国内版 /
+ *     国际版 labels on each row. Both cards sit inside the account card, right
+ *     above the collapsed ordering rules.
  *
  * What stays PER REGION (selected with the region tabs):
  *   - the account list and pool controls (check-in history itself is ONE merged
@@ -29,6 +31,7 @@ import { Fragment, createElement as h, useCallback, useEffect, useMemo, useRef, 
 import type { WorkBuddyCardInjected } from './WorkBuddyCard.tsx'
 import { WorkBuddyCard } from './WorkBuddyCard.tsx'
 import { GeneralSettings } from './GeneralSettings.tsx'
+import { RegionalSettings } from './RegionalSettings.tsx'
 import { HoverCard } from './HoverCard.tsx'
 import {
   API, C, CheckGlyph, LockGlyph,
@@ -36,7 +39,10 @@ import {
   formatNext, formatNumber, makeTranslator, pad2, primaryButton,
   secondaryButton, subStyle, triggerLabel,
 } from './GlobalCheckinPanel.tsx'
-import { WORKBUDDY_GITHUB_URL, type WorkBuddyWebRegion, type WorkBuddyWebUsage } from '../status-paths.ts'
+import {
+  WORKBUDDY_GITHUB_URL, WORKBUDDY_REGIONS, WORKBUDDY_USAGE_PATH,
+  type WorkBuddyWebRegion, type WorkBuddyWebUsage,
+} from '../status-paths.ts'
 import { resolveRequestUrl } from './request-url.ts'
 
 export type UnifiedSettingsPanelProps = WorkBuddyCardInjected & {
@@ -125,6 +131,21 @@ export function UnifiedSettingsPanel(props: UnifiedSettingsPanelProps) {
   const onUsageSnapshot = useCallback((usage: WorkBuddyWebUsage | undefined) => {
     if (usage !== undefined) setUsageByRegion(previous => ({ ...previous, [regionRef.current]: usage }))
   }, [])
+  // The target-model dropdowns need BOTH regions' full `models` (with
+  // `creditMultiplier` and `promos`), not the trimmed `pool.catalog` and not
+  // just whichever tab the card happens to be showing. Fill any missing region
+  // directly from `/usage`; the card's own snapshot then keeps it fresh.
+  const loadUsage = useCallback(async (target: WorkBuddyWebRegion) => {
+    try {
+      const usage = await request(withRegion(WORKBUDDY_USAGE_PATH, target), { method: 'GET' })
+      if (usage !== undefined) setUsageByRegion(previous => ({ ...previous, [target]: usage }))
+    } catch { /* an unavailable region leaves its rows without a rate, never a fabricated one */ }
+  }, [])
+  useEffect(() => {
+    for (const target of WORKBUDDY_REGIONS) {
+      if (usageByRegion[target] === undefined) void loadUsage(target)
+    }
+  }, [usageByRegion, loadUsage])
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState('')
   const [error, setError] = useState('')
@@ -472,24 +493,35 @@ export function UnifiedSettingsPanel(props: UnifiedSettingsPanelProps) {
         }, notice)
       : null
 
-  // The single "通用设置" entry: shared keys directly merged, region-scoped
-  // keys marked 国内版 / 国际版 in the same entry. Hoisted into the account card
-  // right above 「更多设置」 (see `generalSettingsSlot` below).
+  // Two independent cards: 通用设置 holds shared keys, 分区设置 holds the
+  // region-scoped keys with 国内版 / 国际版 labels. Both are hoisted into the
+  // account card (see `generalSettingsSlot` below).
+  const catalogByRegion = {
+    cn: usageByRegion.cn?.status === 'signed-in' ? usageByRegion.cn.models ?? [] : [],
+    global: usageByRegion.global?.status === 'signed-in' ? usageByRegion.global.models ?? [] : [],
+  }
   const generalSettings = h(GeneralSettings, {
     t: t as unknown as (key: string, params?: Record<string, unknown>) => string,
     ct,
     ...settingsScope === undefined ? {} : { settingsScope },
     checkinState,
-    catalogByRegion: {
-      cn: usageByRegion.cn?.status === 'signed-in' ? (usageByRegion.cn.pool?.catalog ?? usageByRegion.cn.models ?? []) : [],
-      global: usageByRegion.global?.status === 'signed-in' ? (usageByRegion.global.pool?.catalog ?? usageByRegion.global.models ?? []) : [],
-    },
+    catalogByRegion,
     onCheckinSettings: patch => { void runAction('settings', patch, 'general') },
     onChanged: () => { void loadCheckin(true) },
     onError: setError,
     busy: Boolean(busy),
     loading,
   })
+  const regionalSettings = h(RegionalSettings, {
+    t: t as unknown as (key: string, params?: Record<string, unknown>) => string,
+    ...settingsScope === undefined ? {} : { settingsScope },
+    catalogByRegion,
+    onChanged: () => { void loadCheckin(true) },
+    onError: setError,
+    busy: Boolean(busy),
+    loading,
+  })
+  const settingsCards = h('div', { className: 'dswba-unified-settings-cards' }, generalSettings, regionalSettings)
 
   // ONE check-in history card for BOTH regions, sorted newest first, each row
   // tagged 国内版 / 国际版. Always rendered (even when empty) and scroll-bounded
@@ -595,7 +627,7 @@ export function UnifiedSettingsPanel(props: UnifiedSettingsPanelProps) {
         ...settingsScope === undefined ? {} : { settingsScope },
         autoCheckinHoisted: true,
         generalSettingsHoisted: true,
-        generalSettingsSlot: generalSettings,
+        generalSettingsSlot: settingsCards,
         onRegionChange,
         onUsageSnapshot,
         onBatchControl: setBatchControl,

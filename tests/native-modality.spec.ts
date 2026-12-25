@@ -72,22 +72,23 @@ describe('imageDefaultFor', () => {
     expect(imageDefaultFor({ id: 'minimax-m3', supportsImages: true })).toBe(true)
   })
 
-  it('leaves a documented text-only model unchecked even though the platform says yes', () => {
-    // The defect this table exists to prevent: both WorkBuddy gateways report
-    // `supportsImages: true` for these, and pre-checking them sends images to
-    // models that cannot read them.
+  it('pre-checks a model whose catalog declares supportsImages, per the user default rule', () => {
+    // User rule (2026-12-25): "新增模型或者勾选模型的时候，模型如果支持图片，
+    // 则默认勾选图片". The platform flag is now the default opt-in, while an
+    // explicit false still vetoes and `imageSelectionExplicit` protects manual
+    // unticks.
     for (const id of ['glm-5.3', 'glm-5.2', 'hy3', 'deepseek-v4-pro']) {
-      expect(imageDefaultFor({ id, supportsImages: true }), id).toBe(false)
+      expect(imageDefaultFor({ id, supportsImages: true }), id).toBe(true)
     }
   })
 
-  it('leaves an unverified model unchecked rather than trusting the platform flag', () => {
-    // 17 of the 23 international models have no vendor source, and the platform
-    // flag is true for all of them. "Do not guess" is the whole point.
-    expect(imageDefaultFor({ id: 'gpt-5.6-sol', supportsImages: true })).toBe(false)
-    expect(imageDefaultFor({ id: 'kimi-k2.8-preview', supportsImages: true })).toBe(false)
-    expect(imageDefaultFor({ id: 'auto', supportsImages: true })).toBe(false)
-    expect(imageDefaultFor({ id: 'brand-new-model', supportsImages: true })).toBe(false)
+  it('pre-checks an unverified new model when the catalog declares supportsImages', () => {
+    expect(imageDefaultFor({ id: 'gpt-5.6-sol', supportsImages: true })).toBe(true)
+    expect(imageDefaultFor({ id: 'kimi-k2.8-preview', supportsImages: true })).toBe(true)
+    expect(imageDefaultFor({ id: 'auto', supportsImages: true })).toBe(true)
+    expect(imageDefaultFor({ id: 'brand-new-model', supportsImages: true })).toBe(true)
+    // Without any platform flag, an unknown id stays unclassified.
+    expect(imageDefaultFor({ id: 'brand-new-model' })).toBe(false)
   })
 
   it('honours an explicit platform "no" even for a documented multimodal id', () => {

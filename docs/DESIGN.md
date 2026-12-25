@@ -210,7 +210,7 @@ Config:
 | `id` / `name` | 模型名与 id |
 | `maxInputTokens` / `maxOutputTokens` | 上下文 / 最大输出 |
 | `credits` (`"x0.79 credits"`) | 积分倍率，需从字符串解析出数字 |
-| `supportsImages` | **平台**图片输入声明（**不是**模型能力，不参与默认勾选，见下方「图片输入」） |
+| `supportsImages` | **平台**图片输入声明（2026-12-25 起按用户新规则参与默认勾选，见下方「图片输入」） |
 | `reasoning.supportedEfforts` (`["low","high","xhigh"]`) | 可选推理档位（用户可选手动档位） |
 | `reasoning.effort` (`"high"` / `"medium"`) | 单数形态；折叠为全阶梯可选档位，该值作默认档（见下方「推理强度两态」） |
 | `reasoning.defaultEffort` | 默认档位 |
@@ -219,7 +219,7 @@ Config:
 
 > 原版把这些**全丢了**，只留 id/name/tokens。这是最可惜的一处。
 >
-> **图片输入（2.2.0）**：点「从 WorkBuddy 刷新」时，卡片用**厂商核验表**覆盖图片勾选，保存后写入 `imageModelIds`；用户仍可随时修改，只有下一次刷新才会再次覆盖。运行时生效值仍由 `src/index.ts` 的 `withImageSelection` 从 `imageModelIds` 盖章为 `multimodal`——刷新目录本身不会越过用户保存直接改运行时。
+> **图片输入（2.2.0；2026-12-25 用户新规则）**：新增模型或勾选启用模型时，若目录声明 `supportsImages: true`，图片输入默认勾选；刷新目录只为**新出现的 id** 补这个默认，不再整体覆盖已存在模型的勾选，用户的手动取消会保留。运行时生效值仍由 `src/index.ts` 的 `effectiveImageIds` / `withImageSelection` 从 `imageModelIds` 盖章为 `multimodal`，`imageSelectionExplicit` 仍保护用户显式取消。厂商核验表为没有平台标志的模型提供默认依据，显式 `supportsImages: false` 一票否决。
 >
 > 三层含义必须分清（这是本改动最核心的一条）：
 >

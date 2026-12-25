@@ -103,7 +103,7 @@ import { createLatestWins } from '../account-pool.ts'
 import { effectiveContextBudget } from '../catalog.ts'
 import { imageDefaultFor, nativeModalityOf } from '../native-modality.ts'
 import { defaultEffortFor, selectableEfforts } from '../default-effort.ts'
-import { selectPromoBadge, selectPromoMultiplier } from '../promo.ts'
+import { effectiveCreditMultiplier, selectPromoBadge } from '../promo.ts'
 import { busyIcon } from './busy-icon.tsx'
 import { promoBadgeColor, promoBadgeLabel, promoBadgeTooltip, uiLanguage } from './promo-badge.ts'
 import { inlineProbeReason } from './probe-reason.ts'
@@ -356,7 +356,7 @@ function promoChip(model: WorkBuddyWebModel): ReactElement | null {
  * readable `replace` discount wins; otherwise the catalog figure stands.
  */
 function effectiveRate(model: WorkBuddyWebModel): number | undefined {
-  return selectPromoMultiplier(model.promos, Date.now()) ?? model.creditMultiplier
+  return effectiveCreditMultiplier(model)
 }
 
 /** One region's unsaved model edits; switching tabs never drops these. */
@@ -2313,18 +2313,21 @@ function WorkBuddyCardBody({
         : visibleModels.filter(model => !freshIds.has(model.id))
       // Re-map the user's CURRENT enabled choices and context budgets onto the
       // fresh catalog by model id, so renames and additions never silently lose
-      // them. The IMAGE checkboxes are deliberately OVERWRITTEN with the
-      // VENDOR-VERIFIED default: only models documented natively multimodal are
-      // pre-checked (`imageDefaultFor`). NOT the platform's `supportsImages`
-      // flag — that one is true for nearly the whole roster, including
-      // text-only models, so it is not a capability answer. The user can still
-      // adjust the boxes before saving; only another refresh re-syncs.
+      // them. IMAGE checkboxes are NOT re-synced wholesale any more: by the
+      // user's rule ("新增模型或者勾选模型的时候，模型如果支持图片，则默认勾选
+      // 图片"), only NEW model ids get the default (`imageDefaultFor`, which now
+      // honours `supportsImages: true`), while existing models keep whatever
+      // the user ticked or unticked — a manual untick must survive a refresh.
       const stillEnabled = degraded === undefined
         ? [...activeEnabledIds].filter(id => freshIds.has(id))
         : [...activeEnabledIds]
-      const upstreamImages = fresh
-        .filter(model => imageDefaultFor(model))
-        .map(model => model.id)
+      const previousIds = new Set(visibleModels.map(model => model.id))
+      const carriedIds = degraded === undefined ? [] : carried.map(model => model.id)
+      const availableIds = new Set([...freshIds, ...carriedIds])
+      const nextImageIds = new Set([...activeImageIds].filter(id => availableIds.has(id)))
+      for (const model of fresh) {
+        if (!previousIds.has(model.id) && imageDefaultFor(model)) nextImageIds.add(model.id)
+      }
       const stillBudgets: Record<string, number> = {}
       for (const id of freshIds) {
         const budget = activeContextBudgets[id]
@@ -2345,7 +2348,7 @@ function WorkBuddyCardBody({
           // they are the upstream's offer, just not in this answer.
           models: [...fresh, ...carried],
           enabledIds: new Set(stillEnabled),
-          imageIds: new Set(upstreamImages),
+          imageIds: nextImageIds,
           // The `off` answers are CARRIED FORWARD, not re-synced from upstream:
           // they exist precisely because the upstream declaration is wrong for
           // these models (issue #34), so re-deriving them from a refresh would
@@ -2612,8 +2615,15 @@ function WorkBuddyCardBody({
   const toggleModel = (modelId: string): void => {
     editDraft(current => {
       const next = new Set(current.enabledIds)
-      if (!next.delete(modelId)) next.add(modelId)
-      return { ...current, enabledIds: next }
+      if (next.delete(modelId)) return { ...current, enabledIds: next }
+      // User rule: enabling a model pre-checks image input when that model
+      // supports images. A later manual untick in `toggleImage` sticks — this
+      // default only fires on the OFF→ON transition.
+      next.add(modelId)
+      const model = current.models.find(candidate => candidate.id === modelId)
+      const imageIds = new Set(current.imageIds)
+      if (model !== undefined && imageDefaultFor(model)) imageIds.add(modelId)
+      return { ...current, enabledIds: next, imageIds }
     })
   }
 

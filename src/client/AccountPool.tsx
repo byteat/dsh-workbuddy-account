@@ -57,6 +57,7 @@ import { readNdjson } from './ndjson.ts'
 import { inlineProbeReason } from './probe-reason.ts'
 import { probeAgeText, probeSourceText } from './probe-age.ts'
 import { PROBE_INPUT_TOKEN_CHOICES } from '../probe.ts'
+import { effectiveCreditMultiplier } from '../promo.ts'
 import {
   announcedBatchCount,
   draftBaseFor,
@@ -2990,15 +2991,16 @@ function renderSettings(input: {
                   t('row.poolTargetStaleOption', { model: active.targetModelId }))
               : null,
             // The catalog's own models, so a manual choice comes from something
-            // that exists. The multiplier rides in the label when upstream
-            // published one; the international catalog does not carry credits,
-            // so say "not provided" instead of inventing a price or implying free.
+            // that exists. The rate uses the same full-catalog + promotion rule
+            // as the model list; omit the number only when upstream published
+            // none, never inventing a price or implying free.
             ...(pool.catalog ?? []).map(model => h('option', {
               value: model.id,
               key: model.id,
-            }, model.creditMultiplier === undefined
-              ? `${model.name} · ${t('row.multiplierUnavailable')}`
-              : `${model.name} (x${model.creditMultiplier.toFixed(2)})`)),
+            }, (() => {
+              const rate = effectiveCreditMultiplier(model)
+              return rate === undefined ? model.name : `${model.name} (x${rate.toFixed(2)})`
+            })())),
           ),
         ),
       ),
