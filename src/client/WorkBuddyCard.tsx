@@ -4169,24 +4169,12 @@ function WorkBuddyCardBody({
                    now lives outside every panel it stays readable from all five
                    sections instead of disappearing with the first one. */}
               <p className="dsm-workbuddy-models-summary dsm-workbuddy-tab-hint">{t('row.tabHint')}</p>
-              {/* SHARED AREA — outside every tabpanel, so the sign-in/import
-                  tools and the two settings cards stay visible from all five
-                  sections and in the signed-out state. Only the unified
-                  settings surface hoists them here; the standalone page
-                  surface keeps its existing in-panel layout. */}
-              {settingsSurface ? (
-                <div className="dsm-workbuddy-shared-area" data-setting="sharedArea">
-                  {accountTools === undefined
-                    ? null
-                    : <div className="dsm-workbuddy-pool-tools">{accountTools}</div>}
-                  {generalSettingsSlot}
-                </div>
-              ) : null}
-              {/* THE CARD'S SECTIONS. Above them, the region pair is the
-                  SCOPE and the shared area holds account tools + settings,
-                  both outside every tabpanel and visible from all sections.
-                  「统计」(ledger) 与「SDK」是只读分栏：前者只读 Host
-                  每日写下的积分快照（不访问上游、不写盘），所以和「诊断」一样放在编辑类分栏之后。 */}
+              {/* THE CARD'S SECTIONS. The region pair above is the SCOPE;
+                  the shared area (sign-in tools + two settings cards) sits
+                  BELOW every tabpanel and outside all of them, so switching
+                  sections never hides it. 「统计」(ledger) 与「SDK」是只读分栏：
+                  前者只读 Host 每日写下的积分快照（不访问上游、不写盘），所以
+                  和「诊断」一样放在编辑类分栏之后。 */}
               {signedIn
                 ? <div className="dsm-workbuddy-panels" role="tablist" aria-label={t('row.panelAria')}>
                     <button
@@ -5406,6 +5394,21 @@ function WorkBuddyCardBody({
                     <div className="dsm-workbuddy-pool-tools">{accountTools}</div>
                   </div>
                 : null}
+              {/* SHARED AREA — below every tabpanel, outside all of them, so
+                  the sign-in/import tools and the two settings cards stay
+                  visible from all five sections and in the signed-out state.
+                  User-confirmed order: sections first, then 扫码登录 row,
+                  then 「通用设置」「分区设置」. Only the unified settings
+                  surface renders it here; the standalone page surface keeps
+                  its existing in-panel layout. */}
+              {settingsSurface ? (
+                <div className="dsm-workbuddy-shared-area" data-setting="sharedArea">
+                  {accountTools === undefined
+                    ? null
+                    : <div className="dsm-workbuddy-pool-tools">{accountTools}</div>}
+                  {generalSettingsSlot}
+                </div>
+              ) : null}
             </div>
           </CardBodyBoundary>
   )

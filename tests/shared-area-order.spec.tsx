@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 /**
- * User-confirmed layout: region pair → shared area (扫码登录/导出导入 row +
- * 「通用设置」「分区设置」 cards) → five section tabs & panels. The shared
- * area must stay visible from every tab and never be duplicated in a panel.
+ * User-confirmed layout: region pair → five section tabs & panels → shared
+ * area (扫码登录/导出导入 row + 「通用设置」「分区设置」 cards). The shared
+ * area must sit below every tabpanel, stay visible from every tab and never
+ * be duplicated in a panel.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { UnifiedSettingsPanel } from '../src/client/UnifiedSettingsPanel.tsx'
@@ -40,16 +41,16 @@ async function render() {
   return m
 }
 
-describe('shared area above the five section tabs', () => {
-  it('places sign-in tools and both settings cards before the tabs, outside every tabpanel', async () => {
+describe('shared area below the five section panels', () => {
+  it('places sign-in tools and both settings cards after all panels, outside every tabpanel', async () => {
     const m = await render()
     try {
       const shared = m.container.querySelector('[data-setting=sharedArea]')!
-      const tabs = m.container.querySelector('.dsm-workbuddy-panels')!
+      const panels = Array.from(m.container.querySelectorAll('[role=tabpanel]'))
       expect(shared).not.toBeNull()
-      expect(tabs).not.toBeNull()
-      expect(shared.compareDocumentPosition(tabs) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-      for (const panel of Array.from(m.container.querySelectorAll('[role=tabpanel]'))) {
+      expect(panels.length).toBeGreaterThan(0)
+      for (const panel of panels) {
+        expect(panel.compareDocumentPosition(shared) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
         expect(panel.contains(shared), 'shared area must not live inside a tabpanel').toBe(false)
       }
       const tools = shared.querySelector('.dsm-workbuddy-pool-tools')!

@@ -361,8 +361,8 @@ describe('the readout renders as preference lines, not as the pool heading\'s ex
 
   it('renders the hoisted 通用设置 slot in the shared area even when the Host reports no pool state', async () => {
     // On the unified settings page the slot carries CN gateway, icon style and
-    // every migrated control. It now lives in the shared area before the five
-    // section tabs, so an old Host without `pool` never drops it.
+    // every migrated control. It now lives in the shared area after all five
+    // section panels, so an old Host without `pool` never drops it.
     stubFetch(() => ({ body: usageOf('cn') }))
     const slot = h('div', { className: 'dswba-unified-general' }, 'hoisted-general')
     const m = await mount(WorkBuddyCard as never, {
