@@ -693,7 +693,7 @@ export const WORKBUDDY_CARD_CSS = `
  * pool; that warning moved up beside the region hint it belongs with, so the
  * line now had nothing above it to separate and only added a seam between the
  * section tabs and the first thing they contain. */
-.dsm-workbuddy-pool{display:flex;flex-direction:column;gap:12px;margin:0;padding:0 0 4px}
+.dsm-workbuddy-pool{display:flex;flex-direction:column;gap:8px;margin:0;padding:0 0 4px}
 /* The block's heading: title on the left, serving-account badge on the right.
  *
  * It used to hold a THIRD child — the credit-readout switch, slotted in between
@@ -1863,13 +1863,14 @@ export const WORKBUDDY_CARD_CSS = `
 .dswba-unified-workbuddy .dsm-btn-outline{background:transparent;color:inherit;border-color:var(--dswba-border)}
 .dswba-unified-workbuddy .dsm-btn:disabled{opacity:.55;cursor:not-allowed}
 .dswba-unified-workbuddy .dsm-workbuddy-pool-small-btn{padding:3px 10px;font-size:12px;min-height:24px;border-radius:8px}
-/* 统计行（截图「本区已计价 12 轮，共 0 积分」）→ 签到式柔和信息卡 */
-.dswba-unified-workbuddy .dsm-workbuddy-turn-credits{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0;padding:8px 10px;border:1px solid var(--dswba-border);border-radius:10px;background:var(--dswba-card);font-size:12.5px;line-height:1.45;color:inherit}
-.dswba-unified-workbuddy .dsm-workbuddy-turn-credits::before{content:"";width:6px;height:6px;border-radius:999px;background:var(--dswba-amber);flex:none}
+/* 本区已计价：五个分栏共享的一行纯文字，不要卡片边框/底色/圆点。
+   基础文字样式在上方 .dsm-workbuddy-turn-credits 已给出。 */
+.dswba-unified-workbuddy .dsm-workbuddy-turn-credits{margin:0 0 4px;padding:0;border:0;border-radius:0;background:transparent}
 .dswba-unified-workbuddy .dsm-workbuddy-turn-credits-last,
 .dswba-unified-workbuddy .dsm-workbuddy-turn-credits-unknown{color:var(--dswba-sub);font-size:12px}
-/* 账号池标题、提示与「使用哪个账号」下拉 */
-.dswba-unified-workbuddy .dsm-workbuddy-pool-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:0;padding:8px 10px;border:1px solid var(--dswba-border);border-radius:10px;background:var(--dswba-card)}
+/* 「账号池」是唯一的分区标题，不再包成与子卡平级的第二张卡片；
+   「本池包含的账号」作为它内部的一张子卡，样式与通用设置/分区设置一致。 */
+.dswba-unified-workbuddy .dsm-workbuddy-pool-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:0;padding:0;border:0;border-radius:0;background:transparent}
 .dswba-unified-workbuddy .dsm-workbuddy-pool-title{font-size:14px;font-weight:650}
 .dswba-unified-workbuddy .dsm-workbuddy-pool-hint,.dswba-unified-workbuddy .dsm-workbuddy-tab-hint,.dswba-unified-workbuddy .dsm-workbuddy-panel-note,.dswba-unified-workbuddy .dsm-workbuddy-hint{color:var(--dswba-sub);font-size:12px;line-height:1.55}
 .dswba-unified-workbuddy .dsm-workbuddy-pool-head-pick{gap:8px;font-size:12px}
@@ -1892,7 +1893,8 @@ export const WORKBUDDY_CARD_CSS = `
 .dswba-unified-workbuddy .dsm-workbuddy-pool-set-copy span{color:var(--dswba-sub)}
 /* 账号卡片列表与成员行 */
 .dswba-unified-workbuddy .dsm-workbuddy-pool-members,.dswba-unified-workbuddy .dsm-workbuddy-pool-table{border:1px solid var(--dswba-border);border-radius:13px;background:var(--dswba-card);overflow:hidden}
-.dswba-unified-workbuddy .dsm-workbuddy-pool-members-head{padding:8px 10px;background:var(--dswba-card-strong)}
+.dswba-unified-workbuddy .dsm-workbuddy-pool-members{border-radius:12px}
+.dswba-unified-workbuddy .dsm-workbuddy-pool-members-head{padding:8px 10px;background:var(--dswba-card-strong);border-bottom:1px solid var(--dswba-border-soft)}
 .dswba-unified-workbuddy .dsm-workbuddy-pool-row{padding:8px 10px;border-top-color:var(--dswba-border-soft)}
 .dswba-unified-workbuddy .dsm-workbuddy-pool-current-badge,.dswba-unified-workbuddy .dsm-workbuddy-pool-modebar-state,.dswba-unified-workbuddy .dsm-workbuddy-pool-benefit-tag{border-radius:999px;border-color:var(--dswba-border);background:var(--dswba-card-strong);color:var(--dswba-sub)}
 .dswba-unified-workbuddy .dsm-workbuddy-pool-tools{border-color:var(--dswba-border);border-radius:12px;background:var(--dswba-card)}

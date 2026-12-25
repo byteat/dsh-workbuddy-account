@@ -4221,6 +4221,47 @@ function WorkBuddyCardBody({
                   </div>
                 : null}
 
+              {/* ISSUE #320: what THIS region's turns have cost, shared by all
+                  five sections. It sits right AFTER the section tabs and OUTSIDE
+                  every tabpanel so switching tabs never hides the spend summary.
+                  Rendered only when the Host reports it, so an older Host shows
+                  an unmodified card. A turn the upstream did not price is
+                  COUNTED separately rather than folded into the average — a
+                  total that silently skipped them would look exact and be wrong. */}
+              {status.status !== 'signed-in'
+                || status.turnCredits === undefined
+                || (status.turnCredits.turns === 0 && status.turnCredits.unknownTurns === 0)
+                ? null
+                : <p className="dsm-workbuddy-turn-credits" role="status">
+                    {/* HIDDEN only when there is genuinely nothing to say.
+                        Review caught the first version hiding this whole row
+                        whenever `turns === 0` — which is exactly the case
+                        `unknownTurns` exists for: a region where the upstream
+                        never prices a turn. The user then saw no row at all and
+                        concluded the feature did not exist, instead of learning
+                        that N turns went unpriced. */}
+                    {status.turnCredits.turns === 0
+                      ? null
+                      : t('row.turnCredits', {
+                          total: formatSpent(status.turnCredits.total),
+                          turns: status.turnCredits.turns,
+                        })}
+                    {/* NOT "本轮". `last` is the most recent turn that WAS
+                        priced, so after an unpriced turn it is older than the
+                        current one — saying "this turn" would be a factual
+                        error about money. Review caught this. */}
+                    {status.turnCredits.last === undefined
+                      ? null
+                      : <span className="dsm-workbuddy-turn-credits-last">
+                          {t('row.turnCreditsLast', { last: formatSpent(status.turnCredits.last) })}
+                        </span>}
+                    {status.turnCredits.unknownTurns === 0
+                      ? null
+                      : <span className="dsm-workbuddy-turn-credits-unknown">
+                          {t('row.turnCreditsUnknown', { count: formatNumber(status.turnCredits.unknownTurns) })}
+                        </span>}
+                  </p>}
+
               {/* ACCOUNTS — the default section: the account pool, the two
                   credit switches, and every notice about the credential, all at
                   the top instead of three screens down a single column. */}
@@ -4361,47 +4402,6 @@ function WorkBuddyCardBody({
                         </p>}
                     {status.refreshError === undefined ? null
                       : <p className="dsm-workbuddy-usage-error" role="alert">{t('row.requestFailedHint', { message: status.refreshError })}</p>}
-                    {/* ISSUE #320: what THIS region's turns have cost. Users
-                        asked to see the spend per turn instead of only the
-                        account's running balance, which moves for reasons the
-                        card cannot attribute (other devices, check-ins).
-                        Rendered only when the Host reports it, so an older Host
-                        shows an unmodified card. A turn the upstream did not
-                        price is COUNTED separately rather than folded into the
-                        average — a total that silently skipped them would look
-                        exact and be wrong. */}
-                    {status.turnCredits === undefined
-                      || (status.turnCredits.turns === 0 && status.turnCredits.unknownTurns === 0)
-                      ? null
-                      : <p className="dsm-workbuddy-turn-credits" role="status">
-                          {/* HIDDEN only when there is genuinely nothing to say.
-                              Review caught the first version hiding this whole
-                              row whenever `turns === 0` — which is exactly the
-                              case `unknownTurns` exists for: a region where the
-                              upstream never prices a turn. The user then saw no
-                              row at all and concluded the feature did not exist,
-                              instead of learning that N turns went unpriced. */}
-                          {status.turnCredits.turns === 0
-                            ? null
-                            : t('row.turnCredits', {
-                                total: formatSpent(status.turnCredits.total),
-                                turns: status.turnCredits.turns,
-                              })}
-                          {/* NOT "本轮". `last` is the most recent turn that WAS
-                              priced, so after an unpriced turn it is older than
-                              the current one — saying "this turn" would be a
-                              factual error about money. Review caught this. */}
-                          {status.turnCredits.last === undefined
-                            ? null
-                            : <span className="dsm-workbuddy-turn-credits-last">
-                                {t('row.turnCreditsLast', { last: formatSpent(status.turnCredits.last) })}
-                              </span>}
-                          {status.turnCredits.unknownTurns === 0
-                            ? null
-                            : <span className="dsm-workbuddy-turn-credits-unknown">
-                                {t('row.turnCreditsUnknown', { count: formatNumber(status.turnCredits.unknownTurns) })}
-                              </span>}
-                        </p>}
                     {/* The account pool. Rendered only when the Host reports
                         pool state, so an older Host shows an unmodified card.
                         It owns the rotation-vs-manual conflict: while rotation

@@ -1611,8 +1611,49 @@ export function AccountPool(props: AccountPoolProps): ReturnType<typeof h> | nul
           hint: t('row.veilHintList'),
         })
       : null,
-    // 「本池包含的账号」 sits ABOVE the 「账号池」 card: membership, batch
-    // actions and the account table are the primary working area.
+    // The header is the title plus ONE answer to "who is serving?".
+    //
+    // The subtitle ("4 accounts in this region · target model X") and the
+    // paragraph beside the badge are both GONE. Neither was wrong, but both
+    // stated things the rest of the block already shows: the account count is
+    // the member table's row count, and the target model is the value of the
+    // 「target test model」 control right below — including where that value came
+    // from. Two extra lines of prose above the first control is a lot of reading
+    // before anything can be acted on.
+    h('div', { className: 'dsm-workbuddy-pool-head' },
+      h('h3', { className: 'dsm-workbuddy-pool-title' }, t('row.poolTitle')),
+      // The free-model quota caveat, in the gap beside the heading (moved here
+      // on request; before that it sat under the region pair, and briefly above
+      // the model list).
+      //
+      // WHY BESIDE THE HEADING. It is a CAVEAT that applies to the whole tab —
+      // every account below serves the same gateways, so the limit is a property
+      // of the panel rather than of one row, one account or one model. Sitting
+      // on the heading's own line makes it read as a note ON this section
+      // instead of as a paragraph that interrupts whatever follows it. It is the
+      // space that was empty anyway: the heading is short and the serving-account
+      // badge is pushed to the right edge.
+      //
+      // BOLD, and deliberately not an error banner: it corrects the assumption
+      // that ×0 means unlimited (issue #56), and the behaviour it states is
+      // normal product behaviour rather than a failure.
+      h('p', { className: 'dsm-workbuddy-free-quota-warn' }, t('row.tabFreeQuotaWarn')),
+      // One slot, not two. With the pool off this is the picker — the name is
+      // there because the control carries it, so a badge repeating it would be
+      // the same fact twice in one row of pixels. With the pool on there is
+      // nothing to pick, so the slot falls back to the badge: the pool's whole
+      // job is deciding who gets billed, and a row tint alone answers "who is it
+      // right now" only for someone already looking.
+      manualPicker !== null
+        ? manualPicker
+        : currentName === undefined
+          ? null
+          : h('span', { className: 'dsm-workbuddy-pool-current-badge' },
+              t('row.poolCurrentHeader', { account: currentName })),
+    ),
+
+    // 「本池包含的账号」 is a nested sub-card under the 「账号池」 heading:
+    // membership, batch actions and the account table are the primary working area.
     h('div', { className: 'dsm-workbuddy-pool-members' },
       h('div', { className: 'dsm-workbuddy-pool-members-head' },
         h('div', null,
@@ -1934,47 +1975,6 @@ export function AccountPool(props: AccountPoolProps): ReturnType<typeof h> | nul
       dirty && !sameIds(active.memberAccountIds, saved.memberAccountIds)
         ? h('p', { className: 'dsm-workbuddy-pool-dirty' }, t('row.poolUnsavedMembers'))
         : null,
-    ),
-
-    // The header is the title plus ONE answer to "who is serving?".
-    //
-    // The subtitle ("4 accounts in this region · target model X") and the
-    // paragraph beside the badge are both GONE. Neither was wrong, but both
-    // stated things the rest of the block already shows: the account count is
-    // the member table's row count, and the target model is the value of the
-    // 「target test model」 control right below — including where that value came
-    // from. Two extra lines of prose above the first control is a lot of reading
-    // before anything can be acted on.
-    h('div', { className: 'dsm-workbuddy-pool-head' },
-      h('h3', { className: 'dsm-workbuddy-pool-title' }, t('row.poolTitle')),
-      // The free-model quota caveat, in the gap beside the heading (moved here
-      // on request; before that it sat under the region pair, and briefly above
-      // the model list).
-      //
-      // WHY BESIDE THE HEADING. It is a CAVEAT that applies to the whole tab —
-      // every account below serves the same gateways, so the limit is a property
-      // of the panel rather than of one row, one account or one model. Sitting
-      // on the heading's own line makes it read as a note ON this section
-      // instead of as a paragraph that interrupts whatever follows it. It is the
-      // space that was empty anyway: the heading is short and the serving-account
-      // badge is pushed to the right edge.
-      //
-      // BOLD, and deliberately not an error banner: it corrects the assumption
-      // that ×0 means unlimited (issue #56), and the behaviour it states is
-      // normal product behaviour rather than a failure.
-      h('p', { className: 'dsm-workbuddy-free-quota-warn' }, t('row.tabFreeQuotaWarn')),
-      // One slot, not two. With the pool off this is the picker — the name is
-      // there because the control carries it, so a badge repeating it would be
-      // the same fact twice in one row of pixels. With the pool on there is
-      // nothing to pick, so the slot falls back to the badge: the pool's whole
-      // job is deciding who gets billed, and a row tint alone answers "who is it
-      // right now" only for someone already looking.
-      manualPicker !== null
-        ? manualPicker
-        : currentName === undefined
-          ? null
-          : h('span', { className: 'dsm-workbuddy-pool-current-badge' },
-              t('row.poolCurrentHeader', { account: currentName })),
     ),
 
     // The mode switch, FIRST.

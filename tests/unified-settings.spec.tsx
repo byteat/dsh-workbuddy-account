@@ -662,8 +662,7 @@ describe('the redesigned single settings page', () => {
     expect(start).toBeGreaterThan(css.indexOf(seriesMarker))
     const overrides = css.slice(start)
     for (const expected of [
-      '.dswba-unified-workbuddy .dsm-workbuddy-turn-credits{',
-      '.dswba-unified-workbuddy .dsm-workbuddy-turn-credits::before{',
+      '.dswba-unified-workbuddy .dsm-workbuddy-turn-credits{margin:0 0 4px;padding:0;border:0;border-radius:0;background:transparent}',
       '.dswba-unified-workbuddy .dsm-workbuddy-pool-head{',
       '.dswba-unified-workbuddy .dsm-workbuddy-pool-account-select{',
       '.dswba-unified-workbuddy .dsm-workbuddy-usage .dsm-workbuddy-pool-settings.dsm-workbuddy-pool-modebar{',
@@ -722,17 +721,25 @@ describe('the redesigned single settings page', () => {
     expect(source).not.toMatch(/setInterval\([^)]*checkin/i)
   })
 
-  it('puts 「本池包含的账号」 above the 「账号池」 card', async () => {
+  it('puts 「账号池」 h3 before its nested 「本池包含的账号」 h4', async () => {
     const { m } = await mountUnified()
+    try {
     const pool = m.container.querySelector('.dsm-workbuddy-pool')!
     const children = Array.from(pool.children)
     const members = children.findIndex(node => node.classList.contains('dsm-workbuddy-pool-members'))
     const head = children.findIndex(node => node.classList.contains('dsm-workbuddy-pool-head'))
     expect(members).toBeGreaterThanOrEqual(0)
     expect(head).toBeGreaterThanOrEqual(0)
-    expect(members).toBeLessThan(head)
+    expect(head).toBeLessThan(members)
+    const h3 = pool.querySelector<HTMLHeadingElement>('h3.dsm-workbuddy-pool-title')!
+    const h4 = pool.querySelector<HTMLHeadingElement>('h4.dsm-workbuddy-pool-members-title')!
+    expect(h3).not.toBeNull()
+    expect(h4).not.toBeNull()
+    expect(h3.compareDocumentPosition(h4) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(m.container.textContent).toContain('row.poolMembersTitle')
+    } finally {
     await m.unmount()
+    }
   })
 
   it('removes the per-region 「国际版账号 N 个」 card', async () => {
