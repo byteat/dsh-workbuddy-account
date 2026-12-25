@@ -10,11 +10,11 @@
  *   - the daily auto check-in switch row;
  *   - the four summary cards (combined totals with a per-region breakdown);
  *   - the "refresh status" button (refreshes both regions in one click);
- *   - the "通用设置" (general settings) card: shared keys only, with one row
- *     per setting applying to both regions;
- *   - the "分区设置" (regional settings) card: region-scoped keys with 国内版 /
- *     国际版 labels on each row. Both cards sit inside the account card, right
- *     above the collapsed ordering rules.
+ *   - the shared area below all five section panels: the 扫码登录/导出导入
+ *     row, the "通用设置" card (shared keys only), and the "分区设置" card
+ *     (region-scoped keys with 国内版 / 国际版 labels on each row).
+ *   - the "可用积分合计" total auto-refreshes from `/usage` credits read and
+ *     a pollIntervalMs-throttled backstop, without pressing 「刷新状态」.
  *
  * What stays PER REGION (selected with the region tabs):
  *   - the account list and pool controls (check-in history itself is ONE merged
@@ -41,6 +41,7 @@ import {
 } from './GlobalCheckinPanel.tsx'
 import {
   WORKBUDDY_GITHUB_URL, WORKBUDDY_REGIONS, WORKBUDDY_USAGE_PATH,
+  WORKBUDDY_DEFAULT_POLL_INTERVAL_MS, WORKBUDDY_POLL_INTERVALS_MS,
   type WorkBuddyWebRegion, type WorkBuddyWebUsage,
 } from '../status-paths.ts'
 import { resolveRequestUrl } from './request-url.ts'
@@ -116,6 +117,29 @@ const EMPTY_SUMMARY = {
   availableCredits: 0, availableCreditsKnown: 0,
 }
 
+/**
+ * Credit balances `/usage` already read from the SAME upstream billing route
+ * as `global-checkin`'s `readBalance`. Forwarding them to the check-in engine
+ * keeps 「可用积分合计」 fresh with ZERO extra upstream requests.
+ *
+ * Absent `credits` means the balance was not measured — never coerce to 0.
+ */
+function observedCreditsOf(usage: WorkBuddyWebUsage | undefined): { accountId: string, availableCredits: number }[] {
+  if (usage === undefined || usage.status !== 'signed-in') return []
+  const byAccount = new Map<string, number>()
+  for (const row of usage.pool?.accounts ?? []) {
+    if (typeof row.credits === 'number' && Number.isFinite(row.credits)) {
+      byAccount.set(row.accountId, row.credits)
+    }
+  }
+  // The selected account's `credits` is the live read of this document;
+  // prefer it over a possibly older cached pool measurement.
+  if (usage.credits !== undefined && Number.isFinite(usage.credits.total)) {
+    byAccount.set(usage.accountId, usage.credits.total)
+  }
+  return Array.from(byAccount, ([accountId, availableCredits]) => ({ accountId, availableCredits }))
+}
+
 export function UnifiedSettingsPanel(props: UnifiedSettingsPanelProps) {
   const { t, checkinT, settingsScope, surface } = props
   const ct = useMemo(() => {
@@ -131,6 +155,42 @@ export function UnifiedSettingsPanel(props: UnifiedSettingsPanelProps) {
   const onUsageSnapshot = useCallback((usage: WorkBuddyWebUsage | undefined) => {
     if (usage !== undefined) setUsageByRegion(previous => ({ ...previous, [regionRef.current]: usage }))
   }, [])
+  // The check-in summary's `availableCredits` lives in the check-in engine's
+  // persisted cache, which used to move only on manual 「刷新状态」 or a daily
+  // check-in. `/usage` (and its pollIntervalMs cadence) already reads the same
+  // upstream billing figures, so feed those into the engine and let the 15s
+  // `/state` poll pick them up — no extra upstream call for the active region.
+  const pollIntervalMs = (() => {
+    const raw = usageByRegion.cn && 'pollIntervalMs' in usageByRegion.cn
+      ? usageByRegion.cn.pollIntervalMs
+      : usageByRegion.global && 'pollIntervalMs' in usageByRegion.global
+        ? usageByRegion.global.pollIntervalMs
+        : undefined
+    return typeof raw === 'number' && WORKBUDDY_POLL_INTERVALS_MS.includes(raw)
+      ? raw : WORKBUDDY_DEFAULT_POLL_INTERVAL_MS
+  })()
+  const lastPostedBalance = useRef(new Map<string, number>())
+  useEffect(() => {
+    for (const target of WORKBUDDY_REGIONS) {
+      const entries = observedCreditsOf(usageByRegion[target])
+      if (entries.length === 0) continue
+      const changed = entries.filter(entry =>
+        lastPostedBalance.current.get(`${target}:${entry.accountId}`) !== entry.availableCredits)
+      if (changed.length === 0) continue
+      for (const entry of changed) lastPostedBalance.current.set(`${target}:${entry.accountId}`, entry.availableCredits)
+      const atMs = Date.now()
+      void request(withRegion(API.balances, target), {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ entries: changed.map(entry => ({ ...entry, atMs })) }),
+      }).then(body => {
+        if (body && body.state && body.state.plugin) {
+          setStates(previous => ({ ...previous, [target]: body.state }))
+        }
+      }).catch(() => {
+        for (const entry of changed) lastPostedBalance.current.delete(`${target}:${entry.accountId}`)
+      })
+    }
+  }, [usageByRegion])
   // The target-model dropdowns need BOTH regions' full `models` (with
   // `creditMultiplier` and `promos`), not the trimmed `pool.catalog` and not
   // just whichever tab the card happens to be showing. Fill any missing region
@@ -184,6 +244,36 @@ export function UnifiedSettingsPanel(props: UnifiedSettingsPanelProps) {
     }, 15000)
     return () => { alive = false; clearInterval(timer) }
   }, [loadCheckin])
+
+  const busyRef = useRef('')
+  const statesRef = useRef(states)
+  useEffect(() => { busyRef.current = busy }, [busy])
+  useEffect(() => { statesRef.current = states }, [states])
+  const creditRefreshInFlight = useRef(false)
+  const autoRefreshCredits = useCallback(async () => {
+    if (busyRef.current !== '' || creditRefreshInFlight.current) return
+    if (typeof document !== 'undefined' && document.hidden) return
+    if (statesRef.current.cn?.scheduler?.running || statesRef.current.global?.scheduler?.running) return
+    creditRefreshInFlight.current = true
+    try {
+      // `freshWindowMs` lets the engine skip accounts whose balance /usage
+      // already read within this cadence; only accounts nobody measured
+      // recently (e.g. the other region) pay one read-only billing query.
+      await request(withRegion(API.refresh, 'all'), {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ freshWindowMs: pollIntervalMs }),
+      })
+      await loadCheckin(true)
+    } catch { /* keep the last known total; the next tick retries */ }
+    finally { creditRefreshInFlight.current = false }
+  }, [loadCheckin, pollIntervalMs])
+  useEffect(() => {
+    // Delay the first backstop pass so the mount-time /usage reads can land
+    // and populate the engine cache before any upstream refresh is considered.
+    const first = setTimeout(() => { void autoRefreshCredits() }, Math.min(3_000, pollIntervalMs))
+    const timer = setInterval(() => { void autoRefreshCredits() }, pollIntervalMs)
+    return () => { clearTimeout(first); clearInterval(timer) }
+  }, [autoRefreshCredits, pollIntervalMs])
 
   const runAction = useCallback(
     async (kind: 'checkin' | 'refresh' | 'settings' | 'clearHistory', payload: Record<string, unknown>, busyKey: string) => {

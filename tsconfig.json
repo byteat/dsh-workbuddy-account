@@ -77,6 +77,7 @@
     "tests/pool-head-and-region-badges.spec.tsx",
     "tests/settings-visual-alignment.spec.tsx",
     "tests/shared-area-order.spec.tsx",
+    "tests/available-credits-auto-refresh.spec.tsx",
     "tests/image-model-picker.spec.tsx",
     "tests/model-label-diagnostics.spec.ts",
     "tests/plugin-icon.spec.tsx",

@@ -17,6 +17,7 @@ const API = {
   state: "plugins/dsh-workbuddy-account/global-checkin/state",
   checkin: "plugins/dsh-workbuddy-account/global-checkin/checkin",
   refresh: "plugins/dsh-workbuddy-account/global-checkin/refresh",
+  balances: "plugins/dsh-workbuddy-account/global-checkin/balances",
   settings: "plugins/dsh-workbuddy-account/global-checkin/settings",
   clearHistory: "plugins/dsh-workbuddy-account/global-checkin/clear-history",
 };

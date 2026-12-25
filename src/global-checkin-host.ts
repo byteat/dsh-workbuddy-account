@@ -73,6 +73,7 @@ export const GLOBAL_CHECKIN_ROUTES = Object.freeze({
   state: `${GLOBAL_CHECKIN_BASE_PATH}/state`,
   checkin: `${GLOBAL_CHECKIN_BASE_PATH}/checkin`,
   refresh: `${GLOBAL_CHECKIN_BASE_PATH}/refresh`,
+  balances: `${GLOBAL_CHECKIN_BASE_PATH}/balances`,
   settings: `${GLOBAL_CHECKIN_BASE_PATH}/settings`,
   clearHistory: `${GLOBAL_CHECKIN_BASE_PATH}/clear-history`,
 })
@@ -300,7 +301,7 @@ export function createGlobalCheckinTool(
   }
 }
 
-/** Register the six loopback-only settings routes for「WorkBuddy Ai签到」. */
+/** Register the loopback-only settings routes for「WorkBuddy Ai签到」. */
 export function registerGlobalCheckinRoutes(
   webCtx: { webServer: { register(route: unknown): () => void }, effect(fn: () => () => void, label?: string): () => void },
   selector: EngineSelector,
@@ -379,10 +380,12 @@ export function registerGlobalCheckinRoutes(
     }
     const accountId = typeof body['accountId'] === 'string' && body['accountId'].trim() !== ''
       ? body['accountId'].trim() : undefined
+    const freshWindowMs = typeof body['freshWindowMs'] === 'number' && Number.isFinite(body['freshWindowMs'])
+      ? Math.max(0, Math.min(24 * 3_600_000, body['freshWindowMs'])) : 0
     if (isAllRegions(req.url) && accountId === undefined) {
       const engines = enginesOf(selector)
       const results = []
-      for (const target of engines) results.push(await target.refreshStatuses({}))
+      for (const target of engines) results.push(await target.refreshStatuses({ freshWindowMs }))
       return json(res, 200, {
         ok: true,
         run: mergeRuns(results.map(r => r.run)),
@@ -390,13 +393,39 @@ export function registerGlobalCheckinRoutes(
       })
     }
     const engine = engineFor(req)
-    const result = await engine.refreshStatuses({ accountId })
+    const result = await engine.refreshStatuses({ accountId, freshWindowMs })
     if (!result.ok) {
       return json(res, result.busy ? 409 : result.code === 'NOT_FOUND' ? 404 : 400, {
         ...result, state: await engine.getState(),
       })
     }
     json(res, 200, { ...result, state: await engine.getState() })
+  })
+  raw({ path: GLOBAL_CHECKIN_ROUTES.balances, method: 'POST' }, async (req, res) => {
+    const body = await readJsonBody(req)
+    const entries = body['entries']
+    if (!Array.isArray(entries) || entries.length > 200) {
+      return json(res, 400, { ok: false, error: 'entries 必须是长度不超过 200 的数组' })
+    }
+    const clean: { accountId: string, availableCredits: number, atMs?: number }[] = []
+    for (const item of entries) {
+      if (item === null || typeof item !== 'object' || Array.isArray(item)) {
+        return json(res, 400, { ok: false, error: 'entries 元素必须是对象' })
+      }
+      const row = item as Record<string, unknown>
+      const id = typeof row['accountId'] === 'string' ? row['accountId'].trim() : ''
+      const credits = Number(row['availableCredits'])
+      if (id === '' || !Number.isFinite(credits)) {
+        return json(res, 400, { ok: false, error: 'entries 元素必须包含 accountId 与有限 availableCredits' })
+      }
+      clean.push({
+        accountId: id, availableCredits: credits,
+        ...typeof row['atMs'] === 'number' && Number.isFinite(row['atMs']) ? { atMs: row['atMs'] } : {},
+      })
+    }
+    const engine = engineFor(req)
+    const result = await engine.syncBalances(clean)
+    json(res, 200, { ok: true, updated: result.updated, state: await engine.getState() })
   })
   raw({ path: GLOBAL_CHECKIN_ROUTES.settings, method: 'POST' }, async (req, res) => {
     const engine = engineFor(req)

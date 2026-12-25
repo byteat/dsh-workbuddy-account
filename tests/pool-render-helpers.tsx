@@ -206,6 +206,7 @@ export function stubFetch(
       ok: status < 400,
       status,
       headers: { get: (name: string) => name.toLowerCase() === 'content-type' ? contentType : null },
+      text: async () => text,
       json: async () => JSON.parse(text) as unknown,
       body: new ReadableStream<Uint8Array>({
         start(controller) {

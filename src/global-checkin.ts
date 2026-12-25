@@ -569,7 +569,9 @@ export interface GlobalCheckinEngine {
   /** Clear persisted run history (`state.history = []` on disk), without touching cache/settings. */
   clearHistory(): Promise<{ ok: true }>
   runCheckin(input?: { accountId?: string | undefined, accountIds?: readonly string[] | undefined, trigger?: string }): Promise<{ ok: boolean, busy?: boolean, code?: string, error?: string, run?: GlobalCheckinRun }>
-  refreshStatuses(input?: { accountId?: string | undefined }): Promise<{ ok: boolean, busy?: boolean, code?: string, error?: string, run?: GlobalCheckinRun }>
+  refreshStatuses(input?: { accountId?: string | undefined, freshWindowMs?: number | undefined }): Promise<{ ok: boolean, busy?: boolean, code?: string, error?: string, run?: GlobalCheckinRun }>
+  /** Fold credit balances already read by /usage into persisted cache, without any upstream call. */
+  syncBalances(entries: readonly GlobalCheckinObservedBalance[]): Promise<{ updated: number }>
   tick(): Promise<SchedulerDecision | null>
   startScheduler(): void
   stopScheduler(): void
@@ -580,6 +582,13 @@ export interface GlobalCheckinEngine {
   _state(): GlobalCheckinStateDoc
   /** Replace the in-memory state (used by full-export restore) and persist it. */
   restoreState(doc: GlobalCheckinStateDoc): Promise<void>
+}
+
+/** A balance observed elsewhere on the same Host (e.g. `/usage` credits read). */
+export interface GlobalCheckinObservedBalance {
+  accountId: string
+  availableCredits: number
+  atMs?: number
 }
 
 /**
@@ -809,13 +818,23 @@ export function createGlobalCheckinEngine(deps: GlobalCheckinEngineDeps): Global
     }
   }
 
-  const refreshOne = async (account: GlobalCheckinAccount): Promise<GlobalCheckinRow> => {
+  const refreshOne = async (account: GlobalCheckinAccount, freshWindowMs = 0): Promise<GlobalCheckinRow> => {
     const atMs = now()
     const base = { accountId: account.id, accountName: account.name, atMs }
     const credential = await credentialFor(account.id)
     if (credential === undefined) return { ...base, status: 'failed', code: 'NOT_FOUND', message: '未找到该账号的凭据' }
     const cached = state.cache[account.id] ?? undefined
     if (checkedOnDay(cached, localDayKey(atMs))) {
+      // An auto-refresh that lands inside the fresh window reuses a balance
+      // already read by /usage instead of paying for the same upstream query
+      // twice. Manual refresh passes freshWindowMs=0 and always re-reads.
+      if (freshWindowMs > 0 && Number.isFinite(cached?.availableCredits)
+        && atMs - (Number(cached?.balanceAtMs) || 0) < freshWindowMs) {
+        return {
+          ...base, status: 'ok', balanceOnly: true,
+          availableCredits: Number(cached?.availableCredits),
+        }
+      }
       return { ...base, status: 'ok', balanceOnly: true, ...await readBalance(credential) }
     }
     try {
@@ -832,6 +851,7 @@ export function createGlobalCheckinEngine(deps: GlobalCheckinEngineDeps): Global
     targets: GlobalCheckinAccount[],
     kind: 'checkin' | 'refresh',
     onRow: (row: GlobalCheckinRow) => void,
+    freshWindowMs = 0,
   ): Promise<GlobalCheckinRun> => {
     const rows: GlobalCheckinRow[] = []
     let issued = 0
@@ -847,7 +867,7 @@ export function createGlobalCheckinEngine(deps: GlobalCheckinEngineDeps): Global
       }
       if (issued > 0) await wait(spacingFor(account.id, state.settings.minSpacingMs))
       issued += 1
-      const row = kind === 'checkin' ? await checkinOne(account) : await refreshOne(account)
+      const row = kind === 'checkin' ? await checkinOne(account) : await refreshOne(account, freshWindowMs)
       rows.push(row)
       onRow(row)
     }
@@ -1034,9 +1054,10 @@ export function createGlobalCheckinEngine(deps: GlobalCheckinEngineDeps): Global
     }
   }
 
-  const refreshStatuses = async (input: { accountId?: string | undefined } = {}) => {
+  const refreshStatuses = async (input: { accountId?: string | undefined, freshWindowMs?: number | undefined } = {}) => {
     await ensureLoaded()
     const accountId = typeof input.accountId === 'string' && input.accountId !== '' ? input.accountId : undefined
+    const freshWindowMs = Math.max(0, Math.min(24 * 3_600_000, Number(input.freshWindowMs) || 0))
     if (running !== null) return { ok: false, busy: true, error: '已有签到或刷新任务正在运行，请稍候' }
     const work = (async () => {
       const lock = await withRunLock(async () => {
@@ -1046,7 +1067,7 @@ export function createGlobalCheckinEngine(deps: GlobalCheckinEngineDeps): Global
           targets = targets.filter(a => a.id === accountId)
           if (targets.length === 0) return { ok: false, code: 'NOT_FOUND', error: '未找到该账号' }
         }
-        const record = await runRows(targets, 'refresh', row => applyRowToCache(row))
+        const record = await runRows(targets, 'refresh', row => applyRowToCache(row), freshWindowMs)
         record.scope = accountId ? 'account' : 'all'
         await persist()
         return { ok: true, run: record }
@@ -1138,6 +1159,36 @@ export function createGlobalCheckinEngine(deps: GlobalCheckinEngineDeps): Global
 
   return {
     getState, updateSettings, clearHistory, runCheckin, refreshStatuses, tick,
+    syncBalances: async (entries) => {
+      await ensureLoaded()
+      const atMs = now()
+      const { accounts } = await accountsNow()
+      const known = new Map(accounts.map(account => [account.id, account.name]))
+      let updated = 0
+      for (const entry of entries) {
+        if (entry === null || typeof entry !== 'object') continue
+        const id = typeof entry.accountId === 'string' ? entry.accountId : ''
+        const credits = Number(entry.availableCredits)
+        const cached = state.cache[id]
+        if (id === '' || !Number.isFinite(credits) || (cached === undefined && !known.has(id))) continue
+        const entryAtMs = Number.isFinite(Number(entry.atMs)) ? Number(entry.atMs) : atMs
+        // Never let a late /usage answer roll back a balance that was read
+        // later (e.g. by an explicit refresh or a daily check-in claim).
+        if (cached !== undefined && entryAtMs < (Number(cached.balanceAtMs) || 0)) continue
+        const rounded = Math.round(credits)
+        if (cached?.availableCredits === rounded && cached.balanceAtMs === entryAtMs) continue
+        const name = cached === undefined ? known.get(id) : undefined
+        state.cache[id] = {
+          ...cached,
+          ...name === undefined ? {} : { name },
+          availableCredits: rounded,
+          balanceAtMs: entryAtMs,
+        }
+        updated += 1
+      }
+      if (updated > 0) await persist()
+      return { updated }
+    },
     startScheduler, stopScheduler, doctor,
     shouldSchedule: async () => {
       await ensureLoaded()
