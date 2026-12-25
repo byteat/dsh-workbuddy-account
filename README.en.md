@@ -317,7 +317,7 @@ dsh plugin --profile desktop add github:byteat/dsh-workbuddy-account
 Or install the prebuilt tarball from the GitHub Release `.tgz` asset:
 
 ```sh
-dsh plugin --profile desktop add https://github.com/byteat/dsh-workbuddy-account/releases/download/v1.0.5/dsh-workbuddy-account-1.0.5.tgz
+dsh plugin --profile desktop add https://github.com/byteat/dsh-workbuddy-account/releases/download/v1.0.6/dsh-workbuddy-account-1.0.6.tgz
 ```
 
 > This plugin is distributed via GitHub Release prebuilt `.tgz` tarballs and is not published to npm.
@@ -326,13 +326,13 @@ Restart the DSH process after install/update/uninstall.
 
 Once installed, the configuration lives in the **WorkBuddy page of the Settings panel's left-hand navigation** — one configuration keeps exactly one editing entry.
 
-> **To install a known version right away, use its exact Release `.tgz` URL** rather than a floating package spec. Release tarballs are served straight from GitHub Releases (`https://github.com/byteat/dsh-workbuddy-account/releases/download/v1.0.5/dsh-workbuddy-account-1.0.5.tgz`), so there is no registry release-age lag on the `.tgz` asset itself. All historical releases remain available.
+> **To install a known version right away, use its exact Release `.tgz` URL** rather than a floating package spec. Release tarballs are served straight from GitHub Releases (`https://github.com/byteat/dsh-workbuddy-account/releases/download/v1.0.6/dsh-workbuddy-account-1.0.6.tgz`), so there is no registry release-age lag on the `.tgz` asset itself. All historical releases remain available.
 
 The plugin also runs under **Web** and **TUI**; pick the command matching your profile:
 
 ```sh
-dsh plugin --profile web add https://github.com/byteat/dsh-workbuddy-account/releases/download/v1.0.5/dsh-workbuddy-account-1.0.5.tgz     # Web
-dsh plugin --profile dsh-tui add https://github.com/byteat/dsh-workbuddy-account/releases/download/v1.0.5/dsh-workbuddy-account-1.0.5.tgz  # TUI
+dsh plugin --profile web add https://github.com/byteat/dsh-workbuddy-account/releases/download/v1.0.6/dsh-workbuddy-account-1.0.6.tgz     # Web
+dsh plugin --profile dsh-tui add https://github.com/byteat/dsh-workbuddy-account/releases/download/v1.0.6/dsh-workbuddy-account-1.0.6.tgz  # TUI
 
 ## Update
 
@@ -341,7 +341,7 @@ Install or upgrade from the latest GitHub source or the prebuilt tarball on [Rel
 ```sh
 dsh plugin --profile desktop add github:byteat/dsh-workbuddy-account
 # or install a prebuilt tarball attached to the release:
-dsh plugin --profile desktop add https://github.com/byteat/dsh-workbuddy-account/releases/download/v1.0.5/dsh-workbuddy-account-1.0.5.tgz
+dsh plugin --profile desktop add https://github.com/byteat/dsh-workbuddy-account/releases/download/v1.0.6/dsh-workbuddy-account-1.0.6.tgz
 ```
 
 Restart the DSH process after installing or updating. Confirm with `dsh plugin --profile desktop exec dsh-workbuddy-account doctor` — the first line reports the installed version.
