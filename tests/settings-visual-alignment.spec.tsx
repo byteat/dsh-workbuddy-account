@@ -169,6 +169,18 @@ describe('settings visual alignment', () => {
     expect(css).toContain('[data-setting=creditReadout]>.dswba-unified-card-row-copy{align-self:center}')
   })
 
+  it('bounds selects, keeps account row buttons on one line, and keeps the switch inside the capsule', () => {
+    const css = WORKBUDDY_CARD_CSS
+    expect(ruleBody(css, '.dswba-unified-workbuddy .dswba-unified-settings-card select')).toContain('flex:1 1 0')
+    expect(ruleBody(css, '.dswba-unified-workbuddy .dswba-unified-settings-card select')).toContain('min-width:0;max-width:100%')
+    expect(ruleBody(css, '.dswba-unified-workbuddy .dswba-unified-settings-card .dswba-unified-general-region')).toContain('min-width:0;max-width:100%')
+    expect(ruleBody(css, '.dsm-workbuddy-pool-row-actions')).toContain('flex-wrap:nowrap')
+    expect(ruleBody(css, '.dsm-workbuddy-tab-cell .dsm-workbuddy-tab-row')).toContain('width:auto')
+    expect(ruleBody(css, '.dsm-workbuddy-tab-cell .dsm-workbuddy-tab-row')).toContain('flex:1 1 auto')
+    expect(ruleBody(css, '.dsm-workbuddy-tab-switch')).toContain('box-sizing:border-box')
+    expect(ruleBody(css, '.dsm-workbuddy-tab-switch')).toContain('margin-left:0')
+  })
+
   it('caps the 当前使用 badge width and never intercepts clicks', () => {
     const css = WORKBUDDY_CARD_CSS
     const at = css.indexOf('.dsm-workbuddy-tab-row span[class~="dsm-workbuddy-pool-current-badge"]{')

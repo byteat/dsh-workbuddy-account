@@ -1050,7 +1050,7 @@ describe('the per-row actions close the second line', () => {
     return [...areas.matchAll(/"([^"]*)"/gu)].map(m => m[1]!.trim().split(/\s+/u))
   }
 
-  it('lets the action group WRAP, because a fixed track cannot be widened by its content', () => {
+  it('keeps the action group on ONE line (user requirement)', () => {
     // MEASURED IN HEADLESS CHROME, and invisible to every other assertion here.
     //
     // The actions track is a fixed 160px on purpose (an auto track is measured
@@ -1067,11 +1067,11 @@ describe('the per-row actions close the second line', () => {
     // briefly shipped with — even the Chinese group wrapped, dropping 删除 onto a
     // line of its own and growing every row by ~24px at every width). The in-flight
     // labels still exceed it by up to 48px, so `flex-wrap` is what absorbs them:
-    // the buttons stay whole and the group grows downward inside its own cell
-    // instead of sideways into a neighbour's.
+    // User 2026-12-25: gear / 测试 / 删除 must stay on ONE line, with tighter
+    // button padding and a track sized for the group.
     const rule = ruleFor('.dsm-workbuddy-pool-row-actions')
-    expect(rule, 'the group must be able to wrap inside its fixed track')
-      .toContain('flex-wrap:wrap')
+    expect(rule, 'the group must stay on one line')
+      .toContain('flex-wrap:nowrap')
     // Right-aligned so a short wrapped line still ends at the row's right edge.
     expect(rule, 'the wrapped line must stay right-aligned').toContain('justify-content:flex-end')
     // …and it may not exceed the cell it was given.

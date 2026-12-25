@@ -92,7 +92,7 @@ export const WORKBUDDY_CARD_CSS = `
 .dsm-workbuddy-tab-cell{display:flex;align-items:center;gap:4px;flex:1;min-width:0;padding:8px 12px;border:1px solid var(--dsw-alias-border-l2,#3a3d45);border-radius:10px;background:var(--dsw-alias-bg-layer-3,#2a2c33);transition:border-color .15s,background .15s}
 /* 除右侧对勾外的整个胶囊都是 tab 触发区；小徽标 margin-left:auto 靠右，
    pointer-events:none 只承载文字，点击穿透到 tab 按钮。 */
-.dsm-workbuddy-tab-row{display:flex;align-items:center;gap:4px;flex:1 1 auto;min-width:0;width:100%;padding:0;border:0;background:transparent;text-align:left}
+.dsm-workbuddy-tab-cell .dsm-workbuddy-tab-row{display:flex;align-items:center;gap:4px;flex:1 1 auto;min-width:0;width:auto;box-sizing:border-box;padding:0;border:0;background:transparent;text-align:left}
 .dsm-workbuddy-tab-row span[class~="dsm-workbuddy-pool-current-badge"]{box-sizing:border-box;flex:0 1 auto;min-width:0;margin-left:auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;overflow-wrap:normal;max-width:96px;pointer-events:none}
 .dsm-workbuddy-tab-cell:hover{border-color:var(--dsw-alias-label-dimmed,#777)}
 .dsm-workbuddy-tab-cell:has(.dsm-workbuddy-tab-active){border-color:var(--dsw-alias-brand-primary,#5686fe);background:var(--dsw-alias-bg-layer-2,#232529)}
@@ -104,7 +104,7 @@ export const WORKBUDDY_CARD_CSS = `
 /* The hairline rule between the label and the switch. The auto left margin is
    what pushes the switch to the card's right edge; without it the rule would
    sit tight against the text. */
-.dsm-workbuddy-tab-switch{display:inline-flex;align-items:center;flex:none;margin-left:auto;padding-left:10px;border-left:1px solid var(--dsw-alias-border-l1,rgba(127,127,127,.24));cursor:pointer}
+.dsm-workbuddy-tab-switch{display:inline-flex;align-items:center;flex:none;box-sizing:border-box;margin-left:0;padding-left:8px;border-left:1px solid var(--dsw-alias-border-l1,rgba(127,127,127,.24));cursor:pointer}
 .dsm-workbuddy-tab-switch input{margin:0;cursor:pointer;accent-color:var(--dsw-alias-brand-primary,#5686fe)}
 .dsm-workbuddy-tab-switch input:disabled{cursor:default}
 /* SECTION TABS: the card's own top-level split (accounts / models / diagnostics).
@@ -1357,9 +1357,9 @@ export const WORKBUDDY_CARD_CSS = `
  * and clipping is the right failure for a button whose label is fixed and tiny.
  * flex:none is load-bearing: the name may truncate, the buttons may not, and a
  * shrunken button is unclickable. */
-.dsm-workbuddy-pool-row-actions{grid-area:actions;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px;align-items:center;flex:none;justify-self:end;align-self:baseline;max-width:100%}
+.dsm-workbuddy-pool-row-actions{grid-area:actions;display:flex;flex-wrap:nowrap;justify-content:flex-end;gap:4px;align-items:center;flex:none;justify-self:end;align-self:baseline;max-width:100%}
 .dsm-workbuddy-pool-row-actions .dsm-workbuddy-pool-small-btn{white-space:nowrap}
-.dsm-workbuddy-pool-row-actions .dsm-workbuddy-pool-small-btn{padding:2px 10px;font-size:12px}
+.dsm-workbuddy-pool-row-actions .dsm-workbuddy-pool-small-btn{padding:2px 6px;font-size:12px}
 /* The picker's cap, narrowed on a phone. NOTE this @media measures the VIEWPORT,
    which is why it is the only rule left here that is allowed to: it exists for
    the Plugins page at phone width, where the viewport IS the constraint. The
@@ -1893,10 +1893,10 @@ export const WORKBUDDY_CARD_CSS = `
 .dswba-unified-workbuddy .dsm-workbuddy-pool-members-head{padding:8px 10px;background:var(--dswba-card-strong);border-bottom:1px solid var(--dswba-border-soft)}
 .dswba-unified-workbuddy .dsm-workbuddy-pool-row{padding:8px 10px;border-top-color:var(--dswba-border-soft)}
 /* 账号名 + 自动排序 + 当前使用 同行，给账号列更多宽度，名称以省略号收缩。 */
-.dswba-unified-workbuddy .dsm-workbuddy-pool-row{grid-template-columns:minmax(0,1.4fr) minmax(0,auto) minmax(0,0.8fr) 132px}
+.dswba-unified-workbuddy .dsm-workbuddy-pool-row{grid-template-columns:minmax(0,1.4fr) minmax(0,auto) minmax(0,0.8fr) 156px}
 .dswba-unified-workbuddy .dsm-workbuddy-pool-account-name b{flex:1 1 32px}
 @container (max-width:430px){
-  .dswba-unified-workbuddy .dsm-workbuddy-pool-row{grid-template-columns:minmax(0,1.4fr) minmax(0,auto) minmax(0,0.7fr) 88px}
+  .dswba-unified-workbuddy .dsm-workbuddy-pool-row{grid-template-columns:minmax(0,1fr) minmax(0,auto) minmax(0,48px) 132px}
   .dswba-unified-workbuddy .dsm-workbuddy-pool-account-name .dsm-workbuddy-pool-rank,
   .dswba-unified-workbuddy .dsm-workbuddy-pool-account-name .dsm-workbuddy-pool-current-tag{font-size:9px;padding:0 3px;line-height:14px}
 }
@@ -1911,6 +1911,11 @@ export const WORKBUDDY_CARD_CSS = `
   font-size:12px;border:1px solid var(--dswba-border);border-radius:8px;
   background:var(--dswba-card-strong);color:inherit;max-width:100%;
 }
+/* 下拉的可见文本可省略号，宽度完全受单元格约束，长选项不把边框撑出卡片。 */
+.dswba-unified-workbuddy .dswba-unified-settings-card select{
+  flex:1 1 0;min-width:0;max-width:100%;text-overflow:ellipsis;
+}
+.dswba-unified-workbuddy .dswba-unified-settings-card .dswba-unified-general-region{min-width:0;max-width:100%}
 .dswba-unified-workbuddy .dswba-unified-settings-card .dsm-icon-choices button{border-radius:999px;padding:2px 10px}
 .dswba-unified-workbuddy .dswba-unified-settings-card .sw{display:inline-flex;align-items:center}
 /* 共用开关两列等高 28px：长标签省略号截断，完整说明由 HoverCard 提供。 */
