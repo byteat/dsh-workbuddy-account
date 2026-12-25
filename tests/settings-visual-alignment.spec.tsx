@@ -137,8 +137,36 @@ describe('settings visual alignment', () => {
     // the two region cells to wrap the credit readout switches/selects.
     expect(ruleBody(css, '.dswba-unified-card-row-title')).toContain('white-space:nowrap')
     expect(ruleBody(css, '.dswba-unified-card-row-title')).toContain('text-overflow:ellipsis')
-    expect(css).toContain('[data-setting=creditReadout] .dsm-workbuddy-credit-position{flex:0 1 96px;max-width:96px')
     expect(css).toContain('.dswba-unified-workbuddy .dswba-unified-settings-card .dsm-workbuddy-cnbase{padding:0;border:0;background:transparent}')
+  })
+
+  it('uses short labels that never collide with the 国内版 tag at 564px', () => {
+    expect(zh['row.poolRefreshCredentials']).toBe('自动续期')
+    expect(zh['row.poolTargetLabel']).toBe('测试使用的模型')
+    expect(zh['row.showCreditsLabel']).toBe('显示积分读数')
+    expect(zh['row.showCreditsCn']).toBe('显示积分读数')
+    expect(zh['row.showCreditsGlobal']).toBe('显示积分读数')
+    expect(zh['row.poolTargetAutoOption']).toBe('跟随我选择的模型')
+    expect(en['row.poolRefreshCredentials']).toBe('Auto-renew')
+    expect(en['row.poolTargetLabel']).toBe('Test model')
+    expect(en['row.showCreditsLabel']).toBe('Show credits')
+    expect(en['row.poolTargetAutoOption']).toBe('Follow the model I choose')
+    // Full meaning stays in the hover explanations.
+    expect(zh['row.poolRefreshCredentialsHint']).toContain('凭据')
+    expect(zh['row.showCreditsLabelHint']).toContain('按区域')
+  })
+
+  it('lays out the credit readout switch and position picker on two aligned lines', () => {
+    const css = WORKBUDDY_CARD_CSS
+    const sel = '.dswba-unified-workbuddy .dswba-unified-regional [data-setting=creditReadout] .dswba-unified-general-region{'
+    const at = css.indexOf(sel)
+    expect(at).toBeGreaterThanOrEqual(0)
+    const rule = css.slice(at, css.indexOf('}', at) + 1)
+    expect(rule).toContain('grid-template-columns:auto minmax(0,1fr)')
+    expect(rule).toContain('grid-template-rows:auto auto')
+    expect(css).toContain('[data-setting=creditReadout] .dswba-unified-general-toggle{grid-column:2;grid-row:1}')
+    expect(css).toContain('[data-setting=creditReadout] .dsm-workbuddy-credit-position{grid-column:2;grid-row:2')
+    expect(css).toContain('[data-setting=creditReadout]>.dswba-unified-card-row-copy{align-self:center}')
   })
 
   it('caps the 当前使用 badge width and never intercepts clicks', () => {

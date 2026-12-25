@@ -78,8 +78,8 @@ describe('settings row layout does not inflate vertical gap', () => {
 
 describe('composer credit readout and position are per-region settings', () => {
   it('uses a neutral title with region-specific hover hints in both locales', async () => {
-    expect(zh['row.showCreditsLabel']).toBe('在输入框工具栏显示积分读数')
-    expect(en['row.showCreditsLabel']).toBe('Show credits in the composer toolbar')
+    expect(zh['row.showCreditsLabel']).toBe('显示积分读数')
+    expect(en['row.showCreditsLabel']).toBe('Show credits')
     expect(zh['row.showCreditsLabelHint']).toContain('按区域')
     expect(en['row.showCreditsLabelHint']).toContain('Per-region')
     const { m } = await render({ regions: { cn: { enabled: true }, global: { enabled: true } } })

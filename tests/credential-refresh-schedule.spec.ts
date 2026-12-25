@@ -187,9 +187,9 @@ describe('the card renders it as a peer, not as a sub-option', () => {
     // 与另外三个开关同一句式：动词带「自动」。
     const zh = labels.find(label => /[\u4e00-\u9fff]/u.test(label)) ?? ''
     expect(zh.startsWith('自动')).toBe(true)
-    // 用「刷新」而不是「续期」：后者在本仓库专指月度套餐重新计时
-    // （`row.poolOrderWhy` 那一族的「临期」语义），拿它说 token 会撞车。
-    expect(zh).toContain('刷新')
-    expect(zh).not.toContain('续期')
+    // 用户 2026-12-25 要求 564px 窄栏把长标题缩短为「自动续期」，
+    // 完整作用仍由 row.poolRefreshCredentialsHint 悬浮说明交代。
+    expect(zh).toBe('自动续期')
+    expect(localeSrc).toContain('row.poolRefreshCredentialsHint')
   })
 })

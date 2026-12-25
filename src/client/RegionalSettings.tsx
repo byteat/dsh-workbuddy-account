@@ -265,9 +265,9 @@ export function RegionalSettings(props: RegionalSettingsProps) {
       const regionOn = regionEnabledOf(config, region)
       const regionName = region === 'cn' ? t('row.tabCn') : t('row.tabGlobal')
       const regionTip = region === 'cn' ? t('row.showCreditsCnHint') : t('row.showCreditsGlobalHint')
-      return regionCell(region, t, region, h('span', {
-        style: { display: 'inline-flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', minWidth: 0 },
-      },
+      // Two compact lines per region: tag + switch on line 1, position picker
+      // on line 2 aligned to the switch's left edge (CSS grid in styles.ts).
+      return regionCell(region, t, region, [
         settingsToggle(
           t('row.showCreditsLabel'),
           regionOn ? regionCreditsShownOf(config, region) : false,
@@ -294,7 +294,7 @@ export function RegionalSettings(props: RegionalSettingsProps) {
           h('option', { value: 'composer' }, t('row.creditPositionComposer')),
           h('option', { value: 'stats' }, t('row.creditPositionStats')),
         ),
-      ))
+      ])
     }), t('row.showCreditsLabelHint'), true),
     // ---- CN-only rows: tagged 国内版, no fake global placeholder ----
     settingsRow('videoTool', t('row.videoToolLabel'), '', [

@@ -597,9 +597,9 @@ export const en = {
   'row.poolModeManual': 'you pick',
   'row.poolManualAccountLabel': 'Account in use',
   'row.poolManualAccountNone': 'No account in effect',
-  'row.poolTargetLabel': 'Model in use (whole pool)',
+  'row.poolTargetLabel': 'Test model',
   'row.poolTargetHint': 'The model you are using here, and the one every test measures each row with. Per-model quota means these are the same thing: a row can only be reported usable if THIS model answers. Auto follows whatever model your chats actually use. The rate shown here comes from the same full catalog as the model list and the picker label (a running promotion wins over the catalog figure); a number is omitted only when upstream published no rate, which never means free.',
-  'row.poolTargetAutoOption': 'Auto — follow the model I chat with',
+  'row.poolTargetAutoOption': 'Follow the model I choose',
   // #376: credit safety line — proactive exclusion before an account is drained
   // to the point the upstream sends the user an SMS.
   'row.poolCreditFloorLabel': 'Credit safety line',
@@ -625,7 +625,7 @@ export const en = {
   // The margin is 5 days OR a quarter of the token's own lifetime, whichever
   // comes first — stated in days here because that is what a user can reason
   // about, and the ratio only matters for a token that is not 28 days long.
-  'row.poolRefreshCredentials': 'Refresh credentials close to expiry',
+  'row.poolRefreshCredentials': 'Auto-renew',
   'row.poolRefreshCredentialsHint': 'Applies to plugin-owned sessions and legacy unknown-source records. On: a renewable login within 5 days of expiry, or within a quarter of its own lifetime (whichever comes first), is refreshed ahead of time whenever used; the background pass checks renewable pool members. Desktop and imported credentials are read-only and never refreshed. Off: no early refresh; an expired renewable login is refreshed on demand next time it is used.',
   // Growth center (issue #286) — both switches opt-in, both regions.
   'row.poolGrowthRedeem': 'Redeem growth rewards automatically',
@@ -932,10 +932,10 @@ export const en = {
   'row.mediaTagImageToImage': 'image → image',
   'row.mediaTagTextToVideo': 'text → video',
   'row.mediaTagImageToVideo': 'image → video',
-  'row.showCreditsLabel': 'Show credits in the composer toolbar',
+  'row.showCreditsLabel': 'Show credits',
   'row.showCreditsLabelHint': 'Per-region control of whether the remaining credit balance is shown in the composer toolbar. A region\'s readout appears only while the session uses a model from that region; both regions are independent and take effect on the click.',
-  'row.showCreditsCn': 'Show credits in the composer toolbar',
-  'row.showCreditsGlobal': 'Show credits in the composer toolbar',
+  'row.showCreditsCn': 'Show credits',
+  'row.showCreditsGlobal': 'Show credits',
   'row.showCreditsCnHint': 'Show the domestic (WB CN) credit balance in the composer toolbar, but only while this session uses a WB CN model. Click it for per-account balances and a one-click test of the checked accounts (the test spends real credits). The readout refreshes by itself every 5 minutes; the per-account table every 60 seconds while it is open.',
   // WHERE the readout sits (issue #62). The composer row is a LIST seat shared
   // with any other plugin that registers there — one report is the readout
@@ -1588,9 +1588,9 @@ export const zh: Record<WorkBuddySettingsKey, string> = {
   'row.poolModeManual': '手动选号',
   'row.poolManualAccountLabel': '使用哪个账号',
   'row.poolManualAccountNone': '当前没有生效的账号',
-  "row.poolTargetLabel": "当前使用的模型（全池统一）",
+  "row.poolTargetLabel": "测试使用的模型",
   'row.poolTargetHint': '你在这里使用哪个模型，测试就逐个账号测哪个。按模型分的额度让这两件事本来就是一回事：只有这个模型能应答，某行才算可用。「自动」跟随你聊天时实际用的模型。这里显示的倍率与模型页、切换模型标签同源，取完整目录并按当前生效促销价优先；只有上游确实未提供倍率时才不显示数字，缺失倍率不等于免费。',
-  'row.poolTargetAutoOption': '自动 —— 跟随我聊天的模型',
+  'row.poolTargetAutoOption': '跟随我选择的模型',
   // #376：积分安全线——账号被花到见底前主动避开，避免上游给用户发短信。
   'row.poolCreditFloorLabel': '积分安全线',
   'row.poolCreditFloorHint': '剩余积分低于此值的账号在选号时跳过，避免被打到见底触发短信。0 表示关闭。余额读不到时不会误判；每日重置后自动解除。',
@@ -1616,7 +1616,7 @@ export const zh: Record<WorkBuddySettingsKey, string> = {
   // 仓库既有的 refresh 译法一致；「续期」在本仓库专指月度套餐重新计时）。
   // 「登录」而不是「凭据」：卡片其他地方（「登录有效期至」「它保留自己的登录
   // 状态」）就是这么称呼这件事的，用户更能直接想到过期会发生什么。
-  'row.poolRefreshCredentials': '自动刷新即将过期的登录',
+  'row.poolRefreshCredentials': '自动续期',
   'row.poolRefreshCredentialsHint': '作用于插件扫码持有的登录与来源未知的旧版记录。开启：可续期登录距到期不足 5 天、或不足自身寿命四分之一（取更早者）时，使用该账号会提前刷新；后台轮次只检查可续期的池成员。桌面端与导入凭据只读，不会续期。关闭：不会提前刷新；可续期登录真正过期后，下次使用时才按需刷新一次。',
   // 成长中心（issue #286）：两个开关均默认关闭，两个区都可用。
   'row.poolGrowthRedeem': '自动兑换成长奖励',
@@ -1900,10 +1900,10 @@ export const zh: Record<WorkBuddySettingsKey, string> = {
   'row.mediaTagImageToImage': '图生图',
   'row.mediaTagTextToVideo': '文生视频',
   'row.mediaTagImageToVideo': '图生视频',
-  'row.showCreditsLabel': '在输入框工具栏显示积分读数',
+  'row.showCreditsLabel': '显示积分读数',
   'row.showCreditsLabelHint': '按区域分别控制是否在输入框工具栏显示剩余积分；只有当前会话使用该区域模型时才出现，两区各自独立、点一下立即生效。',
-  'row.showCreditsCn': '在输入框工具栏显示积分读数',
-  'row.showCreditsGlobal': '在输入框工具栏显示积分读数',
+  'row.showCreditsCn': '显示积分读数',
+  'row.showCreditsGlobal': '显示积分读数',
   'row.showCreditsCnHint': '在对话输入框工具栏显示国内版（WB CN）剩余积分，仅当本会话使用 WB CN 模型时出现。点击可看各账号余额并一键测试勾选的账号（测试会真实消耗积分）。读数每 5 分钟自动刷新；各账号明细在面板打开时每 60 秒刷新。',
   // 积分显示在哪个位置（issue #62）。输入框工具栏是**共享**的 list 插槽，
   // 别的插件也注册在那里时本插件读数会消失（报告者遇到的就是这个），

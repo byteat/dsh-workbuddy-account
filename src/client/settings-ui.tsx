@@ -114,12 +114,11 @@ export function regionCell(
   region: WorkBuddyWebRegion,
   t: (key: string) => string,
   key: string,
-  control: ReturnType<typeof h>,
+  control: ReturnType<typeof h> | readonly ReturnType<typeof h>[],
 ) {
   return h('span', {
     key,
     className: `dswba-unified-general-region dswba-unified-general-region-${region}`,
-    style: { display: 'inline-flex', alignItems: 'center', gap: 6, minWidth: 0 },
   }, regionTag(region, t), control)
 }
 

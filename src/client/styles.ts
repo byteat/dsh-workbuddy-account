@@ -1798,6 +1798,7 @@ export const WORKBUDDY_CARD_CSS = `
 .dswba-unified-general-toggle-label{font-size:12.5px;font-weight:550;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .dswba-unified-general-tag{font-size:12px;font-weight:600;color:var(--dswba-brand);white-space:nowrap}
 .dswba-unified-general-tag.dswba-unified-general-region-global{color:var(--dswba-green)}
+.dswba-unified-general-region{display:inline-flex;align-items:center;gap:6px;min-width:0}
 .dswba-unified-general .dswba-unified-general-row{padding:0;border:0}
 .dswba-unified-settings-card select,.dswba-unified-settings-card input[type=number]{border:1px solid var(--dswba-border);border-radius:8px;background:var(--dswba-card-strong);padding:4px 8px;font-size:12px;color:inherit;max-width:240px}
 .dswba-unified-settings-card .dsm-workbuddy-cnbase{display:flex;flex-direction:row;align-items:center;flex-wrap:wrap;gap:4px 8px;padding:0;border:0;background:transparent;max-width:100%}
@@ -1931,8 +1932,16 @@ export const WORKBUDDY_CARD_CSS = `
 .dswba-unified-workbuddy .dswba-unified-regional .dswba-unified-general-row.dswba-unified-card-row-inline>.dswba-unified-card-row-copy{flex:none}
 .dswba-unified-workbuddy .dswba-unified-regional .dswba-unified-general-row.dswba-unified-card-row-inline>.dswba-unified-general-controls{display:contents}
 .dswba-unified-workbuddy .dswba-unified-regional .dswba-unified-general-row.dswba-unified-card-row-inline>.dswba-unified-general-controls>.dswba-unified-general-region{min-width:0;max-width:100%}
-.dswba-unified-workbuddy .dswba-unified-regional [data-setting=creditReadout] .dswba-unified-general-region{gap:4px}
-.dswba-unified-workbuddy .dswba-unified-regional [data-setting=creditReadout] .dsm-workbuddy-credit-position{flex:0 1 96px;max-width:96px;padding:2px 6px}
+/* 积分读数行：每区两行——第一行区域标签+开关，第二行位置下拉与开关左缘对齐；
+   标题在两行高度内垂直居中，不重叠。 */
+.dswba-unified-workbuddy .dswba-unified-regional [data-setting=creditReadout] .dswba-unified-general-region{
+  display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto auto;
+  gap:4px 6px;align-items:center;
+}
+.dswba-unified-workbuddy .dswba-unified-regional [data-setting=creditReadout] .dswba-unified-general-tag{grid-column:1;grid-row:1}
+.dswba-unified-workbuddy .dswba-unified-regional [data-setting=creditReadout] .dswba-unified-general-toggle{grid-column:2;grid-row:1}
+.dswba-unified-workbuddy .dswba-unified-regional [data-setting=creditReadout] .dsm-workbuddy-credit-position{grid-column:2;grid-row:2;max-width:100%;width:100%}
+.dswba-unified-workbuddy .dswba-unified-regional [data-setting=creditReadout]>.dswba-unified-card-row-copy{align-self:center}
 .dswba-unified-workbuddy .dswba-unified-regional [data-setting=cnBase] .dsm-workbuddy-cnbase-input{flex:1 1 140px}
 .dswba-unified-workbuddy .dswba-unified-settings-card .dsm-workbuddy-cnbase{padding:0;border:0;background:transparent}
 @container (max-width: 430px){
