@@ -340,7 +340,7 @@ dsh plugin --profile desktop add github:byteat/dsh-workbuddy-account
 Or install the prebuilt tarball from the GitHub Release `.tgz` asset:
 
 ```sh
-dsh plugin --profile desktop add https://github.com/byteat/dsh-workbuddy-account/releases/download/v1.0.2/dsh-workbuddy-account-1.0.2.tgz
+dsh plugin --profile desktop add https://github.com/byteat/dsh-workbuddy-account/releases/download/v1.0.3/dsh-workbuddy-account-1.0.3.tgz
 ```
 
 > This plugin is distributed via GitHub Releases (tarball). The `npm` commands further down this document are kept as reference only.
