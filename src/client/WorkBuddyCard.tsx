@@ -2270,22 +2270,23 @@ function WorkBuddyCardBody({
   const mediaRequested = useRef(new Set<WorkBuddyWebRegion>())
 
   /**
-   * Read the media roster once per region, when the accounts panel is opened.
+   * Read the media roster once per region, when the standalone preference block
+   * is actually on screen.
    *
    * Lazy rather than alongside the usage fetch: the roster is only visible in
-   * the standalone preference block, and the usage fetch runs for BOTH regions
-   * on every open. If
-   * the secret store happens to hold a credential for the region the user is not
-   * looking at, an eager read would spend a request nobody asked for.
+   * that block, and the usage fetch runs for BOTH regions on every open. On the
+   * unified settings page GeneralSettings loads the roster only for the CN
+   * media pickers, so this effect never spends a request on a panel without
+   * them.
    */
   useEffect(() => {
-    if (!open || panel !== 'accounts' || !hasAccounts) return
+    if (!open || generalSettingsSlot !== undefined || panel !== 'accounts' || !hasAccounts) return
     if (mediaRequested.current.has(activeRegion)) return
     mediaRequested.current.add(activeRegion)
     const controller = new AbortController()
     void loadMediaModels(activeRegion, false, controller.signal)
     return () => { controller.abort() }
-  }, [open, panel, activeRegion, hasAccounts, loadMediaModels])
+  }, [open, generalSettingsSlot, panel, activeRegion, hasAccounts, loadMediaModels])
 
   const refreshModels = async (): Promise<void> => {
     setBusy(true)
@@ -3197,20 +3198,16 @@ function WorkBuddyCardBody({
    * boxes side by side under the tab bar (read as ONE shared setting rather than
    * as this tab's), moved into the ACCOUNT POOL's heading row as `headerExtra`
    * (shared a baseline with 「账号池」 and pushed the serving-account badge off to
-   * the far right), then became a headed section (its far-right control column
-   * split each sentence into a label at one edge and a control at the other).
-    * On the unified settings page these grants live in 「通用设置」; on a
+    * the far right), then became a headed section (its far-right control column
+    * split each sentence into a label at one edge and a control at the other).
+    * On the unified settings page these grants now live in 「通用设置」; on a
     * standalone page surface they render in the compact preference block at the
     * foot of the accounts panel. Either way they are no longer a separate tab.
     *
-    * The layout inside is still the reference card's: a checkbox on a line that
-    * commits on the click, the explanation UNDER its label, and the picker that
-    * belongs to a switch indented to that switch's label.
-    *
-    * It renders OUTSIDE AccountPool, not through `headerExtra`, so it
-    * survives a Host that reports no pool state instead of vanishing with the
-    * section that happened to carry it.
-   */
+    * The standalone block renders OUTSIDE AccountPool, not through `headerExtra`,
+    * so it survives a Host that reports no pool state instead of vanishing with
+    * the section that happened to carry it.
+    */
   /**
    * The image tool opt-in, rendered above the credit preferences.
    *
@@ -4473,12 +4470,20 @@ function WorkBuddyCardBody({
                     />
                   </>
                 : null}
-              {/* Standalone page surface: 「通用设置」 is not hoisted here, so the
-                  former capability controls stay reachable in one compact block
-                  at the foot of the accounts panel. On the unified settings page
-                  `generalSettingsHoisted` is true and GeneralSettings owns them
-                  (including the CN gateway draft), so nothing is duplicated. */}
-              {generalSettingsHoisted === true ? null : (
+              {/* Old Host without pool state: AccountPool returns null, so its
+                  `generalSettingsSlot` would never mount. Render the hoisted
+                  「通用设置」 here instead so CN gateway, icon style and every
+                  migrated control stay reachable. */}
+              {(!('pool' in status) || status.pool === undefined) && generalSettingsSlot !== undefined
+                ? generalSettingsSlot
+                : null}
+              {/* Standalone page surface: no hoisted 「通用设置」 slot is passed,
+                  so the former capability controls stay reachable in one compact
+                  block at the foot of the accounts panel — outside AccountPool,
+                  so they also survive an older Host with no pool state. On the
+                  unified settings page GeneralSettings owns them instead, so
+                  nothing is duplicated. */}
+              {generalSettingsSlot === undefined ? (
                 <div className="dsm-workbuddy-preferences dsm-workbuddy-prefs">
                   {cnBasePreference}
                   {creditPreferences}
@@ -4492,7 +4497,7 @@ function WorkBuddyCardBody({
                     <IconStylePreference t={t} />
                   </div>
                 </div>
-              )}
+              ) : null}
               </div>
 
               {signedIn

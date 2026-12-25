@@ -94,6 +94,17 @@ describe('the capabilities tab is gone, not merely empty', () => {
     }
   })
 
+  it('pins the hidden guard so a display rule cannot paint a hidden panel over its siblings', () => {
+    // 5.20.1 regression: an ID-level display:flex rule outranked the UA sheet's
+    // [hidden]{display:none}, so the capabilities panel ignored `hidden` and
+    // covered the diagnostics and SDK panels. No panel owns a display rule now,
+    // and this class-level !important guard keeps that true for all five tabs.
+    const body = ruleBody(WORKBUDDY_CARD_CSS, '.dsm-workbuddy-panel[hidden]')
+    expect(body, 'the hidden guard is missing').not.toBe('')
+    expect(body).toMatch(/display:\s*none/)
+    expect(body).toMatch(/!important/)
+  })
+
   it('keeps the standalone preferences in one compact block with a single gap', () => {
     const css = WORKBUDDY_CARD_CSS
     expect(ruleBody(css, '.dsm-workbuddy-preferences')).toMatch(/gap:\s*10px/)
@@ -106,27 +117,26 @@ describe('the capabilities tab is gone, not merely empty', () => {
 
 describe('the model card is a compact two-row grid, not a tall stack', () => {
   it('aligns name/controls and meta/actions in two columns', () => {
-    const card = ruleBody(WORKBUDDY_CARD_CSS, '.dswba-unified-workbuddy .dsm-workbuddy-model')
+    const card = ruleBody(WORKBUDDY_CARD_CSS, ':is(.dswba-unified-workbuddy, .dsm-workbuddy-page) .dsm-workbuddy-model')
     expect(card).toContain('grid-template-columns:minmax(0,1fr) auto')
     expect(card).toContain('padding:6px 10px')
     expect(card).toContain('row-gap:3px')
     // The two wrapper rows become grid items' parents via display:contents, so
     // their children land directly in the card's two-column grid.
-    expect(ruleBody(WORKBUDDY_CARD_CSS, '.dswba-unified-workbuddy .dsm-workbuddy-model-head')).toContain('display:contents')
-    expect(ruleBody(WORKBUDDY_CARD_CSS, '.dswba-unified-workbuddy .dsm-workbuddy-model-details')).toContain('display:contents')
+    expect(WORKBUDDY_CARD_CSS).toContain(':is(.dswba-unified-workbuddy, .dsm-workbuddy-page) .dsm-workbuddy-model-head,\n:is(.dswba-unified-workbuddy, .dsm-workbuddy-page) .dsm-workbuddy-model-details{display:contents}')
     // And the name is the ONLY shrinkable column, so long names ellipsize
     // instead of pushing the controls out of the row.
-    expect(ruleBody(WORKBUDDY_CARD_CSS, '.dswba-unified-workbuddy .dsm-workbuddy-model-controls')).toContain('flex:none')
+    expect(ruleBody(WORKBUDDY_CARD_CSS, ':is(.dswba-unified-workbuddy, .dsm-workbuddy-page) .dsm-workbuddy-model-controls')).toContain('flex:none')
   })
 
   it('falls back to a single column in a narrow container', () => {
     expect(WORKBUDDY_CARD_CSS).toContain('@container (max-width:430px)')
-    expect(WORKBUDDY_CARD_CSS).toContain('.dswba-unified-workbuddy .dsm-workbuddy-model{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto auto auto;row-gap:3px}')
+    expect(WORKBUDDY_CARD_CSS).toContain(':is(.dswba-unified-workbuddy, .dsm-workbuddy-page) .dsm-workbuddy-model{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto auto auto;row-gap:3px}')
   })
 
   it('shrinks the probe buttons and selects to fit the compact row', () => {
-    expect(ruleBody(WORKBUDDY_CARD_CSS, '.dswba-unified-workbuddy .dsm-workbuddy-model-probe')).toContain('min-height:24px')
-    expect(ruleBody(WORKBUDDY_CARD_CSS, '.dswba-unified-workbuddy .dsm-workbuddy-model select.dsm-workbuddy-context-budget,.dswba-unified-workbuddy .dsm-workbuddy-model select.dsm-workbuddy-model-effort-select')).toContain('min-height:22px')
+    expect(ruleBody(WORKBUDDY_CARD_CSS, ':is(.dswba-unified-workbuddy, .dsm-workbuddy-page) .dsm-workbuddy-model-probe')).toContain('min-height:24px')
+    expect(WORKBUDDY_CARD_CSS).toContain(':is(.dswba-unified-workbuddy, .dsm-workbuddy-page) .dsm-workbuddy-model select.dsm-workbuddy-context-budget,\n:is(.dswba-unified-workbuddy, .dsm-workbuddy-page) .dsm-workbuddy-model select.dsm-workbuddy-model-effort-select{min-height:22px')
   })
 })
 

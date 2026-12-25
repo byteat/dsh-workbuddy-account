@@ -27,6 +27,7 @@ import { resolve } from 'node:path'
 import { act } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { UnifiedSettingsPanel } from '../src/client/UnifiedSettingsPanel.tsx'
+import { GeneralSettings } from '../src/client/GeneralSettings.tsx'
 import { WORKBUDDY_CARD_CSS } from '../src/client/styles.ts'
 import { en, zh } from '../src/client/locales.ts'
 import { fakeScope, mount, t } from './pool-render-helpers.tsx'
@@ -189,6 +190,101 @@ describe('the redesigned single settings page', () => {
     const { m } = await mountUnified()
     expect(m.container.querySelector('.dswba-unified-tabs')).toBeNull()
     expect(m.container.querySelector('.dswba-unified-tab')).toBeNull()
+    await m.unmount()
+  })
+
+  it('keeps channelRejectContinue cap/text when the migrated switch is toggled', async () => {
+    // The Host `__save` sets the field path without merging: a bare boolean
+    // would erase maxConsecutive/text and leave `block?.enabled` undefined.
+    const { m, calls } = await mountUnified(fakeScope({
+      channelRejectContinue: { enabled: false, maxConsecutive: 3, text: '继续' },
+    }))
+    const toggle = m.container.querySelector<HTMLInputElement>('input[data-setting=channelRejectContinue]')
+    expect(toggle).not.toBeNull()
+    expect(toggle?.checked).toBe(false)
+    await m.click(toggle!)
+    const saves = calls.filter(c => c.url.includes('/__save') && c.init?.method === 'POST')
+    expect(saves.length).toBeGreaterThan(0)
+    const last = JSON.parse(String(saves[saves.length - 1]!.init.body))
+    expect(last.field).toBe('channelRejectContinue')
+    expect(last.value).toEqual({ enabled: true, maxConsecutive: 3, text: '继续' })
+    await m.unmount()
+  })
+
+  it('marks missing multipliers honestly instead of omitting them or inventing one', async () => {
+    // The international catalog does not publish credits; never show a bare
+    // model name that reads as unpriced, and never fabricate x0.00.
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 200 })))
+    const scope = fakeScope({
+      regions: {
+        cn: { enabledModelIds: ['cn-1'], pool: { enabled: true } },
+        global: { enabledModelIds: ['g-1'], pool: { enabled: true } },
+      },
+    })
+    const m = await mount(GeneralSettings as never, {
+      t,
+      ct: t,
+      settingsScope: scope,
+      checkinState: { settings: { autoCheckin: true, checkinHour: 8, retryMinutes: 30 } },
+      catalogByRegion: {
+        cn: [{ id: 'cn-1', name: '国内模型', creditMultiplier: 0.79 }],
+        global: [{ id: 'g-1', name: '全球模型' }],
+      },
+      onCheckinSettings: () => {},
+      onChanged: () => {},
+      onError: () => {},
+      busy: false,
+      loading: false,
+    })
+    try {
+      await m.settle()
+      const row = m.container.querySelector('[data-setting=targetModel]')!
+      const selects = Array.from(row.querySelectorAll('select'))
+      const cnSelect = selects.find(s => s.getAttribute('aria-label')?.startsWith('cn'))!
+      const globalSelect = selects.find(s => s.getAttribute('aria-label')?.startsWith('global'))!
+      const labels = Array.from(globalSelect.querySelectorAll('option')).map(o => o.textContent ?? '')
+      const cnLabels = Array.from(cnSelect.querySelectorAll('option')).map(o => o.textContent ?? '')
+      expect(labels.some(text => text.includes('row.multiplierUnavailable'))).toBe(true)
+      expect(labels.some(text => text.includes('x0.00') || text.includes('x0.79'))).toBe(false)
+      expect(cnLabels.some(text => text.includes('(x0.79)'))).toBe(true)
+      expect(zh['row.poolTargetHint']).toContain('国际版接口不公布倍率')
+      expect(en['row.poolTargetHint']).toContain('does not publish credit multipliers')
+    } finally {
+      await m.unmount()
+    }
+  })
+
+  it('gives target model, probe size and credit floor titles hover explanations of their purpose', async () => {
+    const { m } = await mountUnified()
+    const cases: [string, string][] = [
+      ['targetModel', 'row.poolTargetHint'],
+      ['probeSize', 'row.poolProbeSizeHint'],
+      ['creditFloor', 'row.poolCreditFloorHint'],
+    ]
+    try {
+    for (const [setting, hintKey] of cases) {
+      const row = m.container.querySelector(`[data-setting=${setting}]`)!
+      const wrap = row.querySelector<HTMLElement>('.dswba-hover-card-wrap')
+      expect(wrap, `${setting} title is missing its HoverCard`).not.toBeNull()
+      await act(async () => {
+        wrap!.dispatchEvent(new MouseEvent('mouseover', { bubbles: true, relatedTarget: document.body }))
+      })
+      const tip = row.querySelector('[role=tooltip]')
+      expect(tip?.textContent, `${setting} tooltip body`).toContain(hintKey)
+      await act(async () => {
+        wrap!.dispatchEvent(new MouseEvent('mouseout', { bubbles: true, relatedTarget: document.body }))
+      })
+    }
+    } finally {
+      await m.unmount()
+    }
+  })
+
+  it('reveals the CN CLI route pickers only while the CLI bridge is on', async () => {
+    const { m } = await mountUnified(fakeScope({ cliBridge: { enabled: true } }))
+    const pickers = m.container.querySelectorAll('[data-setting=cliBridgePickers] select')
+    expect(pickers).toHaveLength(3)
+    expect(m.container.querySelector('[data-setting=cliBridgePickers] .dsm-workbuddy-cli-bridge-select')).not.toBeNull()
     await m.unmount()
   })
 
@@ -358,23 +454,32 @@ describe('the redesigned single settings page', () => {
     expect(general?.textContent).toContain('unified.general.title')
     expect(general?.textContent).toContain('unified.general.shared')
     expect(m.container.querySelectorAll('.dswba-unified-general')).toHaveLength(1)
-    // 通用设置 now lives INSIDE the account card: after account tools, before 「更多设置」.
+    // 通用设置 lives INSIDE the account card: after account tools, before the
+    // collapsed ordering rules. The old draft shell is gone — no 「点保存才生效」
+    // note and no disabled discard/save bar.
     const workbuddy = m.container.querySelector('.dswba-unified-workbuddy')!
     expect(workbuddy.contains(general!)).toBe(true)
     const tools = m.container.querySelector('.dsm-workbuddy-pool-tools')!
-    const moreHeading = Array.from(m.container.querySelectorAll('.dsm-workbuddy-pool-card-title'))
-      .find(node => node.textContent?.includes('row.poolSettingsTitle'))!
+    const orderRules = m.container.querySelector('.dsm-workbuddy-pool-order-rules')!
     expect(tools).not.toBeNull()
-    expect(moreHeading).toBeDefined()
+    expect(orderRules).not.toBeNull()
     expect(tools.compareDocumentPosition(general!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    expect(general!.compareDocumentPosition(moreHeading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(general!.compareDocumentPosition(orderRules) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(m.container.querySelector('.dsm-workbuddy-pool-save-bar')).toBeNull()
+    expect(m.text()).not.toContain('row.poolSettingsHint')
+    expect(m.text()).not.toContain('row.poolSettingsTitle')
     // The duplicate 「启用该供应商」 toggle is gone; region tabs remain the only entry.
     expect(general?.textContent).not.toContain('unified.general.provider')
-    expect(general?.querySelectorAll('.dswba-unified-general-row')).toHaveLength(15)
+    expect(general?.querySelectorAll('.dswba-unified-general-row')).toHaveLength(17)
     // The CN gateway draft, icon style and channel-reject opt-in all live here now.
     expect(general?.querySelector('.dsm-workbuddy-cnbase-input')).not.toBeNull()
     expect(general?.textContent).toContain('row.iconStyleLabel')
     expect(general?.textContent).toContain('row.channelRejectContinueLabel')
+    // CN-only migrated controls from the removed capabilities tab.
+    expect(general?.querySelector('[data-setting=creditReadout] .dsm-workbuddy-pref-check')).not.toBeNull()
+    expect(general?.querySelector('[data-setting=creditReadout] .dsm-workbuddy-credit-position')).not.toBeNull()
+    expect(general?.querySelector('[data-setting=videoTool] .dsm-workbuddy-video-tool-check')).not.toBeNull()
+    expect(general?.querySelector('[data-setting=mediaModels]')).not.toBeNull()
     // Shared keys: one select for checkinHour + one for retryMinutes.
     const shared = general?.querySelector('.dswba-unified-general-shared')
     expect(shared?.querySelectorAll('select')).toHaveLength(3) // hour, retry, poll interval
@@ -569,7 +674,7 @@ describe('the redesigned single settings page', () => {
     const css = WORKBUDDY_CARD_CSS.slice(WORKBUDDY_CARD_CSS.indexOf('/* ---- 单一设置入口的整体签到风格'))
     for (const selector of [
       '.dswba-unified-workbuddy .dsm-workbuddy-pool-row{',
-      '.dswba-unified-workbuddy .dsm-workbuddy-model{',
+      ':is(.dswba-unified-workbuddy, .dsm-workbuddy-page) .dsm-workbuddy-model{',
       '.dswba-unified-workbuddy .dsm-workbuddy-pref{',
       '.dswba-unified-workbuddy .dsm-workbuddy-diag{',
       '.dswba-unified-workbuddy .dsm-workbuddy-ledger-summary-cell{',
@@ -647,7 +752,7 @@ describe('the redesigned single settings page', () => {
     await m.unmount()
   })
 
-  it('E: places model discard/save in the models head row, keeps pool buttons in pool bar, and puts one cheer+author card last', async () => {
+  it('E: places model discard/save in the models head row, drops the empty hoisted pool draft bar, and puts one cheer+author card last', async () => {
     const scope = fakeScope({})
     const { m } = await mountUnified(scope)
 
@@ -678,11 +783,10 @@ describe('the redesigned single settings page', () => {
     await m.click(findHeadBtn('row.save'))
     await m.settle()
 
-    // (b) Pool bar has NO cheer link, keeps its own discard/save buttons.
-    const poolBar = m.container.querySelector('.dsm-workbuddy-pool-save-bar')!
-    expect(poolBar.querySelector('a.dsm-workbuddy-usage-cheer')).toBeNull()
-    expect(poolBar.textContent).toContain('row.poolDiscard')
-    expect(poolBar.textContent).toContain('row.poolSaved')
+    // (b) Pool preferences are hoisted to 通用设置 and commit on the click, so
+    // the old draft shell (note + permanently disabled discard/save bar) must
+    // not render an empty block.
+    expect(m.container.querySelector('.dsm-workbuddy-pool-save-bar')).toBeNull()
 
     // (c) Exactly ONE cheer link on the settings page, in the bottom card, author on right.
     const root = m.container.querySelector('.dswba-unified-settings')!
@@ -778,11 +882,11 @@ describe('the redesigned single settings page', () => {
   it('gives every switch in 通用设置 its own hover explanation card', async () => {
     const { m } = await mountUnified()
     const general = m.container.querySelector('.dswba-unified-general')!
-    // 8 shared switches + 6 region toggles x 2 regions = 20 switch hover cards.
+    // 8 shared switches + 6 region toggles x 2 regions + 2 CN-only switches = 22.
     const toggles = Array.from(general.querySelectorAll('.dswba-unified-general-toggle'))
-    expect(toggles).toHaveLength(20)
+    expect(toggles).toHaveLength(22)
     const wraps = Array.from(general.querySelectorAll<HTMLElement>('.dswba-hover-card-wrap'))
-    expect(wraps.length).toBeGreaterThanOrEqual(20)
+    expect(wraps.length).toBeGreaterThanOrEqual(22)
     // Every toggle is inside a hover card whose body is its own hint, not a shared placeholder.
     const hintKeys = [
       'row.cliBridgeHint', 'row.webSearchHint', 'row.sidebarPanelHint', 'row.usageIdentityHint',
@@ -790,6 +894,7 @@ describe('the redesigned single settings page', () => {
       'row.channelRejectContinueHint',
       'row.poolEnabledHint', 'row.poolRefreshCredentialsHint', 'row.poolGrowthRedeemHint',
       'row.poolGrowthActivityHint', 'row.imageToolHint', 'row.showNewModelsHint',
+      'row.showCreditsCnHint', 'row.videoToolHint',
     ]
     const texts = wraps.map(wrap => wrap.querySelector('[role=tooltip]')?.textContent ?? '')
     // Hover each distinct toggle and confirm a specific hint appears, then hides.

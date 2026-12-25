@@ -8,10 +8,8 @@
  * preference block raise on their own, and they are all things a screenshot
  * cannot settle:
  *
- *   1. Do the six groups agree on their LEFT edge? The section mixes a bordered
- *      card (the CN gateway, added in 5.20.0) with five groups of plain
- *      checkbox rows, and a card that insets itself differently from the rows
- *      beside it reads as a different column.
+ *   1. Do the model rows agree on their LEFT edge, and do the two-column grid
+ *      cells stay inside the card at both 564px and narrow widths?
  *   2. Do they agree on the VERTICAL rhythm? `.dsm-workbuddy-prefs` gap,
  *      `.dsm-workbuddy-pref` line spacing, and the paddings around the card are
  *      three independent numbers that must not accidentally disagree.
@@ -25,6 +23,7 @@
  *      gateway input, a label with a long model id in it)?
  *
  *   WB_SHOT_PANEL=models pnpm section:shot
+ *   WB_COLUMN=384 WB_SHOT_PANEL=models pnpm section:shot   # narrow column
  *   "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" \
  *     --headless=new --hide-scrollbars --window-size=1000,1400 \
  *     --screenshot=/tmp/wb-models-shot.png file:///tmp/wb-models-preview.html
@@ -35,7 +34,8 @@
  * The preview isolates one panel (the other panels are hidden) so the section's
  * own rhythm can be measured without the account table's height pushing it
  * off-screen. Hiding siblings does not change the panel's own layout: it is a
- * flex child of one column, not positioned against them.
+ * flex child of one column, not positioned against them. The dump is wrapped in
+ * `.dswba-unified-workbuddy` so the real compact model-card CSS is exercised.
  */
 import { describe, it } from 'vitest'
 import { writeFileSync } from 'node:fs'
@@ -80,6 +80,7 @@ function usageDocument(): Record<string, unknown> {
  * height was compressed.
  */
 const PANEL = process.env['WB_SHOT_PANEL'] ?? 'models'
+const COLUMN = Number(process.env['WB_COLUMN'] ?? '564')
 
 const TOKENS = `
 :root{
@@ -103,7 +104,7 @@ html,body{margin:0;background:#eceef1;font-family:-apple-system,"PingFang SC",sy
 /* The real Settings shell: 800px panel, 188px nav rail, .options column with
    0 24px 24px padding, so this plugin gets 564px. Same numbers as
    section-shot.tsx — a different fixture would measure a width no user has. */
-.dialog{box-sizing:border-box;width:800px;height:1400px;margin:0 auto;background:#fff;border-radius:14px;overflow:hidden;
+.dialog{box-sizing:border-box;width:${COLUMN + 236}px;height:1400px;margin:0 auto;background:#fff;border-radius:14px;overflow:hidden;
   display:grid;grid-template:"title header" "nav options" minmax(0,1fr)/188px minmax(0,1fr)}
 .dialog-title{grid-area:title;padding:22px 12px 8px 24px;font-size:16px;font-weight:500;line-height:24px}
 .dialog-header{grid-area:header;height:54px;padding:20px 14px 8px 10px;text-align:right;font-size:13px;color:#8b9099}
@@ -174,6 +175,18 @@ addEventListener('load', () => {
     if (s.overflowX === 'visible' && s.textOverflow !== 'ellipsis') return false
     return el.scrollWidth > el.clientWidth + 1
   }).map(el => ({ cls: String(el.className).slice(0, 46), text: (el.textContent || '').trim().slice(0, 40), scrollW: el.scrollWidth, clientW: el.clientWidth }))
+  out.overlaps = []
+  for (const card of document.querySelectorAll('.dsm-workbuddy-model')) {
+    const leaves = Array.from(card.querySelectorAll('input,select,button,.dsm-workbuddy-model-name,.dsm-workbuddy-model-meta>span'))
+      .filter(el => r(el).width > 0 && r(el).height > 0)
+    for (let i = 0; i < leaves.length; i += 1) for (let j = i + 1; j < leaves.length; j += 1) {
+      if (leaves[i].contains(leaves[j]) || leaves[j].contains(leaves[i])) continue
+      const a = r(leaves[i]), c = r(leaves[j])
+      if (a.left < c.right - 1 && c.left < a.right - 1 && a.top < c.bottom - 1 && c.top < a.bottom - 1) {
+        out.overlaps.push([String(leaves[i].className), String(leaves[j].className)])
+      }
+    }
+  }
 
   /* Inputs and their boxes: the gateway field is the only text input here, and
      its width is the one dimension the user actually notices. */
@@ -261,7 +274,7 @@ ${['accounts', 'models', 'diag', 'ledger', 'sdk'].filter(id => id !== PANEL).map
       const chosen = copy.options[select.selectedIndex]
       if (chosen !== undefined) chosen.setAttribute('selected', '')
     }
-    const html = `<!doctype html><html><head><meta charset="utf-8"><style>${TOKENS}\n${WORKBUDDY_CARD_CSS.replace(/<\/style/gi, '<\\/style')}</style>${ISOLATE}</head><body><div class="dialog"><div class="dialog-title">设置</div><div class="dialog-header">✕</div><div class="dialog-nav"><i>账号</i><i>通用</i><i>模型</i><i class="on">dsh-workbuddy-account</i></div><div class="dialog-body">${dump.innerHTML}</div></div></body></html>`
+    const html = `<!doctype html><html><head><meta charset="utf-8"><style>${TOKENS}\n${WORKBUDDY_CARD_CSS.replace(/<\/style/gi, '<\\/style')}</style>${ISOLATE}</head><body><div class="dialog"><div class="dialog-title">设置</div><div class="dialog-header">✕</div><div class="dialog-nav"><i>账号</i><i>通用</i><i>模型</i><i class="on">dsh-workbuddy-account</i></div><div class="dialog-body"><div class="dswba-unified-workbuddy">${dump.innerHTML}</div></div></div></body></html>`
     writeFileSync(`/tmp/wb-${PANEL}-preview.html`, html.replace('</body>', `${AUDIT}</body>`))
   })
 })

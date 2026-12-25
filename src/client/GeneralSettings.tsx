@@ -19,6 +19,7 @@ import { createElement as h } from 'react'
 import { useState } from 'react'
 import { HoverCard } from './HoverCard.tsx'
 import { IconStylePreference } from './plugin-icon.tsx'
+import { GeneralSettingsExtras } from './GeneralSettingsExtras.tsx'
 import {
   channelRejectContinueOf,
   cliBridgeEnabledOf,
@@ -197,6 +198,7 @@ export function GeneralSettings(props: GeneralSettingsProps) {
             type: 'checkbox',
             checked,
             disabled,
+            'data-setting': key,
             onChange: (event: { currentTarget: { checked: boolean } }) => onChange(event.currentTarget.checked),
           }),
           h('span', { className: 'sw-track' }),
@@ -253,7 +255,14 @@ export function GeneralSettings(props: GeneralSettingsProps) {
       toggle(t('row.keepPromptLastLabel'), upstreamSwitchOf(config, 'keepPromptLast'), next => void commit(() => writeUpstreamSwitch(settingsScope!, 'keepPromptLast', next)), 'keepPromptLast', t('row.keepPromptLastHint')),
       toggle(t('row.sessionTitleLabel'), sessionTitleOf(config).enabled, next => void commit(() => writeUpstreamSwitch(settingsScope!, 'sessionTitle', { ...sessionTitleOf(settingsScope!.getSnapshot().value), enabled: next })), 'sessionTitle', t('row.sessionTitleHint')),
       toggle(t('row.dropAllThinkingLabel'), upstreamSwitchOf(config, 'dropAllThinking'), next => void commit(() => writeUpstreamSwitch(settingsScope!, 'dropAllThinking', next)), 'dropAllThinking', t('row.dropAllThinkingHint')),
-      toggle(t('row.channelRejectContinueLabel'), channelRejectContinueOf(config).enabled, next => void commit(() => writeUpstreamSwitch(settingsScope!, 'channelRejectContinue', next)), 'channelRejectContinue', t('row.channelRejectContinueHint')),
+      // `channelRejectContinue` is an OBJECT field: the Host `__save` sets the
+      // field path without merging, so a bare boolean would erase the tuned
+      // maxConsecutive/text and flip the host's `block?.enabled` to undefined.
+      toggle(t('row.channelRejectContinueLabel'), channelRejectContinueOf(config).enabled, next => void commit(() => writeUpstreamSwitch(
+        settingsScope!,
+        'channelRejectContinue',
+        { ...channelRejectContinueOf(settingsScope!.getSnapshot().value), enabled: next },
+      )), 'channelRejectContinue', t('row.channelRejectContinueHint')),
     ]),
     row('pollInterval', t('row.pollIntervalLabel'), t('row.pollIntervalHint'), [
       h('select', {
@@ -305,9 +314,13 @@ export function GeneralSettings(props: GeneralSettingsProps) {
         },
           h('option', { value: '' }, t('row.poolTargetAutoOption')),
           ...options.map(model => h('option', { key: model.id, value: model.id },
-            model.creditMultiplier === undefined ? model.name : `${model.name} (x${model.creditMultiplier.toFixed(2)})`))),
+            // The international upstream catalog does not publish credits;
+            // never invent a price or read a missing multiplier as free.
+            model.creditMultiplier === undefined
+              ? `${model.name} · ${t('row.multiplierUnavailable')}`
+              : `${model.name} (x${model.creditMultiplier.toFixed(2)})`))),
       )
-    }), '', true),
+    }), t('row.poolTargetHint'), true),
     row('probeSize', t('row.poolProbeSizeLabel'), '', REGIONS.map(region =>
       h('span', { key: region, className: `dswba-unified-general-region dswba-unified-general-region-${region}`, style: { display: 'inline-flex', alignItems: 'center', gap: 6 } },
         h('span', { className: 'dswba-unified-general-tag', style: { fontSize: 11, fontWeight: 600, color: region === 'cn' ? C.brand : C.green } },
@@ -322,7 +335,7 @@ export function GeneralSettings(props: GeneralSettingsProps) {
           h('option', { value: '0' }, t('row.poolProbeSizeDefault')),
           ...PROBE_INPUT_TOKEN_CHOICES.map(tokens => h('option', { key: tokens, value: String(tokens) },
             t('row.poolProbeSizeOption', { tokens: String(tokens / 1000) })))),
-      )), '', true),
+      )), t('row.poolProbeSizeHint'), true),
     row('creditFloor', t('row.poolCreditFloorLabel'), '', REGIONS.map(region =>
       h('span', { key: region, className: `dswba-unified-general-region dswba-unified-general-region-${region}`, style: { display: 'inline-flex', alignItems: 'center', gap: 6 } },
         h('span', { className: 'dswba-unified-general-tag', style: { fontSize: 11, fontWeight: 600, color: region === 'cn' ? C.brand : C.green } },
@@ -340,7 +353,7 @@ export function GeneralSettings(props: GeneralSettingsProps) {
             void patchPool(region, { creditFloor: Number.isFinite(n) && n > 0 ? n : 0 })
           },
         }),
-      )), '', true),
+      )), t('row.poolCreditFloorHint'), true),
     // CN 网关主机只对国内区有意义（国际区令牌与品牌域名绑定），因此只给国内版一行。
     row('cnBase', t('row.cnBaseLabel'), t('row.cnBaseHint'), [
       h('div', { key: 'cnBase', className: 'dsm-workbuddy-cnbase' },
@@ -396,5 +409,13 @@ export function GeneralSettings(props: GeneralSettingsProps) {
     ),
     h('div', { className: 'dswba-unified-general-shared' }, ...sharedRows),
     h('div', { className: 'dswba-unified-general-regions' }, ...regionRows),
+    h(GeneralSettingsExtras, {
+      t,
+      ...settingsScope === undefined ? {} : { settingsScope },
+      catalogByRegion,
+      disabled,
+      onChanged,
+      onError,
+    }),
   )
 }

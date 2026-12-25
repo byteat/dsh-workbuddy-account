@@ -322,7 +322,7 @@ describe('callbacks survive a prop change (D5 — the stale-closure class)', () 
     // The log is a module-level store keyed by region (C2-1), so it carries the
     // lines of every earlier test in this file. Clear it through the component's
     // own control so the only lines left are THIS batch's.
-    await m.click(m.button('row.poolLogClear'))
+    await m.click(m.button('row.poolLogClearActivity'))
     await m.click(m.button('row.poolCheckinAll'))
     const text = m.text()
     expect(posts.length).toBe(1)
@@ -1027,7 +1027,7 @@ describe('a streamed test batch reports each account as it lands', () => {
    * entries rather than on this one's.
    */
   async function clearLog(m: Awaited<ReturnType<typeof mount>>): Promise<void> {
-    const clear = m.buttons().find(button => button.textContent?.includes('row.poolLogClear'))
+    const clear = m.buttons().find(button => button.textContent?.includes('row.poolLogClearActivity'))
     if (clear !== undefined) await m.click(clear)
   }
 

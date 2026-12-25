@@ -2940,25 +2940,16 @@ function renderSettings(input: {
     // the truth: these are actions, the rows below are preferences.
     accountTools === undefined ? null : h('div', { className: 'dsm-workbuddy-pool-tools' }, accountTools),
     generalSettingsSlot === undefined ? null : generalSettingsSlot,
-    // A SUBHEADING, not a second page title. This block is "the rest of the
-    // settings" — a target model and a probe size — not the panel's main event,
-    // so it must not compete with 「账号池」 at the top. The unsaved-changes chip
-    // that used to hang here now lives beside the switch, where the first
-    // editable control is.
-    h('div', { className: 'dsm-workbuddy-pool-card-head' },
+    // On the unified settings page 「通用设置」 owns every preference and applies
+    // each on the click, so the old draft shell here (「更多设置」 heading,
+    // 「点保存才生效」 note, disabled discard/save bar) would be an empty frame
+    // with buttons that can never do anything. Only the collapsed ordering rules
+    // remain, right under the hoisted general settings.
+    generalSettingsHoisted === true ? null : h('div', { className: 'dsm-workbuddy-pool-card-head' },
       h('h4', { className: 'dsm-workbuddy-pool-card-title' }, t('row.poolSettingsTitle')),
     ),
-    // The icon style is NOT here any more: it decides what the plugin looks like in
-    // the sidebar and the page header, which is what the plugin MAY DO on the
-    // user's behalf rather than how its account pool is configured — the same
-    // distinction that puts the switch groups on the 能力 tab. It also applied
-    // itself on the click with no Save button, and this block's own note promises
-    // 「点保存才生效」, so the two contradicted each other a few pixels apart.
-    // Reference text, at the top of the settings block and OUT of the member
-    // block: it explains the badges and arrows in the table above, so it belongs
-    // under the data rather than in front of it.
     orderRules,
-    h('p', { className: 'dsm-workbuddy-pool-note' }, t('row.poolSettingsHint')),
+    generalSettingsHoisted === true ? null : h('p', { className: 'dsm-workbuddy-pool-note' }, t('row.poolSettingsHint')),
 
     generalSettingsHoisted === true ? null : h('div', { className: 'dsm-workbuddy-pool-settings' },
       // The 「启用账号池」 switch is NOT here any more: it is the page's mode
@@ -2999,13 +2990,14 @@ function renderSettings(input: {
                   t('row.poolTargetStaleOption', { model: active.targetModelId }))
               : null,
             // The catalog's own models, so a manual choice comes from something
-            // that exists. The multiplier rides in the label because knowing
-            // whether a choice costs credits is the whole point of choosing.
+            // that exists. The multiplier rides in the label when upstream
+            // published one; the international catalog does not carry credits,
+            // so say "not provided" instead of inventing a price or implying free.
             ...(pool.catalog ?? []).map(model => h('option', {
               value: model.id,
               key: model.id,
             }, model.creditMultiplier === undefined
-              ? model.name
+              ? `${model.name} · ${t('row.multiplierUnavailable')}`
               : `${model.name} (x${model.creditMultiplier.toFixed(2)})`)),
           ),
         ),
@@ -3080,7 +3072,7 @@ function renderSettings(input: {
 
     // Pool draft discard/save stay in their own bar, right-aligned. The
     // encouragement (star) link moved to the settings page's bottom card.
-    h('div', { className: 'dsm-workbuddy-pool-save-bar' },
+    generalSettingsHoisted === true ? null : h('div', { className: 'dsm-workbuddy-pool-save-bar' },
       h('div', { className: 'dsm-workbuddy-pool-save-buttons' },
         h('button', {
           type: 'button',
@@ -3097,7 +3089,7 @@ function renderSettings(input: {
       ),
     ),
 
-    saveError === undefined
+    generalSettingsHoisted === true || saveError === undefined
       ? null
       : h('p', { className: 'dsm-workbuddy-pool-error', role: 'alert' },
           t('row.poolSaveFailed', { message: saveError })),
@@ -3131,8 +3123,9 @@ function renderLog(input: {
             // Disabled while a batch runs: it would keep appending as the batch
             // progressed, so the clear would look like it had not worked.
             disabled: busy === true,
+            'aria-label': t('row.poolLogClearActivity'),
             onClick: onClear,
-          }, t('row.poolLogClear')),
+          }, t('row.poolLogClearActivity')),
     ),
     log.length === 0
       ? h('div', { className: 'dsm-workbuddy-pool-log-empty' }, t('row.poolLogEmpty'))

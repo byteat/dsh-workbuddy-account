@@ -425,8 +425,10 @@ export function registerGlobalCheckinRoutes(
   })
   raw({ path: GLOBAL_CHECKIN_ROUTES.clearHistory, method: 'POST' }, async (req, res) => {
     await readJsonBody(req)
-    // `region=all` clears both persistent history files in one click from the
-    // merged settings card; `region=cn|global` clears only that region's engine.
+    // `region=all` clears both regions' persistent CHECK-IN history files in one
+    // click from the merged settings card (never the pool's in-memory activity
+    // log, which has its own separate clear button); `region=cn|global` clears
+    // only that region's engine.
     if (isAllRegions(req.url)) {
       const targets = enginesOf(selector)
       for (const target of targets) await target.clearHistory()

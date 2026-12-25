@@ -17,6 +17,7 @@
  *   - the box that exists is bound to the ACTIVE region's stored flag.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { createElement as h } from 'react'
 import { WorkBuddyCard } from '../src/client/WorkBuddyCard.tsx'
 import { mount, fakeScope, stubFetch, t } from './pool-render-helpers.tsx'
 
@@ -356,6 +357,25 @@ describe('the readout renders as preference lines, not as the pool heading\'s ex
     expect(prefs).not.toBeNull()
     expect(prefs?.querySelector('.dsm-workbuddy-pref-check')).not.toBeNull()
     expect(creditSwitches(m.container)).toHaveLength(1)
+  })
+
+  it('renders the hoisted 通用设置 slot even when the Host reports no pool state', async () => {
+    // On the unified settings page the slot carries CN gateway, icon style and
+    // every migrated control. AccountPool returns null without `pool`, so the
+    // card must mount that slot outside AccountPool rather than dropping it.
+    stubFetch(() => ({ body: usageOf('cn') }))
+    const slot = h('div', { className: 'dswba-unified-general' }, 'hoisted-general')
+    const m = await mount(WorkBuddyCard as never, {
+      t,
+      settingsScope: fakeScope(),
+      view: 'page',
+      generalSettingsHoisted: true,
+      generalSettingsSlot: slot,
+    })
+    await m.settle()
+    expect(m.container.querySelector('.dswba-unified-general')?.textContent).toBe('hoisted-general')
+    expect(m.container.querySelector('.dsm-workbuddy-pool-head')).toBeNull()
+    await m.unmount()
   })
 
   it('gives each line its own explanation, and no heading above them', async () => {

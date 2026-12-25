@@ -157,6 +157,11 @@ export const WORKBUDDY_CARD_CSS = `
  * of the 16px gap, and the panel's first block (the pool, with its own 16px top
  * padding) added a third layer. */
 .dsm-workbuddy-panel{margin:0}
+/* An ID- or class-level display rule on any panel would outrank the UA sheet's
+   [hidden]{display:none} and paint a hidden panel over its siblings (the 5.20.1
+   regression). Pinning the guard on the shared panel class protects every tab,
+   including the five that remain after 「能力」 was removed. */
+.dsm-workbuddy-panel[hidden]{display:none!important}
 /* The former 「能力」 panel is gone; its controls moved to 「通用设置」 (or the
    compact preference block at the foot of the accounts panel on a standalone
    page surface). One gap owns the preference block's rhythm, and every group
@@ -1756,7 +1761,7 @@ export const WORKBUDDY_CARD_CSS = `
 /* ---- 单一设置入口的整体签到风格（最终层，覆盖 seriesLayoutCss）------------
    用户要求：图片上的各界面及子页面/选项全部按国际版签到面板改造。
    所有规则限定在 .dswba-unified-* 作用域内，不改内部类名与功能逻辑，也不影响
-   插件页/侧边栏页。放在 seriesLayoutCss 之后，确保六个子页的内部控件真正生效。 */
+   插件页/侧边栏页。放在 seriesLayoutCss 之后，确保五个子页的内部控件真正生效。 */
 .dswba-unified-settings{
   --dswba-border:var(--dsw-alias-border-l2,rgba(128,128,128,.22));
   --dswba-border-soft:var(--dsw-alias-border-l1,rgba(128,128,128,.14));
@@ -1875,31 +1880,39 @@ export const WORKBUDDY_CARD_CSS = `
 /* 模型子页：目录卡片、倍率 badge、保存栏 */
 /* 一张模型卡压成两行：上行「勾选+名称 / 图片·关闭思考·窗口」，下行「上下文·输出·强度 / 测试·测速」。
    两行都在同一张两列网格里对齐，名称列 minmax(0,1fr) 负责截断长模型名，
-   控件列 auto 负责不被挤压；极窄列由下面的 @container 退回单列，避免互相遮挡。 */
-.dswba-unified-workbuddy .dsm-workbuddy-models,.dswba-unified-workbuddy .dsm-workbuddy-model-list{border-color:var(--dswba-border);border-radius:10px;background:var(--dswba-card);container-type:inline-size}
-.dswba-unified-workbuddy .dsm-workbuddy-usage .dsm-workbuddy-models{gap:6px;padding-top:6px}
-.dswba-unified-workbuddy .dsm-workbuddy-model{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto auto;column-gap:8px;row-gap:3px;align-items:center;padding:6px 10px;border:1px solid var(--dswba-border-soft);border-radius:8px;background:var(--dswba-card)}
-.dswba-unified-workbuddy .dsm-workbuddy-model-head,.dswba-unified-workbuddy .dsm-workbuddy-model-details{display:contents}
-.dswba-unified-workbuddy .dsm-workbuddy-model-enabled{grid-column:1;grid-row:1;gap:6px;flex:0 1 auto;min-width:0}
-.dswba-unified-workbuddy .dsm-workbuddy-model-controls{grid-column:2;grid-row:1;justify-content:flex-end;gap:7px;flex:none;max-width:100%}
-.dswba-unified-workbuddy .dsm-workbuddy-model-meta{grid-column:1;grid-row:2;gap:2px 8px;padding-inline-start:20px;min-width:0;font-size:11px;line-height:15px}
-.dswba-unified-workbuddy .dsm-workbuddy-model-actions-buttons{grid-column:2;grid-row:2;gap:6px;flex-wrap:wrap;margin-left:0;justify-content:flex-end}
-.dswba-unified-workbuddy .dsm-workbuddy-model-probe-result{grid-column:1 / -1;padding:2px 8px;border-radius:999px;border-color:var(--dswba-border);background:var(--dswba-card-strong);color:var(--dswba-sub);font-size:11px;line-height:15px}
-.dswba-unified-workbuddy .dsm-workbuddy-model-name{font-size:12.5px;line-height:18px;gap:5px}
-.dswba-unified-workbuddy .dsm-workbuddy-model-image,.dswba-unified-workbuddy .dsm-workbuddy-model-off{font-size:11px;line-height:16px;gap:4px}
-.dswba-unified-workbuddy .dsm-workbuddy-model select.dsm-workbuddy-context-budget,.dswba-unified-workbuddy .dsm-workbuddy-model select.dsm-workbuddy-model-effort-select{min-height:22px;padding:1px 6px;border-radius:6px;font-size:11px;line-height:15px}
-.dswba-unified-workbuddy .dsm-workbuddy-model-effort-select{max-width:140px}
-.dswba-unified-workbuddy .dsm-workbuddy-model-probe{padding:2px 8px;min-height:24px;font-size:11px;line-height:16px;border-radius:7px}
-.dswba-unified-workbuddy .dsm-workbuddy-model-disabled,.dswba-unified-workbuddy .dsm-workbuddy-model-off{opacity:.6;border-radius:8px}
-.dswba-unified-workbuddy .dsm-workbuddy-model-meta-tag{border-radius:999px;border-color:var(--dswba-border);background:var(--dswba-card-strong);color:var(--dswba-sub)}
+   控件列 auto 负责不被挤压；极窄列由下面的 @container 退回单列，避免互相遮挡。
+   统一设置页与独立 page 表面共用这一套网格，两个 surface 的模型卡片高度一致。 */
+:is(.dswba-unified-workbuddy, .dsm-workbuddy-page) .dsm-workbuddy-models,
+:is(.dswba-unified-workbuddy, .dsm-workbuddy-page) .dsm-workbuddy-model-list{border-color:var(--dswba-border);border-radius:10px;background:var(--dswba-card);container-type:inline-size}
+:is(.dswba-unified-workbuddy, .dsm-workbuddy-page) .dsm-workbuddy-usage .dsm-workbuddy-models{gap:6px;padding-top:6px}
+:is(.dswba-unified-workbuddy, .dsm-workbuddy-page) .dsm-workbuddy-model{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto auto;column-gap:8px;row-gap:3px;align-items:center;padding:6px 10px;border:1px solid var(--dswba-border-soft);border-radius:8px;background:var(--dswba-card)}
+:is(.dswba-unified-workbuddy, .dsm-workbuddy-page) .dsm-workbuddy-model-head,
+:is(.dswba-unified-workbuddy, .dsm-workbuddy-page) .dsm-workbuddy-model-details{display:contents}
+:is(.dswba-unified-workbuddy, .dsm-workbuddy-page) .dsm-workbuddy-model-enabled{grid-column:1;grid-row:1;gap:6px;flex:0 1 auto;min-width:0}
+:is(.dswba-unified-workbuddy, .dsm-workbuddy-page) .dsm-workbuddy-model-controls{grid-column:2;grid-row:1;justify-content:flex-end;gap:7px;flex:none;max-width:100%}
+:is(.dswba-unified-workbuddy, .dsm-workbuddy-page) .dsm-workbuddy-model-meta{grid-column:1;grid-row:2;gap:2px 8px;padding-inline-start:20px;min-width:0;font-size:11px;line-height:15px}
+:is(.dswba-unified-workbuddy, .dsm-workbuddy-page) .dsm-workbuddy-model-actions-buttons{grid-column:2;grid-row:2;display:flex;gap:6px;flex-wrap:wrap;margin-left:0;justify-content:flex-end}
+:is(.dswba-unified-workbuddy, .dsm-workbuddy-page) .dsm-workbuddy-model-probe-result{grid-column:1 / -1;padding:2px 8px;border-radius:999px;border-color:var(--dswba-border);background:var(--dswba-card-strong);color:var(--dswba-sub);font-size:11px;line-height:15px}
+:is(.dswba-unified-workbuddy, .dsm-workbuddy-page) .dsm-workbuddy-model-name{font-size:12.5px;line-height:18px;gap:5px}
+:is(.dswba-unified-workbuddy, .dsm-workbuddy-page) .dsm-workbuddy-model-image,
+:is(.dswba-unified-workbuddy, .dsm-workbuddy-page) .dsm-workbuddy-model-off{font-size:11px;line-height:16px;gap:4px}
+:is(.dswba-unified-workbuddy, .dsm-workbuddy-page) .dsm-workbuddy-model select.dsm-workbuddy-context-budget,
+:is(.dswba-unified-workbuddy, .dsm-workbuddy-page) .dsm-workbuddy-model select.dsm-workbuddy-model-effort-select{min-height:22px;padding:1px 6px;border-radius:6px;font-size:11px;line-height:15px}
+:is(.dswba-unified-workbuddy, .dsm-workbuddy-page) .dsm-workbuddy-model-effort-select{max-width:140px}
+:is(.dswba-unified-workbuddy, .dsm-workbuddy-page) .dsm-workbuddy-model-probe{padding:2px 8px;min-height:24px;font-size:11px;line-height:16px;border-radius:7px}
+:is(.dswba-unified-workbuddy, .dsm-workbuddy-page) .dsm-workbuddy-model-disabled,
+:is(.dswba-unified-workbuddy, .dsm-workbuddy-page) .dsm-workbuddy-model-off{opacity:.6;border-radius:8px}
+:is(.dswba-unified-workbuddy, .dsm-workbuddy-page) .dsm-workbuddy-model-meta-tag{border-radius:999px;border-color:var(--dswba-border);background:var(--dswba-card-strong);color:var(--dswba-sub)}
 @container (max-width:430px){
-  .dswba-unified-workbuddy .dsm-workbuddy-model{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto auto auto;row-gap:3px}
-  .dswba-unified-workbuddy .dsm-workbuddy-model-enabled,.dswba-unified-workbuddy .dsm-workbuddy-model-controls,
-  .dswba-unified-workbuddy .dsm-workbuddy-model-meta,.dswba-unified-workbuddy .dsm-workbuddy-model-actions-buttons{grid-column:1}
-  .dswba-unified-workbuddy .dsm-workbuddy-model-enabled{grid-row:1}
-  .dswba-unified-workbuddy .dsm-workbuddy-model-controls{grid-row:2;justify-content:flex-start}
-  .dswba-unified-workbuddy .dsm-workbuddy-model-meta{grid-row:3;padding-inline-start:20px}
-  .dswba-unified-workbuddy .dsm-workbuddy-model-actions-buttons{grid-row:4;justify-content:flex-end}
+  :is(.dswba-unified-workbuddy, .dsm-workbuddy-page) .dsm-workbuddy-model{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto auto auto;row-gap:3px}
+  :is(.dswba-unified-workbuddy, .dsm-workbuddy-page) .dsm-workbuddy-model-enabled,
+  :is(.dswba-unified-workbuddy, .dsm-workbuddy-page) .dsm-workbuddy-model-controls,
+  :is(.dswba-unified-workbuddy, .dsm-workbuddy-page) .dsm-workbuddy-model-meta,
+  :is(.dswba-unified-workbuddy, .dsm-workbuddy-page) .dsm-workbuddy-model-actions-buttons{grid-column:1}
+  :is(.dswba-unified-workbuddy, .dsm-workbuddy-page) .dsm-workbuddy-model-enabled{grid-row:1}
+  :is(.dswba-unified-workbuddy, .dsm-workbuddy-page) .dsm-workbuddy-model-controls{grid-row:2;justify-content:flex-start}
+  :is(.dswba-unified-workbuddy, .dsm-workbuddy-page) .dsm-workbuddy-model-meta{grid-row:3;padding-inline-start:20px}
+  :is(.dswba-unified-workbuddy, .dsm-workbuddy-page) .dsm-workbuddy-model-actions-buttons{grid-row:4;justify-content:flex-end}
 }
 .dswba-unified-workbuddy .dsm-workbuddy-model-probe-result-ok{color:var(--dswba-green)}
 .dswba-unified-workbuddy .dsm-workbuddy-model-probe-result-bad{color:var(--dswba-red)}
@@ -1911,7 +1924,6 @@ export const WORKBUDDY_CARD_CSS = `
 .dswba-unified-cheer-card .dsm-workbuddy-usage-cheer{color:var(--dswba-brand);font-size:13px;font-weight:550;text-decoration:none}
 .dswba-unified-cheer-card .dsm-workbuddy-usage-cheer:hover{text-decoration:underline}
 .dswba-unified-workbuddy .dsm-workbuddy-usage-cheer:hover{text-decoration:underline}
-.dswba-unified-workbuddy .dsm-workbuddy-model-actions-buttons{display:flex;gap:8px;flex-wrap:wrap;margin-left:auto}
 .dswba-unified-workbuddy .dsm-workbuddy-model-save-error{color:var(--dswba-red);font-size:12px}
 /* 独立页面上的紧凑偏好块（统一设置页已迁到「通用设置」） */
 .dswba-unified-workbuddy .dsm-workbuddy-preferences{margin-top:8px}
@@ -1920,6 +1932,15 @@ export const WORKBUDDY_CARD_CSS = `
 .dswba-unified-workbuddy .dsm-workbuddy-pref-hint{color:var(--dswba-sub)}
 .dswba-unified-workbuddy .dsm-workbuddy-cnbase,.dswba-unified-workbuddy .dsm-workbuddy-upstream-pref{padding:8px 10px;border:1px solid var(--dswba-border-soft);border-radius:10px;background:var(--dswba-card)}
 .dswba-unified-workbuddy input[type=checkbox]{accent-color:var(--dswba-brand)}
+/* 「通用设置」里迁入的国内版控件：紧凑行 + 可展开的媒体目录 */
+.dswba-unified-general-extras>.dswba-unified-general-row{border-top:1px solid var(--dswba-border-soft)}
+.dswba-unified-general .dsm-workbuddy-credit-position,.dswba-unified-general .dsm-workbuddy-image-model-select,
+.dswba-unified-general .dsm-workbuddy-video-model-select,.dswba-unified-general .dsm-workbuddy-cli-bridge-select{max-width:240px}
+.dswba-unified-media-details{border-top:1px solid var(--dswba-border-soft);padding:6px 0}
+.dswba-unified-media-body{display:flex;flex-direction:column;align-items:flex-start;gap:6px;padding-top:6px}
+.dswba-unified-media-body .dsm-workbuddy-media-list{display:flex;flex-direction:column;gap:4px;margin:0;padding:0;list-style:none;width:100%}
+.dswba-unified-media-body .dsm-workbuddy-media-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:11.5px}
+.dswba-unified-media-body .dsm-workbuddy-media-id{color:var(--dswba-sub)}
 /* 诊断与 SDK 子页 */
 .dswba-unified-workbuddy .dsm-workbuddy-diag{padding:8px 10px;border:1px solid var(--dswba-border);border-radius:10px;background:var(--dswba-card)}
 .dswba-unified-workbuddy .dsm-workbuddy-diag-row{padding:6px 0;border-top-color:var(--dswba-border-soft)}

@@ -116,7 +116,7 @@ ${u} ${p}-pool-set-copy span{font-size:12px;line-height:18px}
 }
 ${u} ${p}-models-title{font-size:13px;line-height:18px;font-weight:600}
 ${u} ${p}-model-list{border-radius:12px}
-${u} ${p}-model{padding:6px 10px;gap:4px}
+${u} ${p}-model{padding:6px 10px;row-gap:3px}
 ${u} ${p}-model-name{font-size:12.5px;line-height:18px}
 ${u} ${p}-model-actions,${u} ${p}-pool-save-row{gap:8px;padding-top:8px}
 /* 保存栏以整个账号池为粘附范围，避免被更多设置的短父级截住。 */

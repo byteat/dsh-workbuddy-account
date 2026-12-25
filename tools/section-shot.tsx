@@ -151,7 +151,7 @@ html,body{margin:0;background:#eceef1;font-family:-apple-system,"PingFang SC",sy
    approximated: the panel is 800x800, a two-column grid of 188px | 1fr, and the
    SECTION lands in .options — a scrolling column with 0 24px 24px padding. So
    the width this plugin actually gets is 800 - 188 - 48 = 564px. */
-.dialog{box-sizing:border-box;width:800px;height:800px;margin:0 auto;background:#fff;border-radius:14px;overflow:hidden;
+.dialog{box-sizing:border-box;width:${Number(process.env['WB_COLUMN'] ?? '564') + 236}px;height:800px;margin:0 auto;background:#fff;border-radius:14px;overflow:hidden;
   display:grid;grid-template:"title header" "nav options" minmax(0,1fr)/188px minmax(0,1fr)}
 .dialog-title{grid-area:title;padding:22px 12px 8px 24px;font-size:16px;font-weight:500;line-height:24px;color:#0f1115}
 .dialog-header{grid-area:header;height:54px;padding:20px 14px 8px 10px;display:flex;justify-content:flex-end;align-items:flex-start;font-size:13px;color:#8b9099}
@@ -301,14 +301,14 @@ describe('section shot', () => {
     const m = await mount(WorkBuddyCard, { t: translate, settingsScope: scope, surface: 'settings' })
     await m.settle()
 
-    const html = `<!doctype html><html><head><meta charset="utf-8"><style>${TOKENS}\n${WORKBUDDY_CARD_CSS.replace(/<\/style/gi, '<\\/style')}</style></head><body><div class="dialog"><div class="dialog-title">设置</div><div class="dialog-header">✕</div><div class="dialog-nav"><i class="on">账号</i><i>通用</i><i>模型</i><i>插件</i><i>dsh-workbuddy-account</i></div><div class="dialog-body">${m.container.innerHTML}</div></div></body></html>`
+    const html = `<!doctype html><html><head><meta charset="utf-8"><style>${TOKENS}\n${WORKBUDDY_CARD_CSS.replace(/<\/style/gi, '<\\/style')}</style></head><body><div class="dialog"><div class="dialog-title">设置</div><div class="dialog-header">✕</div><div class="dialog-nav"><i class="on">账号</i><i>通用</i><i>模型</i><i>插件</i><i>dsh-workbuddy-account</i></div><div class="dialog-body"><div class="dswba-unified-workbuddy">${m.container.innerHTML}</div></div></div></body></html>`
     writeFileSync('/tmp/wb-section-preview.html', html.replace('</body>', `${AUDIT}</body>`))
 
     /* THE WIDE FORM, from the same render: one CSS serves three surfaces, and
      * the narrow rules above are `@container`-scoped, so the wide table must be
      * unchanged by them. Measured rather than assumed — a container query that
      * accidentally fires at 1120px would silently restyle the plugin page too. */
-    const wideHtml = `<!doctype html><html><head><meta charset="utf-8"><style>${TOKENS}\n${WORKBUDDY_CARD_CSS.replace(/<\/style/gi, '<\\/style')}</style></head><body style="background:#fff"><div style="max-width:1120px;margin:0 auto;padding:24px 28px 48px">${m.container.innerHTML}</div></body></html>`
+    const wideHtml = `<!doctype html><html><head><meta charset="utf-8"><style>${TOKENS}\n${WORKBUDDY_CARD_CSS.replace(/<\/style/gi, '<\\/style')}</style></head><body style="background:#fff"><div style="max-width:1120px;margin:0 auto;padding:24px 28px 48px"><div class="dswba-unified-workbuddy">${m.container.innerHTML}</div></div></body></html>`
     writeFileSync('/tmp/wb-wide-preview.html', wideHtml.replace('</body>', `${AUDIT}</body>`))
     void React
   })

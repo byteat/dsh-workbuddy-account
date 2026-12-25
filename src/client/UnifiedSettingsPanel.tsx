@@ -509,8 +509,9 @@ export function UnifiedSettingsPanel(props: UnifiedSettingsPanelProps) {
         type: 'button',
         className: 'dsm-btn dsm-btn-outline dsm-workbuddy-pool-log-clear',
         disabled: historyClearDisabled,
+        'aria-label': t('row.poolLogClearHistory'),
         onClick: () => { void runAction('clearHistory', {}, 'clearHistory') },
-      }, t('row.poolLogClear')),
+      }, t('row.poolLogClearHistory')),
     ),
     mergedHistory.length === 0
       ? h('div', { style: subStyle }, ct('history.empty'))

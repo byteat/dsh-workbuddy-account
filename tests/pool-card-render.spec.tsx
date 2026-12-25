@@ -551,7 +551,7 @@ describe('the free-model quota warning', () => {
  *
  * The hint explains the pair of provider cells at the top of the card. It used
  * to be rendered inside the accounts panel — below the section tabs — so it read
- * as a caption for 「账号 / 模型 / 能力」, the row it does not describe, and it
+ * as a caption for the section tabs, the row it does not describe, and it
  * vanished whenever the user picked any other section.
  *
  * These two cases pin the position rather than the wording: the text is chosen
