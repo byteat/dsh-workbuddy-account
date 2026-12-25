@@ -90,11 +90,10 @@ export const WORKBUDDY_CARD_CSS = `
  * it read as a checkbox rather than as a painted square. */
 .dsm-workbuddy-tabs{display:flex;gap:8px;align-items:stretch}
 .dsm-workbuddy-tab-cell{display:flex;align-items:center;gap:4px;flex:1;min-width:0;padding:8px 12px;border:1px solid var(--dsw-alias-border-l2,#3a3d45);border-radius:10px;background:var(--dsw-alias-bg-layer-3,#2a2c33);transition:border-color .15s,background .15s}
-/* 区域名、当前使用徽标与开关共处一行：开关 margin-left:auto 靠右，
-   徽标 min-width:0 + 省略号吸收长账号名，不换行、不越界、不压开关。 */
-.dsm-workbuddy-tab-row{display:flex;align-items:center;gap:4px;min-width:0;width:100%}
-/* 徽标收窄且 pointer-events:none：只承载文字，绝不拦截区域按钮/开关点击。 */
-.dsm-workbuddy-tab-row span[class~="dsm-workbuddy-pool-current-badge"]{box-sizing:border-box;flex:0 1 auto;min-width:0;margin-left:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;overflow-wrap:normal;max-width:96px;pointer-events:none}
+/* 除右侧对勾外的整个胶囊都是 tab 触发区；小徽标 margin-left:auto 靠右，
+   pointer-events:none 只承载文字，点击穿透到 tab 按钮。 */
+.dsm-workbuddy-tab-row{display:flex;align-items:center;gap:4px;flex:1 1 auto;min-width:0;width:100%;padding:0;border:0;background:transparent;text-align:left}
+.dsm-workbuddy-tab-row span[class~="dsm-workbuddy-pool-current-badge"]{box-sizing:border-box;flex:0 1 auto;min-width:0;margin-left:auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;overflow-wrap:normal;max-width:96px;pointer-events:none}
 .dsm-workbuddy-tab-cell:hover{border-color:var(--dsw-alias-label-dimmed,#777)}
 .dsm-workbuddy-tab-cell:has(.dsm-workbuddy-tab-active){border-color:var(--dsw-alias-brand-primary,#5686fe);background:var(--dsw-alias-bg-layer-2,#232529)}
 .dsm-workbuddy-tab{appearance:none;font:inherit;cursor:pointer;flex:0 0 auto;min-width:0;border:0;border-radius:7px;padding:0;color:var(--dsw-alias-label-tertiary,#999);font-size:13px;font-weight:600;line-height:20px;text-align:left;background:transparent;transition:color .15s;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -913,8 +912,9 @@ export const WORKBUDDY_CARD_CSS = `
  * the credits. Stacked, those four become four lines and the three-line row the
  * rest of the card promises is a lie on every row. Read as a sentence it is one
  * line — 「账号A · 第 1 位 · 当前使用」 — so it wraps instead. */
-.dsm-workbuddy-pool-account-name{display:flex;flex-direction:row;flex-wrap:wrap;align-items:baseline;gap:2px 8px;min-width:0}
-.dsm-workbuddy-pool-account-name b{font-weight:500;color:var(--dsw-alias-label-primary,#e6e6e6);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;max-width:100%}
+/* 账号名、排序徽标与「当前使用」始终同一行：名称可收缩省略号，徽标不换行。 */
+.dsm-workbuddy-pool-account-name{display:flex;flex-direction:row;flex-wrap:nowrap;align-items:center;gap:2px 8px;min-width:0}
+.dsm-workbuddy-pool-account-name b{flex:0 1 auto;font-weight:500;color:var(--dsw-alias-label-primary,#e6e6e6);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;max-width:100%}
 .dsm-workbuddy-pool-account-name span{font-size:11px;line-height:16px;color:var(--dsw-alias-label-tertiary,#999)}
 /* Declared AFTER the blanket span rule so it wins: the badge must not inherit
    the muted 11px tertiary treatment the membership line uses. */
@@ -924,7 +924,7 @@ export const WORKBUDDY_CARD_CSS = `
    control (nor join the row's button list). The solid vs dashed distinction is
    load-bearing — a numeric rank must NOT appear when the credit policy still
    decides the order, so the -auto modifier is the dashed/grey state. */
-.dsm-workbuddy-pool-account-name .dsm-workbuddy-pool-order{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.dsm-workbuddy-pool-account-name .dsm-workbuddy-pool-order{display:flex;align-items:center;gap:6px;flex-wrap:nowrap;flex:none}
 .dsm-workbuddy-pool-account-name .dsm-workbuddy-pool-rank{display:inline-flex;align-items:center;border-radius:999px;border:1px solid rgba(86,134,254,.32);background:rgba(86,134,254,.12);color:var(--dsw-alias-brand-primary,#5686fe);font-size:11px;font-weight:600;line-height:16px;padding:1px 6px;white-space:nowrap;cursor:default;font-variant-numeric:tabular-nums}
 .dsm-workbuddy-pool-account-name .dsm-workbuddy-pool-rank-auto{border:1px dashed var(--dsw-alias-border-l1,#2c2d31);background:var(--dsw-alias-bg-layer-3,#2a2c33);color:var(--dsw-alias-label-secondary,#c6c9d0)}
 .dsm-workbuddy-pool-account-name .dsm-workbuddy-pool-move{display:inline-flex;align-items:center;gap:2px}
@@ -1891,6 +1891,14 @@ export const WORKBUDDY_CARD_CSS = `
 .dswba-unified-workbuddy .dsm-workbuddy-pool-members{border-radius:12px}
 .dswba-unified-workbuddy .dsm-workbuddy-pool-members-head{padding:8px 10px;background:var(--dswba-card-strong);border-bottom:1px solid var(--dswba-border-soft)}
 .dswba-unified-workbuddy .dsm-workbuddy-pool-row{padding:8px 10px;border-top-color:var(--dswba-border-soft)}
+/* 账号名 + 自动排序 + 当前使用 同行，给账号列更多宽度，名称以省略号收缩。 */
+.dswba-unified-workbuddy .dsm-workbuddy-pool-row{grid-template-columns:minmax(0,1.4fr) minmax(0,auto) minmax(0,0.8fr) 132px}
+.dswba-unified-workbuddy .dsm-workbuddy-pool-account-name b{flex:1 1 32px}
+@container (max-width:430px){
+  .dswba-unified-workbuddy .dsm-workbuddy-pool-row{grid-template-columns:minmax(0,1.4fr) minmax(0,auto) minmax(0,0.7fr) 88px}
+  .dswba-unified-workbuddy .dsm-workbuddy-pool-account-name .dsm-workbuddy-pool-rank,
+  .dswba-unified-workbuddy .dsm-workbuddy-pool-account-name .dsm-workbuddy-pool-current-tag{font-size:9px;padding:0 3px;line-height:14px}
+}
 .dswba-unified-workbuddy .dsm-workbuddy-pool-current-badge,.dswba-unified-workbuddy .dsm-workbuddy-pool-modebar-state,.dswba-unified-workbuddy .dsm-workbuddy-pool-benefit-tag{border-radius:999px;border-color:var(--dswba-border);background:var(--dswba-card-strong);color:var(--dswba-sub)}
 .dswba-unified-workbuddy .dsm-workbuddy-pool-tools{border-color:var(--dswba-border);border-radius:12px;background:var(--dswba-card)}
 .dswba-unified-workbuddy .dsm-workbuddy-pool-log{border-color:var(--dswba-border);border-radius:12px;background:var(--dswba-card)}

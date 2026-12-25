@@ -690,7 +690,7 @@ describe('the pool table fits the Settings panel width', () => {
       .toBeGreaterThanOrEqual(564)
   })
 
-  it('collapses the account cell own inner column at EVERY width', () => {
+  it('keeps 自动排序 and 当前使用 on the SAME line as the account name at EVERY width', () => {
     // THE HALF THAT DECIDES ROW HEIGHT (learned from dsh-connect-trae 4.9.0,
     // which shipped the outer half and measured 138px rows).
     //
@@ -703,10 +703,12 @@ describe('the pool table fits the Settings panel width', () => {
     //
     // Asserted on the BASE rule, not inside a container query: this is the shape
     // at every width now.
-    expect(css, 'the account name block must wrap among itself, not stack')
-      .toMatch(/\.dsm-workbuddy-pool-account-name\{[^}]*flex-direction:row/u)
-    // Margins that only make sense while it stacks would add uneven leading to
-    // the wrapped line.
+    // The user asked for 自动排序 and 当前使用 on the same line as the name, so
+    // this row is nowrap everywhere; the name shrinks with ellipsis.
+    expect(css, 'the account name block must not wrap')
+      .toMatch(/\.dsm-workbuddy-pool-account-name\{[^}]*flex-wrap:nowrap/u)
+    expect(css, 'the order badge block must not wrap')
+      .toMatch(/\.dsm-workbuddy-pool-account-name \.dsm-workbuddy-pool-order\{[^}]*flex-wrap:nowrap/u)
     expect(css, 'the current badge keeps a stacking margin')
       .toMatch(/\.dsm-workbuddy-pool-account-name \.dsm-workbuddy-pool-current-tag\{[^}]*align-self:center/u)
     // The ellipsis cannot engage on a flex item left at min-width:auto.

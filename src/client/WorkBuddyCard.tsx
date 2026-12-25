@@ -4104,10 +4104,11 @@ function WorkBuddyCardBody({
                 {WORKBUDDY_REGIONS.map(region => {
                   const regionStatus = statusByRegion[region]
                   const regionOnState = regionOn(region)
-                  // Only the ACTIVE region's "当前使用" badge is shown: which
-                  // pool is in use follows the region tab, and the inactive
-                  // cell keeps no empty placeholder. Same source and wording as
-                  // the former pool-head badge.
+                  // Only the ACTIVE region's small account badge is shown, on
+                  // the same line as the region name and aligned to the right
+                  // of the clickable tab (the switch is a separate sibling).
+                  // The badge shows the account name alone, with the full
+                  // "当前使用：<name>" meaning in its title tooltip.
                   const currentName = region === activeRegion && regionStatus?.status === 'signed-in'
                     ? nameOf(
                         regionStatus.pool?.accounts.find(account => account.current)?.accountName
@@ -4116,48 +4117,46 @@ function WorkBuddyCardBody({
                     : undefined
                   return (
                     <div key={region} className="dsm-workbuddy-tab-cell">
-                      <div className="dsm-workbuddy-tab-row">
-                        <button
-                          type="button"
-                          role="tab"
-                          aria-selected={region === activeRegion}
-                          className={`dsm-workbuddy-tab${region === activeRegion ? ' dsm-workbuddy-tab-active' : ''}${regionOnState ? '' : ' dsm-workbuddy-tab-off'}`}
-                          onClick={() => {
-                            setActiveRegion(region)
-                            onRegionChange?.(region)
-                            setAccountError(undefined)
-                          }}
-                        >
-                          {regionStatus === undefined
-                            ? null
-                            : <span aria-hidden="true" className="dsm-workbuddy-tab-dot" style={dotStyle(regionStatus.status)} />}
-                          {region === 'cn' ? t('row.tabCn') : t('row.tabGlobal')}
-                        </button>
+                      <button
+                        type="button"
+                        role="tab"
+                        aria-selected={region === activeRegion}
+                        className={`dsm-workbuddy-tab dsm-workbuddy-tab-row${region === activeRegion ? ' dsm-workbuddy-tab-active' : ''}${regionOnState ? '' : ' dsm-workbuddy-tab-off'}`}
+                        onClick={() => {
+                          setActiveRegion(region)
+                          onRegionChange?.(region)
+                          setAccountError(undefined)
+                        }}
+                      >
+                        {regionStatus === undefined
+                          ? null
+                          : <span aria-hidden="true" className="dsm-workbuddy-tab-dot" style={dotStyle(regionStatus.status)} />}
+                        {region === 'cn' ? t('row.tabCn') : t('row.tabGlobal')}
                         {currentName === undefined
                           ? null
                           : <span
                               className="dsm-workbuddy-pool-current-badge"
                               title={t('row.poolCurrentHeader', { account: currentName })}
                             >
-                              {t('row.poolCurrentHeader', { account: currentName })}
+                              {currentName}
                             </span>}
-                        <label className="dsm-workbuddy-tab-switch" title={t('row.tabSwitchHint')}>
-                          <input
-                            type="checkbox"
-                            checked={regionOnState}
-                            /* Serialized with the two SAVE writers. All three
-                               write the SAME region slot, and the Host's
-                               `__save` merges PER REGION (`{ ...current,
-                               ...incoming }`), so a toggle carrying a stale
-                               snapshot can roll back a concurrent save — and vice
-                               versa. Gating only two of the three left exactly
-                               that window open. */
-                            disabled={togglingRegion === region || !canWrite || saving || poolBusy}
-                            aria-label={t('row.tabSwitchAria', { region: region === 'cn' ? t('row.tabCn') : t('row.tabGlobal') })}
-                            onChange={(event) => { void toggleRegion(region, event.target.checked) }}
-                          />
-                        </label>
-                      </div>
+                      </button>
+                      <label className="dsm-workbuddy-tab-switch" title={t('row.tabSwitchHint')}>
+                        <input
+                          type="checkbox"
+                          checked={regionOnState}
+                          /* Serialized with the two SAVE writers. All three
+                             write the SAME region slot, and the Host's
+                             `__save` merges PER REGION (`{ ...current,
+                             ...incoming }`), so a toggle carrying a stale
+                             snapshot can roll back a concurrent save — and vice
+                             versa. Gating only two of the three left exactly
+                             that window open. */
+                          disabled={togglingRegion === region || !canWrite || saving || poolBusy}
+                          aria-label={t('row.tabSwitchAria', { region: region === 'cn' ? t('row.tabCn') : t('row.tabGlobal') })}
+                          onChange={(event) => { void toggleRegion(region, event.target.checked) }}
+                        />
+                      </label>
                     </div>
                   )
                 })}

@@ -75,11 +75,14 @@ describe('pool heading notes and both-region current badges', () => {
     try {
       const cells = Array.from(m.container.querySelectorAll('.dsm-workbuddy-tab-cell'))
       expect(cells).toHaveLength(2)
-      const badges = cells.map(cell => cell.querySelector('.dsm-workbuddy-tab-row .dsm-workbuddy-pool-current-badge'))
+      const badges = cells.map(cell => cell.querySelector('button[role=tab] .dsm-workbuddy-pool-current-badge'))
       expect(badges.filter(Boolean)).toHaveLength(1)
       expect(badges[0]).not.toBeNull()
       expect(badges[1]).toBeNull()
-      expect(badges[0]?.textContent).toBe('row.poolCurrentHeader|account=国内账号A')
+      expect(badges[0]?.textContent).toBe('国内账号A')
+      expect(badges[0]?.getAttribute('title')).toBe('row.poolCurrentHeader|account=国内账号A')
+      // The switch is a sibling of the tab button, never inside its click area.
+      expect(cells[0]?.querySelector('button[role=tab] .dsm-workbuddy-tab-switch')).toBeNull()
       // No duplicate badge in the pool head.
       expect(m.container.querySelector('.dsm-workbuddy-pool-head .dsm-workbuddy-pool-current-badge')).toBeNull()
       // Switching to the international tab moves the single badge to that cell.
@@ -87,10 +90,10 @@ describe('pool heading notes and both-region current badges', () => {
       await m.click(globalTab)
       await m.settle()
       const after = Array.from(m.container.querySelectorAll('.dsm-workbuddy-tab-cell'))
-        .map(cell => cell.querySelector('.dsm-workbuddy-tab-row .dsm-workbuddy-pool-current-badge'))
+        .map(cell => cell.querySelector('button[role=tab] .dsm-workbuddy-pool-current-badge'))
       expect(after.filter(Boolean)).toHaveLength(1)
       expect(after[0]).toBeNull()
-      expect(after[1]?.textContent).toBe('row.poolCurrentHeader|account=国际账号A')
+      expect(after[1]?.textContent).toBe('国际账号A')
     } finally {
       await m.unmount()
     }
