@@ -2148,7 +2148,7 @@ describe('stableConversationId A/B (explicit flag; schema default on since 5.24.
 
   it('keeps ONE conversation id across a growing N-turn history (monotone prefix)', async () => {
     // Native WorkBuddy resends the FULL history every turn and the upstream only
-    // misses the new suffix (the monotonic-prefix proof in CACHE-HIT-70-RESEARCH).
+    // misses the new suffix (monotonic-prefix proof).
     // Model that: turn k carries every message of turn k-1 plus one more
     // assistant+user pair. The prefix-derived key must be identical on ALL turns —
     // deriving it from the whole body, from the growing tail, or from a

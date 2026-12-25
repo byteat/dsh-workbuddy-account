@@ -233,9 +233,10 @@ describe('signed-out diagnostics copy', () => {
     expect(rendered).toContain('QR sign-in')
   })
 
-  it('names the auth-file override in the hint so the user can redirect the probe', () => {
+  it('states the probed path list is diagnostic-only and points to plugin sign-in/import', () => {
     for (const table of [en, zh]) {
-      expect(table['row.searchedHint']).toContain('WORKBUDDY_AUTH_FILE')
+      expect(table['row.searchedHint']).not.toContain('WORKBUDDY_AUTH_FILE')
+      expect(table['row.searchedHint']).toMatch(/QR sign-in|扫码登录/)
       expect(table['row.searchedTitle'].length).toBeGreaterThan(0)
     }
   })

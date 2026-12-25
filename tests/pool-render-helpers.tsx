@@ -2,7 +2,7 @@
 /**
  * The real-render harness for AccountPool.tsx.
  *
- * Round-4 adversarial verification (docs/audit/I-round4-verification.md)
+ * Round-4 adversarial verification proved that every source-text guard on
  * proved that every source-text guard on this component can be defeated by a
  * respelling — a ternary around an argument, a decoy lambda parameter, a
  * string literal where a read should be. The only fix that ends the class is

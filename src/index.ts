@@ -1567,7 +1567,7 @@ export const Config: z<Config> = z.object({
   runtimeSkillGuides: asVolatile(
     z.boolean().default(false).description('Use DSH runtime skills to carry the full guides of workbuddy_draw_image and workbuddy_draw_video (opt-in, OFF by default). When on and skills registration succeeds, the tools send slim descriptions pointing at the runtime skill; enable only when the model has the skill loading tool available in every Agent scope. Off or registration failure keeps the legacy full descriptions.'),
   ) as unknown as z<boolean>,
-  authFile: asVolatile(z.string().description('WorkBuddy desktop auth file (defaults to the app\'s own location)')),
+  authFile: asVolatile(z.string().description('Diagnostic-only desktop auth file path override (not used as a plugin account source)')),
   accountId: z.string().description('Deprecated: pre-split account selector, attributed to its own region'),
   accounts: asVolatile(accountSelectionConfig.default({} as any).description('Per-region account selections, keyed cn | global')) as z<Partial<Record<WorkBuddyRegion, string>>>,
   regions: asVolatile(z.dict(regionStateConfig).default({}).description('Per-region model directory and selection, keyed cn | global')),
@@ -1829,7 +1829,7 @@ const REGION_KEYS: readonly WorkBuddyRegion[] = ['cn', 'global']
  * 客户端能拿到 `sdk.platform`，但**平台不是判据**。macOS 上 SDK 能被发现、
  * `probe` 也答 `ready`，真正坏掉的是取 token 那一环：SDK 向 dispatch 主队列
  * `dispatch_sync`，而纯 libuv 子进程永不排空那个队列（`sample` 栈实测，见
- * CHANGELOG 的「macOS 现状如实记录」）。于是「darwin → 禁用」会把一台**没装**
+ * 历史版本说明的「macOS 现状如实记录」）。于是「darwin → 禁用」会把一台**没装**
  * 桌面端的 mac 和一台装了的 mac 说成同一件事，而它们的用户该做的事完全不同。
  *
  * ## 为什么现在还写死

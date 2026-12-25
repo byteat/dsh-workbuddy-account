@@ -47,7 +47,7 @@
  * a CLI process and the host race each other on the same file, so the retry
  * cadence, the Windows transient-error set, and the `EPERM`-needs-`lstat`
  * confirmation rule are transcribed from the host package rather than
- * reinvented. `docs/WINDOWS.md` and `CHANGELOG.md` (2.0.x) already record the
+ * reinvented. `docs/WINDOWS.md` and earlier release notes (2.0.x) already record the
  * measured budget: delay sequence 20+40+80+160+200×4 ≈ 1100ms, not the
  * "600ms" an earlier draft of the docs claimed.
  *

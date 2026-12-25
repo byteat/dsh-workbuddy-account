@@ -1,49 +1,18 @@
 # 市场收录目录（Awesome DSH Plugin Submission）
 
-本目录存放本项目提交到 [Awesome DSH Plugin](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin) 注册表的条目**镜像**与操作说明。正式数据在对方仓库的 `data/plugins/` 里，本目录只是本地对照。
+本目录存放本项目的注册表条目**本地镜像**（`byteat__dsh-workbuddy-account.yml`）与维护说明。若向 [Awesome DSH Plugin](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin) 注册表提交或更新条目，正式数据在对方仓库的 `data/plugins/` 里；外部当前是否已收录以外部仓库实时状态为准，本目录不写死外部状态。上游 `dingminhua/dsh-connect-workbuddy` 若另有条目由其维护者维护，与本 fork 条目互不替代。
 
-## 当前状态
+## 本地镜像字段与同步约束
 
-- **待提交**：`byteat/dsh-workbuddy-account` v1.0.0 的收录条目为 `byteat__dsh-workbuddy-account.yml`；项目 fork 自 `dingminhua/dsh-connect-workbuddy`（v5.43.1）并合并了 `workbuddy-global-checkin` 1.3.1。
-- **说明**：上游 `dingminhua/dsh-connect-workbuddy` 的条目由上游维护者提交；这是本项目唯一的注册表条目。
-- **截图**：声明在**本项目自己仓库**的 [`screenshots.json`](../screenshots.json)，未修改注册表 `data/screenshots.json`（该文件是旧约定回退，禁止再加新键）。
+- `url`：本仓库地址 `https://github.com/byteat/dsh-workbuddy-account`；`name`：`byteat/dsh-workbuddy-account`；`category`：`model`。
+- `icon`：指向本仓库 GitHub 托管的 `icons/dsh-workbuddy-account-128.png`（位图；不指向不存在的 64px 图标）。
+- `tarball`：指向本仓库 GitHub Release 的预构建包，形如 `https://github.com/byteat/dsh-workbuddy-account/releases/download/vX.Y.Z/dsh-workbuddy-account-X.Y.Z.tgz`。本项目不在 npm 发布，因此**必须用 `tarball`** 给使用者提供可安装的 Release 包地址；每次发版同步改为新版本的 Release 资产 URL。
+- `description.en` / `description.zh`：必须与 `locale/en.json` 的 `meta.description`、`locale/zh.json` 的 `meta.description` 一致（`tests/locale-meta.spec.ts` 硬断言）。`package.json` 的 `description` 保持中文且与英文 description 不同。改一处描述就同步核对这几处。
+- `screenshots.json`：截图声明在本仓库根目录的 [`screenshots.json`](../screenshots.json)，由本仓库维护（4 张正式界面截图，均须过 PII 核对）。
 
-## 收录目录规范（依据 [contributing.md](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/blob/main/contributing.md)）
+## 向外部注册表提 PR 的步骤（仅确需更新外部条目时）
 
-- 每个插件一个 YAML：`data/plugins/<owner>__<repo>.yml`
-- 字段：
-  - `url`：与仓库地址**完全一致**
-  - `name`：`owner/repo`
-  - `category`：有效值之一（本项目为 `model`）
-  - `description.en`：必填，一行，以句号结尾；含 `: ` 必须加引号
-  - `description.zh`：可选，维护者会补
-  - `icon`：可选，**必须 GitHub 托管的位图**（png/jpg/jpeg/webp），SVG 与第三方图床会被拒；本项目指向 `icons/dsh-workbuddy-account-128.png`
-  - `tarball`：可选，本项目已发布 npm，用不到
-- 前置要求：
-  - 仓库 `package.json` 声明 `dsh.bundle` manifest（本项目 `dsh.bundle.patch: ./cordis.patch.yml`）；**只声明 `dsh.client` 是最常见的被拒原因**
-  - 仓库打 `dsh-plugin` topic（本项目已有）
-  - 仓库创建**满 1 天**。**没有提交数门槛**——历史上那条已废除（见对方 #4196：历史长短反映开发习惯而非质量）
-- 两个 README 由脚本生成，**不要手工编辑**（手工编辑会因行号移位落到邻居条目上）。本地预览：
-  ```sh
-  npm ci
-  node scripts/generate-readme.mjs
-  ```
-- 一个 PR 最多 3 条；**只改自己的条目**——改了别人的条目是评审会直接追问的事项。
-- **条目合并之后不会自己更新**：插件有大的能力变化时，描述要另开一次 PR 跟上（本项目 2026-10-29 提的是 [#10281](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/pull/10281)，把 #3812 停留在 2.0.15 的描述更新到当前能力并补 `icon:`）。
-
-## 评审口径（决定我们该怎么写描述）
-
-- **CI 绿是前置条件，不是结论**：CI 只校验形式（manifest、仓库年龄、格式、README 能否重新生成），判断不了描述是否属实。合并前维护者会实际读目标仓库。
-- **描述必须属实**：写「46 个工具、六大领域」就应该真有 46 个工具和六个领域；提到某个命令或 API，它就应该存在。**夸大是让一个本来不错的插件被打回的主要原因。**
-- 分类选贴近实际的即可，选得不准维护者会直接改，不会打回。
-- 被打回时反馈会以 PR 评论给出具体要改什么；打上 `held: author` 标签只是暂停在合并队列里，**不是拒绝**。
-- **不要反复催**：推修复到同一分支 + 留**一条**说明改了什么，就是全部信号。反复推送或连发追问都不会更快；状态可在对方每天 06:19 UTC 刷新的「Held pull requests that may have healed」跟踪 issue 里自查。
-
-## 更新步骤（改条目内容时）
-
-1. 修改本目录的 `dingminhua__dsh-workbuddy-account.yml` 镜像
-2. 从**同步过 upstream main 的** fork 分支上改 `data/plugins/dingminhua__dsh-workbuddy-account.yml`（只改这一个文件）
-3. 推送并开 PR；CI 自动跑，**不要手工编辑两个 README**
-4. 若 CI 红在 `READMEs match data/plugins`，那是分支快照落后，维护者合并时会重新生成，**不归我们修**
-
-> 分支名按事项取即可（本次更新用的是 `update-workbuddy-market-description`，与首次提交的 `add-dsh-workbuddy-account` 不是同一条）。
+1. 先在本仓库改好 `byteat__dsh-workbuddy-account.yml` 并跑 `node node_modules/vitest/vitest.mjs run tests/locale-meta.spec.ts` 确认一致。
+2. 在 fork 的注册表仓库里，从同步了对方 main 的分支只改 `data/plugins/byteat__dsh-workbuddy-account.yml` 这一个文件。
+3. 对方仓库的 `README.md` / `README.zh.md` 由**对方仓库自己的脚本**生成（在对方仓库目录按对方 `contributing.md` 执行其 `npm ci` 与 `scripts/generate-readme.mjs`；本仓库没有 `generate-readme.mjs`，不要在本仓库执行）。按对方 CI 规则决定是否需提交再生成文件，绝不手工编辑对方 README 正文。
+4. 推分支开 PR，只改本 fork 自己的条目文件；外部 PR 编号与合并状态由外部实时记录，不在本 README 固化旧编号当作当前状态。

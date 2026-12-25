@@ -4,7 +4,7 @@
  * ## Why this exists at all, given the old rule
  *
  * This plugin deliberately shipped with NO automatic check-in, and README and
- * CHANGELOG both said so: claiming a daily reward is a real WRITE on the user's
+ * Earlier release notes also said so: claiming a daily reward is a real WRITE on the user's
  * account, and a feature that does it unasked is the plugin making a decision
  * that belongs to its owner. That reasoning is still correct — which is why this
  * is an OPT-IN switch, off by default, and why nothing here runs until the user

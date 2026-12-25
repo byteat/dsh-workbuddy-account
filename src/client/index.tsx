@@ -493,7 +493,7 @@ export function apply(ctx: WorkBuddyClientContext): void {
      * `dsh-client-ui-deepseek-model-label-1017` badge is NOT rendered on the
      * DeepSeek rows it was written for. That is not a defect and not something
      * to fix by inspecting the slot ledger — it is the price of §零, recorded in
-     * `docs/DESIGN.md` and argued in the 5.8.2 CHANGELOG. Issue #138 is a user
+     * `docs/DESIGN.md` and recorded in the 5.8.2 release notes. Issue #138 is a user
      * meeting that price for the first time; the disposition is to state it
      * plainly rather than to coordinate at runtime. On a `keyed` host that price
      * is not paid at all: each provider keeps its own cell, so 1017's badge

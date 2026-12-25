@@ -55,14 +55,12 @@ never be quoted as "the cost of this bug".
 ## Verifying the gateway reads a mid-history system message
 
 Declaring `in-history` is only safe if the gateway treats the *latest* system
-message at any position as the effective prompt. `scripts/probe-mid-convo-system.mjs`
-answers that directly: it places a second system message after the history and
-reads back which secret word the model obeys, together with the cache counters
-for the same shape sent twice.
-
-```console
-node scripts/probe-mid-convo-system.mjs
-```
+message at any position as the effective prompt. To verify it against a live
+account, send a conversation that starts with a system prompt `ALPHA`, appends
+history, and then places a second system message containing a secret token such
+as `ZULU` right before the latest user question (asking the model to reply with
+only that token), and inspect both the reply and the cache counters on a repeat
+send.
 
 A reply of `ZULU` (the second head) with a high warm-cache hit is the safe
-case; a reply of `ALPHA` means the gateway reads only the head.
+case; a reply of `ALPHA` means the gateway reads only the first head.

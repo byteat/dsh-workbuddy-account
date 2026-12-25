@@ -9,7 +9,7 @@
  *
  * WHY THIS EXISTS. In 5.20.2 an audit found real leaks that no existing gate
  * could see: design mock-ups carrying five full mainland phone numbers in plain
- * text, a CHANGELOG that shipped two more inside the npm package, screenshots
+ * text, release notes that shipped personal details inside the package, screenshots
  * showing masked account numbers next to nicknames, and one image with a
  * *cropped but unredacted* account number along its top edge while its alt text
  * claimed "no account data". Nothing failed: not typecheck, not the test suite,
@@ -298,7 +298,7 @@ const RULES = [
   {
     id: 'uin',
     // Real uins leak in prose far more often than in `uin: '…'` fixtures: the
-    // CHANGELOG had one inside Chinese parentheses, and a log had one after
+    // Docs had one inside Chinese parentheses, and a log had one after
     // `QQ：`. The word may also be further away than one clause.
     pattern: new RegExp(
       [

@@ -96,15 +96,14 @@ README「Known Limitations and Deferred Work」逐字写着——
 > 实测记录：宿主 `0.2.1-rc.2` 起在 web-app 捆绑里新增
 > `@deepseek-ai/dsh-client-ui-deepseek-model-label-1017`，与本插件同占该槽的默认优先级 `0`，
 > 导致本插件注册**抛错**、徽章静默消失。修法只是**换一个不碰撞的优先级**（见
-> `MODEL_LABEL_PRIORITY`），**不引入任何联动**。详见
-> [`DSH-0.2.1-RC3-FOLLOWUP.md`](DSH-0.2.1-RC3-FOLLOWUP.md) §2.3。
+> `MODEL_LABEL_PRIORITY`），**不引入任何联动**。
 
 > **宿主面的边界写成了测试**：本插件认领的槽位是一个**封闭集合**（`settings.section`、`settings.section.icon`、
 > `conversation.input.right`、`conversation.input.model.label`、`conversation.composer.dock`、
 > `conversation.chat.assistant-actions`、`shell.quota-notice`、`sidebar.panellist`、`main`），
 > 由 [`tests/host-slot-surface.spec.ts`](../tests/host-slot-surface.spec.ts) 钉住。加新槽位
 > 不会自动算错，但那是一次**改变了「我们在哪个宿主面上」的判断**，所以它先在那里变红，
-> 提醒回头读 [`DSH-0.2.1-RC5-FOLLOWUP.md`](DSH-0.2.1-RC5-FOLLOWUP.md) §2.1——那里记着
+> 提醒回头核对 `tests/host-slot-surface.spec.ts` 头注——那里记着
 > rc.5 起 `conversation.chat.reasoning.body` 的 `rawText` / `text` 语义分离，以及
 > 「渲染 `text` 时不得重复做显示处理」这条约定。同一个文件还以**条件断言**表达它：
 > 源码一旦碰到那个槽，就必须读 `rawText`。
@@ -139,8 +138,8 @@ README「Known Limitations and Deferred Work」逐字写着——
    - 平台默认路径：`~/Library/Application Support/CodeBuddyExtension/Data/Public/auth/workbuddy-desktop.info`
    - 两种文档形态都支持：嵌套 `{"auth":{...},"account":{...}}` 与扁平 panel 形态
    - `expiryToMs()` 同时接受秒与毫秒
-   - **按 owner 隔离**：插件扫码持有的 `plugin` 会话与来源未知的旧记录可续期（unknown 成功后转为 plugin）；桌面端与导入凭据只读，绝不拿它们的 refresh token 去上游轮换。桌面端文件永不写入
-   - **显式会话优先**：`plugin`/`import` 的 vault 条目优先于同一账号的桌面扫描；桌面端扫描只能更新 `desktop` 缓存。按需刷新使用 `min(5 天, 寿命 × 25%)` 余量并单飞去重；刷新失败但 token 未过期则继续用旧 token
+   - **按 owner 隔离**：只有插件扫码持有的 `plugin` 会话可续期；`import` 会话只读、绝不轮换其 refresh token。`desktop` 不写入金库也不进账号集合（金库里残留的 desktop 项在扫描时清除）。桌面端原文件永不写入
+   - **金库会话优先**：`plugin`/`import` 金库条目就是全部账号来源，不参与桌面扫描合并。按需刷新使用 `min(5 天, 寿命 × 25%)` 余量并单飞去重；刷新失败但 token 未过期则继续用旧 token
 
 2. **上游协议**（`upstream.ts`）
    - chat：`POST {base}/v2/chat/completions`，base 由 `domain` 决定（`workbuddy.ai` → global，否则 cn → `copilot.tencent.com`）
@@ -237,7 +236,7 @@ Config:
 > | CN `copilot.tencent.com` | 16 | 15 | 1（仅 `glm-5.1`） | 0 |
 > | 国际 `www.workbuddy.ai` | 23 | **23（全部）** | 0 | 0 |
 >
-> 即它对几乎整份名册都报 true。拿它当能力答案就会把纯文本模型也标成能看图——**这个错误本项目犯过一次，姊妹项目 `workbuddy-manager` 也犯过并已修正**（其 CHANGELOG 1.0.70：「此前直接把腾讯的『平台支持图片』开关当成模型的原生能力，于是 GLM-5.3 这类纯文本模型也被标成多模态」）。
+> 即它对几乎整份名册都报 true。拿它当能力答案就会把纯文本模型也标成能看图——**这个错误本项目犯过一次，姊妹项目 `workbuddy-manager` 也犯过并已修正**（其版本说明 1.0.70：「此前直接把腾讯的『平台支持图片』开关当成模型的原生能力，于是 GLM-5.3 这类纯文本模型也被标成多模态」）。
 >
 > **核验表**（`src/native-modality.ts` 的 `NATIVE_MODALITY_BY_MODEL_ID`，15 条）：
 >
@@ -383,19 +382,19 @@ uin <A> (<账号甲>): catalog HTTP 200, 28 models, 16 cli, credits total=1875
 uin <B> (<账号乙>): catalog HTTP 200, 28 models, 16 cli, credits total=0
 ```
 
-> uin 与昵称在本文件中做脱敏处理；真实输出见 `scripts/probe-account-switch.mjs`（该脚本只在本机运行，不打印 token）。
+> 以上为脱敏后的历史实测示意：uin 与昵称均已替换为占位符（`<A>` / `<B>`、`<账号甲>` / `<账号乙>`）。
 
 **两个账号都拿到 28 个模型，但一个有 1875 积分、一个是 0** —— 用户必须能选。
 
 **设计方案**：
-- 扫描**整个 auth 目录**而非单个文件：`workbuddy-desktop.info` + 所有 `workbuddy-desktop.<stamp>.info` 历史文件
-- 按 `uin` 去重（实测 6 个文件 → 2 个账号）
+- 账号来源为插件金库中的 `plugin` OAuth 与 `import` 会话，不合并桌面扫描目录
+- 按账号稳定 id（`uin` 优先、否则 `uid` 哈希）去重；桌面副本不再形成第二个账号
 - 每个账号一项：`{ id: sha256(uin), accountName: nickname, uin, domain, source, tokenExpiresAtMs, selected }`
-- 优先用最新文件（按文件名时间戳倒序）
-- 默认跟随 App 当前登录（live 文件）；用户显式选择的账号被严格绑定，不按积分切换，失效时也不静默改选
+- 未显式选择时在该区非 desktop 会话中取最新会话
+- 用户显式选择的账号被严格绑定，不按积分切换，失效时也不静默改选
 - `accountId` 存进配置，**token 不进配置**（与 trae 一致）
 
-> 注意：历史文件是 WorkBuddy 的**备份产物**，不是官方多账号 API。需在 README 明确标注，并把"跟随 App 当前登录"作为默认行为，账号切换作为显式选择。
+> 注意：金库会话来自插件 OAuth 或导入，需在 README 明确标注不使用桌面 App 登录态，账号切换以显式选择为准。
 
 ### 3.3 平台路径（原版未验证 Windows/Linux）
 
@@ -403,9 +402,9 @@ uin <B> (<账号乙>): catalog HTTP 200, 28 models, 16 cli, credits total=0
 
 **改善**：
 - 凭据文件候选列表化（macOS / Windows Local+Roaming / Linux XDG），逐个探测
-- auth 目录整体扫描（同时服务于多账号）
-- 环境变量 `WORKBUDDY_AUTH_FILE` 仍可覆盖
-- 卡片内可直接指定 `authFile` 路径，不必手改配置文件
+- 桌面 auth 目录扫描仅供 `doctor`/诊断探测，不作为多账号来源
+- 环境变量 `WORKBUDDY_AUTH_FILE` 仅覆盖诊断探测路径
+- 卡片配置 `authFile` 同样仅供诊断路径覆盖
 - `doctor` 命令输出每个候选路径的命中情况
 
 > **平台口径（长期）**：Windows、macOS、Linux **三者并列支持**，且 **macOS 是一等目标平台**（Windows 保留专属分支并完整支持）、专属静默故障，且这些故障在 macOS 开发机上**不可能复现**。因此平台相关约束的登记处是 [`WINDOWS.md`](WINDOWS.md)：任何改动 Windows 行为的提交必须同步更新该文件，README 的「平台支持」一节与两份 README 也随之保持一致。改动的默认考量面包含 Windows（检查清单见 `WINDOWS.md` §4）。
@@ -459,8 +458,8 @@ dsh-workbuddy-account/
 ├── tsdown.config.ts        # 双入口（node ESM + browser CJS） + version define
 ├── tsconfig.json / .client.json
 ├── vitest.config.ts
-├── RELEASING.md            # 照搬 trae（含 Copyright (c) 2026 LaoDing 不变）
-├── CHANGELOG.md
+├── RELEASING.md            # 本 fork 的 GitHub Release tgz 发版流程
+├── RELEASE_NOTES.md        # 仅当前版本、中英对照
 ├── README.md / README.en.md
 ├── THIRD_PARTY_NOTICES.md  # workbuddy2api (MIT) + dsh-workbuddy-connect 参考
 ├── src/
@@ -537,17 +536,17 @@ dsh-subagent-default-model (MIT) ──► dsh-connect-trae (MIT, LaoDing)      
 
 ### 5.4 分发层面
 
-- `THIRD_PARTY_NOTICES.md` 列入 `package.json` 的 `files` 白名单，随 npm 包分发
+- `THIRD_PARTY_NOTICES.md` 列入 `package.json` 的 `files` 白名单，随 GitHub Release 包分发
 - README（中英双语）致谢章节与该文件互为索引
-- LICENSE 版权主体保持 **Copyright (c) 2026 LaoDing**（不改成 npm/GitHub 账号名）
+- LICENSE 并列保留上游 LaoDing、合并模块 contributors 与本 fork byteat 三行 MIT 版权归属，不删上游归属
 
 ## 六、风险与边界
 
-1. **历史 auth 文件不是官方多账号 API** —— 是 WorkBuddy 的备份产物。默认仍跟随 App 当前登录，切换是显式选项；文档需如实说明。
+1. **账号来自插件 OAuth 与导入会话** —— 不是官方多账号 API，由金库管理；显式选择严格绑定、失效不静默改选，文档如实说明不使用桌面登录态。
 2. **上游协议非官方** —— WorkBuddy 更新可能破坏；保留静态 fallback 目录，上游不可用时 provider 不空。
 3. **`credits` 字段是字符串**（`"x0.79 credits"` / `"x0.05"` / `undefined`）—— 解析需容错，解析不出就不显示倍率，不虚构。
 4. **隐私** —— 卡片只传**昵称**（App 未记录名字时传空串，由卡片显示「未命名账号」占位）、到期时间与积分；token、**uin、uid** 都不出现在任何 HTTP 响应里。账号名是**显示值，绝不是标识符**：把 `uin`/`uid` 当名字显示会让一个完全健康的账号读起来像「插件不知道这是谁」，所以 store 的名字兜底链里没有它们。所有探针脚本已按此原则编写（只输出长度与形状）。
-5. **字段加密随版本轮换** —— 新版桌面端把 auth 文件的 token 字段改为 AES-256-GCM 信封，密钥是**构建期常量**（编译进 App 的 Electron 原生模块），不是用户密钥，也**不是插件可以长期内置的东西**：随 App 版本可能更换。插件因此在需要时向本机已安装的 App 现取（`ELECTRON_RUN_AS_NODE` + `loggerGet()`），只在进程内存缓存，绝不落盘；App 不在场时加密文件读不出来，表现为未登录，而不会退化成残缺 token。纯字符串文件走原路径，不启子进程。
+5. **字段加密随版本轮换** —— 新版桌面端把 auth 文件的 token 字段改为 AES-256-GCM 信封，密钥是**构建期常量**（编译进 App 的 Electron 原生模块），不是用户密钥，也**不是插件可以长期内置的东西**：随 App 版本可能更换。插件因此在需要时向本机已安装的 App 现取（`ELECTRON_RUN_AS_NODE` + `loggerGet()`），只在进程内存缓存，绝不落盘；App 不在场时加密桌面文件在诊断中读不出来并如实报告原因；插件账号本身来自金库，不依赖桌面密钥。纯字符串文件走原路径，不启子进程。
 6. **加密启用范围是 5.6.0 起、且 macOS 同样在内**（issue #15 取证）—— 此前文档与实现都把「字段加密」当作 Windows 先行的现象，`at-rest.ts` 的 macOS 候选也因此只是**占位**：路径用 App 名拼成 `<bundle>/Contents/MacOS/WorkBuddy`。实测两个真实 bundle 的 `CFBundleExecutable` 都是 `Electron`，**该路径不存在**，于是 macOS 上「App 明明装着、账号也登录着」却永远取不到密钥。四条结论固化下来：
    - **二进制名向 bundle 自己问**（`macosBundleExecutable()` 读 `Info.plist`），不按 App 名猜。App 改名或换二进制名都不需要改插件。
    - **候选要含国际版**，且允许 App 被归入 `/Applications` 的子目录：向下扫一层，并用 `CFBundleIdentifier` 确认身份后才 `execFile`。这条身份校验不是洁癖——**每个 Electron 应用的二进制都叫 `Electron`**，只按名字匹配就可能启动另一个产品；拒绝一个候选只损失一次回退，接受错的那个则是在用户机器上跑别的程序。
@@ -567,13 +566,13 @@ dsh-subagent-default-model (MIT) ──► dsh-connect-trae (MIT, LaoDing)      
 3. **`displayName` 不在这条链上**：标题的回退是**裸包名**（`manifest.name`），不是 `package.json` 的 `displayName`。没有 `meta.title` 时，卡上写的就是 `dsh-workbuddy-account`。
 4. **本仓库的 `meta.title` 就写成包名**：两处 `locale/*.json` 的 `title` 都是 `dsh-workbuddy-account`。不是「懒得起名」，而是刻意与仓库名、npm 包名、issue 里的叫法一致——这个插件的身份就是那个包名。写出来而不是留空，是因为留空也会经 `localizedText` 的 `fallback` 渲染出同样的字，但文件里就没有任何地方记录「这是决定」，下一次「给它起个好听点的名字」看起来就会像免费改进。
 
-简介的回退是 `package.json` 的 `description`（**只认字符串**，非字符串即丢）。本仓库这一处是**中文**：它同时出现在 npm 包页面和 GitHub 的仓库简介上，而这两处的读者就是中文用户；英文文案住在 `locale/en.json`，而 `localizedText` 会把字典里的词**覆盖**在 fallback 之上（`{ en: fallback, ...entries }`），所以英文界面读到的仍是英文，中文只用于「locale 读不到」的降级与商品页。同一句话因此共有三处副本：
+简介的回退是 `package.json` 的 `description`（**只认字符串**，非字符串即丢）。本仓库这一处是**中文**：它出现在 GitHub 仓库与分发包元数据简介上，主要读者是中文用户；英文文案住在 `locale/en.json`，而 `localizedText` 会把字典里的词**覆盖**在 fallback 之上（`{ en: fallback, ...entries }`），所以英文界面读到的仍是英文，中文只用于「locale 读不到」的降级与商品页。同一句话因此共有三处副本：
 
 | 副本 | 位置 | 作用 |
 |---|---|---|
 | 卡面字典 | `locale/en.json` / `locale/zh.json` | 宿主读到的真正文案（中文界面读 zh，英文界面读 en） |
-| 英文兜底 | `package.json.description` | 没有 `locale/` 时的兜底，也是 npm 页面上的描述 |
-| 市场条目草稿 | `awesome-dsh-plugin-submission/dingminhua__dsh-workbuddy-account.yml` 的 `description.en` / `description.zh` | 市场页面的收录文案 |
+| 英文兜底 | `package.json.description` | 没有 `locale/` 时的英文兜底 |
+| 市场条目草稿 | `awesome-dsh-plugin-submission/byteat__dsh-workbuddy-account.yml` 的 `description.en` / `description.zh` | 市场页面的收录文案 |
 
 三处由 `tests/locale-meta.spec.ts` 钉死：**改一处就要同改三处**。`files` 里写**裸目录名** `locale`（整个目录随包分发），`exports` 里写通配 `"./locale/*.json": "./locale/*.json"`（宿主按**子路径**解析资源，缺了就静默跳过）。
 

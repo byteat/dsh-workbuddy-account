@@ -2,7 +2,7 @@
 
 > 适用对象：`stableConversationId` 开启后由 `deriveStableConversationId(bodyJson)` 生成的值。
 > 该开关自 **5.24.15 起默认 `true`**（#275：冻结单变量实验 + 维护者独立复现后翻默认）；设为 `false` 恢复每请求现生成的原形状。
-> 本文件是该开关语义的**唯一权威定义**；`CHANGELOG.md` / `docs/DESIGN.md` / 实现注释均须与之一致。
+> 本文件是该开关语义的**唯一权威定义**；`docs/DESIGN.md` / 实现注释均须与之一致。
 > 本文不写任何真实账号、机器、路径值；账号一律称「账号A / 账号别名」，本机路径一律 `/Users/<you>`。
 
 ## 1. 决策：采用路线 A（最小范围）

@@ -441,7 +441,7 @@ describe('the GitHub Release step stays in the release flow', () => {
     // the tag message uses; drift here makes every future release look different
     // from the 16 already published.
     expect(releasing).toContain('vX.Y.Z — ')
-    // The body is a curated announcement — never a copy of the CHANGELOG
+    // The body is a curated announcement — never a copy of an old release list
     // section, and never gh's auto-generated commit list.
     expect(releasing).toContain('--notes-file')
     expect(releasing).toContain('--generate-notes')

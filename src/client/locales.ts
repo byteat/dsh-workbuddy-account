@@ -107,7 +107,7 @@ export const en = {
   'row.signedOutWrongRegion': 'A desktop app sign-in file for the other region was found, but this plugin does not use desktop app sessions. Switch to that region tab and add an account with QR sign-in or import.',
   'row.signedOutEncrypted': 'A desktop app credential file is encrypted, and desktop app sessions are not used by this plugin anyway. Add an account with QR sign-in or import on this page instead of decrypting desktop files.',
   'row.searchedTitle': 'Paths checked',
-  'row.searchedHint': 'If your WorkBuddy keeps its login somewhere else, point the plugin at it with the WORKBUDDY_AUTH_FILE environment variable.',
+  'row.searchedHint': 'Paths below are for diagnostics only. Add accounts with QR sign-in or import on this page.',
   'row.reasonMissing': 'not found',
   'row.reasonUnreadable': 'unreadable',
   'row.reasonInvalid': 'no usable token',
@@ -116,7 +116,7 @@ export const en = {
   'row.sourceDesktop': 'desktop app',
   'row.sourceDsh': 'plugin copy',
   'row.searchedMore': 'Show the {count} path(s) that were not found',
-  'row.reloginHint': 'If errors occur, sign back in to the WorkBuddy app.',
+  'row.reloginHint': 'If errors occur, sign in again in plugin Settings (QR sign-in or import).',
   // Shown when the Host reports that the hidden accounts could NOT be brought
   // back: on Windows a locked vault file can defeat both the unlink and the
   // rewrite. Says what happened and what to do, instead of leaving the user
@@ -131,7 +131,7 @@ export const en = {
   'row.credentialRejectedIntro': 'The token for "{accountName}" is no longer accepted by the upstream, so credits and check-in are unavailable. Signing in again only helps if the problem is the token itself — here is what actually applies:',
   'row.credentialRejectedSwitch': 'Another sign-in on this machine answered the upstream: "{accountName}". Switching to it fixes this — no need to sign in again.',
   'row.credentialRejectedSwitchAction': 'Switch to "{accountName}"',
-  'row.credentialRejectedRelogin': 'No other local sign-in exists to switch to. Sign in again in the WorkBuddy desktop app.',
+  'row.credentialRejectedRelogin': 'No other account is available to switch to. Sign in again with QR code or re-import in plugin Settings.',
   'row.credentialRejectedChoose': 'Other local sign-ins exist but none of them answered the upstream just now. Try switching to one above; if none works, sign in again in the desktop app.',
   'row.requestFailed': 'Request failed',
   // Shown when a REFRESH failed but the last good snapshot is still on
@@ -1159,7 +1159,7 @@ export const zh: Record<WorkBuddySettingsKey, string> = {
   'row.signedOutWrongRegion': '检测到另一地区的桌面 App 登录文件，但本插件不使用桌面 App 登录态；请到对应标签页用扫码登录或导入添加。',
   'row.signedOutEncrypted': '本机桌面 App 的凭据文件已加密，但本插件不使用桌面 App 的登录态；请直接在本页用扫码登录或导入添加账号，无需解密桌面文件。',
   'row.searchedTitle': '已检查的路径',
-  'row.searchedHint': '如果你的 WorkBuddy 把登录信息存在别处，可以用环境变量 WORKBUDDY_AUTH_FILE 指定。',
+  'row.searchedHint': '以上路径仅供诊断参考；添加账号请在本页用扫码登录或导入。',
   'row.reasonMissing': '不存在',
   'row.reasonUnreadable': '无法读取',
   'row.reasonInvalid': '没有可用的 token',
@@ -1168,7 +1168,7 @@ export const zh: Record<WorkBuddySettingsKey, string> = {
   'row.sourceDesktop': '桌面 App',
   'row.sourceDsh': '插件副本',
   'row.searchedMore': '显示另外 {count} 条「不存在」的路径',
-  'row.reloginHint': '出现错误，重新登录 WorkBuddy APP 即可。',
+  'row.reloginHint': '出现错误时，请在插件设置中重新扫码登录或导入账号。',
   // 隐藏账号没能恢复时显示：Windows 上被占用的文件会让删除与改写双双失败。
   // 说明发生了什么、该做什么，而不是让用户以为「重新检测」成功了。
   'row.rescanHidesKept': '已删除的账号仍是隐藏状态：插件没能更新自己的名单文件。Windows 上通常是文件被占用——请关闭可能正在占用 DSH 配置目录的杀毒/同步工具后重试。',
@@ -1180,7 +1180,7 @@ export const zh: Record<WorkBuddySettingsKey, string> = {
   'row.credentialRejectedIntro': '「{accountName}」的 token 已不被上游接受，所以积分与签到都用不了。重新登录只在「确实是 token 的问题」时才有用——当前实际适用的是下面这一条：',
   'row.credentialRejectedSwitch': '本机另一个账号「{accountName}」刚刚实测可用，切换到它即可恢复，不必重新登录。',
   'row.credentialRejectedSwitchAction': '切换到「{accountName}」',
-  'row.credentialRejectedRelogin': '本机没有其他账号可切换。请在 WorkBuddy 桌面端重新登录。',
+  'row.credentialRejectedRelogin': '本机没有其他可切换的账号。请在插件设置中重新扫码登录或重新导入账号。',
   'row.credentialRejectedChoose': '本机还有其他账号，但刚才都没能通过上游校验。可以在上方切换一个试试；如果都不行，请在桌面端重新登录。',
   'row.requestFailed': '请求失败',
   'row.requestFailedHint': '刷新失败——下方为上次加载的数据：{message}',

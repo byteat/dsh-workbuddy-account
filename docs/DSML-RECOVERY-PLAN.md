@@ -158,7 +158,7 @@
 | `tests/` | 新增 `tests/dsml-recovery.spec.ts` + `tests/shim-recovery.spec.ts`（矩阵见第八节） | 现有 `tests/shim.spec.ts` 的 harness（`makeShim` + `request`）可直接复用 |
 | `THIRD_PARTY_NOTICES.md` | 在「参考项目清单」里加一行 `hawklithm/workbuddy2api`（MIT，Copyright (c) 2026 Mayer），说明**本次是代码移植**（不是以往那种「思路参照」） | 现有表格已有一个 `workbuddy2api`（Sliverkiss），是**不同仓库**，不能混为一行 |
 | `docs/DSML-LEAK-RESEARCH.md` | 第五节「为什么本仓库不实现恢复」**改写**为「恢复的前提与三道闸」，并链到本文 | 口径已变 |
-| `CHANGELOG.md` | 新增条目（放在下一个未发布段落，或 3.3.0） | 现状是 3.2.0 已发布 |
+| `RELEASE_NOTES.md` | 发版时写入当前版本变更说明（仅当前版本、中英对照） | 版本说明统一在 Release Notes |
 
 **行号会漂移**，实现时以符号名定位为准。
 
@@ -228,7 +228,7 @@
 2. `declaredTools()` + 单测（纯函数）。
 3. 接进 `src/shim.ts`，补 8.2 接线用例，跑 `pnpm run check`。
 4. 改 `scripts/verify-dsml.mjs`（静态断言反转 + `--through-shim`）。
-5. 文档三件套：`DSML-LEAK-RESEARCH.md` 第五节、`CHANGELOG.md`、`THIRD_PARTY_NOTICES.md`。
+5. 文档三件套：`DSML-LEAK-RESEARCH.md` 第五节、发版时的 `RELEASE_NOTES.md`、`THIRD_PARTY_NOTICES.md`。
 6. 真机验证，然后才谈发布。
 
 ---
@@ -322,8 +322,7 @@
 
 实现让两份**取证文档**里的机制描述变成了假话，都已按日期加复核注，而不是悄悄改掉历史结论：
 
-- `docs/CACHE_EVIDENCE.md`：原文写「插件是否重编码 SSE：❌ 无，字节直通（`body.pipe(res)`）」。结论（缓存字段不会丢）仍成立，但理由要从「没有翻译层」换成「逐帧原位替换、不重建帧」。
-- `scripts/probe-cache-convention.mjs`：文件头同样以「字节直通」为前提论证「不可能犯 trae 那个 bug」。
+实现后的准确机制口径是：SSE 响应由 `body.pipe(res)` 改为逐帧原位替换、不重建帧；「重编码导致缓存字段丢失」的担忧不成立，理由从「没有翻译层」换成「逐帧原位替换」。
 
 ---
 

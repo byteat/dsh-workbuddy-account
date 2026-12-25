@@ -8,18 +8,14 @@ import { describe, expect, it } from 'vitest'
  *
  * ## Why this exists
  *
- * The 0.2.1-rc.5 review (docs/DSH-0.2.1-RC5-FOLLOWUP.md) concluded "no change
- * needed" for one reason above all: the only behavioural change in that release
- * — #7484's split of `conversation.chat.reasoning.body` into `rawText` (the raw
- * model output) and `text` (already prepared for display) — lands in a slot this
- * plugin does not contribute to, so the two facts cannot interact.
+ * Host #7484 split `conversation.chat.reasoning.body` into `rawText` (the raw
+ * model output) and `text` (already prepared for display). This plugin does not
+ * contribute to that slot today, so the two facts cannot interact.
  *
- * That conclusion is only as durable as the claim. Nothing stops a future
- * feature from dropping a contribution into `conversation.chat.reasoning.body`
- * — at which point the rc.5 contract DOES apply (read `rawText` for the raw
- * output, never re-run display preparation on `text`), and the review's
- * reasoning quietly stops being true without anything going red. The review
- * document cannot enforce itself; this file can.
+ * Nothing stops a future feature from dropping a contribution into
+ * `conversation.chat.reasoning.body` — at which point the rawText contract DOES
+ * apply (read `rawText` for the raw output, never re-run display preparation on
+ * `text`). A comment alone cannot enforce that; this test can.
  *
  * So the claim is pinned in two directions:
  *
@@ -43,7 +39,7 @@ const SRC = fileURLToPath(new URL('src/', repoRoot))
 /**
  * Every slot this plugin is allowed to claim, with the reason it exists.
  *
- * Keep in sync with `docs/DESIGN.md` and `docs/DSH-0.2.1-RC5-FOLLOWUP.md` §3.2.
+ * Keep in sync with `docs/DESIGN.md`.
  * Adding an entry here is fine; adding one WITHOUT updating this table is the
  * thing the first case below refuses.
  */
@@ -192,78 +188,6 @@ describe('the plugin claims a closed, documented set of host slots', () => {
         expect(read(file), `${file} uses ${slot} but never reads rawText`).toContain('rawText')
       }
     }
-  })
-})
-
-describe('the rc.5 review stays reachable from the code that depends on it', () => {
-  it('keeps the 0.2.2-rc.1 review, and it names the deprecation and the type gap', () => {
-    // Same POLICY idea as the rc.5 case below: the rc.1 review concluded "no
-    // change needed" and recorded the two things a future upgrade must not
-    // forget — the deprecated `stateOf` read and the two profile fields the
-    // 0.2.2 type surface made required. If the document disappears, the only
-    // place that says so goes with it.
-    const doc = readFileSync(fileURLToPath(new URL('docs/DSH-0.2.2-RC1-FOLLOWUP.md', repoRoot)), 'utf8')
-    expect(doc).toContain('无需改动')
-    expect(doc).toContain('stateOf')
-    expect(doc).toContain('maxRequestImages')
-    expect(doc).toContain('snapshot(session, [\'workingDirectory\'])')
-  })
-
-  it('keeps the 0.2.2-rc.2 review, and it records what the rc.1 one could not see', () => {
-    // The rc.2 review is the one that ACTED on the rc.1 items, and it is the
-    // only place that explains three facts a future reader cannot recover from
-    // the code:
-    //
-    //   1. why `maxRequestImages` is pinned absurdly high instead of at the
-    //      host's 50 (adopting 50 would silently narrow this route);
-    //   2. that pi-ai 1.3 DISCARDS a foreign thinking block, so the repair is a
-    //      no-op there and the premise tests must measure rather than assume;
-    //   3. that pi-ai has to move in lockstep with the dsh line, because
-    //      `providers/all` is missing an export in 0.85.1 — a startup failure.
-    const doc = readFileSync(fileURLToPath(new URL('docs/DSH-0.2.2-RC2-FOLLOWUP.md', repoRoot)), 'utf8')
-    expect(doc).toContain('maxRequestImages')
-    expect(doc).toContain('1.3.0')
-    expect(doc).toContain('snapshot')
-    // The lockstep claim, stated as the failure it causes rather than as a
-    // version rule: "启动失败，不是类型错误" is the sentence a reader needs.
-    expect(doc).toContain('启动失败')
-  })
-
-  it('keeps the rc.5 follow-up document, and it names the reasoning-body change', () => {
-    // POLICY assertion, not a behaviour one: nothing fails at runtime if the
-    // review is deleted, so the only way it stays findable is that something
-    // points at it. §2.1 is where a future contributor learns why the
-    // `conversation.chat.*` namespace was left alone on purpose.
-    const doc = readFileSync(fileURLToPath(new URL('docs/DSH-0.2.1-RC5-FOLLOWUP.md', repoRoot)), 'utf8')
-    expect(doc).toContain('rawText')
-    expect(doc).toContain('conversation.chat.reasoning.body')
-    // The conclusion has to be legible without reading the whole document.
-    expect(doc).toContain('无需改动')
-  })
-
-  it('keeps the 0.2.2-rc.3 review, and it records the two facts only that round saw', () => {
-    // The rc.3 review concluded "no source change" — which is exactly the kind
-    // of conclusion that gets deleted as noise. Two things would be lost with
-    // it, and neither is recoverable from the code:
-    //
-    //   1. `hoc` is a slot kind this plugin deliberately does NOT recognise.
-    //      Without this note, the fallback in `declaredSlotKind()` reads like an
-    //      oversight rather than the conservative choice it is.
-    //   2. `dsh-invariants` was an override pinning a version that was never
-    //      published, and it survived a year because nothing resolved it. That
-    //      is the check a future upgrade round must repeat, so the document has
-    //      to keep the method, not just the outcome.
-    const doc = readFileSync(fileURLToPath(new URL('docs/DSH-0.2.2-RC3-FOLLOWUP.md', repoRoot)), 'utf8')
-    // The dead-override finding, stated as the package that caused it.
-    expect(doc).toContain('dsh-invariants')
-    // The `hoc` CONCLUSION, not merely the word: `hoc` also appears in the
-    // diff table as `kind: 'hoc'`, so a bare `toContain('hoc')` stays green
-    // after the reasoning is deleted. This exact sentence is the part that
-    // tells a future reader the fallback is deliberate.
-    expect(doc).toContain('遇到 `hoc` 归 `undefined`')
-    expect(doc).toContain('declaredSlotKind')
-    // The conclusion has to be legible without reading the whole document.
-    expect(doc).toContain('无需改')
   })
 })
 

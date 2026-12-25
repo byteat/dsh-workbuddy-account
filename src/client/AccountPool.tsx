@@ -2836,9 +2836,9 @@ function renderAccountRow(input: {
       : null,
     // Per-row actions, LAST cell of the row: test this one account, and forget
     // this account's plugin-stored credential. The test reuses the batch's
-    // probe (one measurement, one vocabulary); the removal deletes ONLY the
-    // vault entry — a desktop sign-in reappears on the next rescan, which the
-    // log message states instead of a silent no-op.
+    // probe (one measurement, one vocabulary); the removal deletes the plugin
+    // vault entry and records the removal in the log, then the row disappears
+    // with the refreshed snapshot.
     //
     // WHY THE LAST CELL. These used to sit INSIDE the account cell, pushed to
     // its right edge, because a separate actions track put three small buttons on

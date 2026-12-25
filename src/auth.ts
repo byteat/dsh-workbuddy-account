@@ -1014,10 +1014,8 @@ export function expiryToMs(value: number): number {
  * When a token was issued, read from the token itself (its `iat` claim).
  *
  * The SINGLE authority when the surrounding document carries no issuance time —
- * which is every desktop sign-in this plugin reads, and every vault document it
- * writes without one (measured: the live desktop file has `lastRefreshTime`, but
- * the vault copy written from it keeps only `expiresAt`, so a second read loses
- * the fact). Deriving it here means both paths answer.
+ * for example a vault document written without `lastRefreshTime` (it keeps only
+ * `expiresAt`, so a second read would otherwise lose the issuance fact).
  *
  * `exp - iat` is exactly the lifetime these tokens are issued for (measured 28
  * days across a sampled vault), so the pair is enough to draw a proportion that
@@ -2722,7 +2720,7 @@ export class WorkBuddyCredentialStore {
         return credential
       }
       this.auditRefresh(credential, 'failed', reason, early)
-      throw new Error('workbuddy: access token expired and no refresh token is stored; sign in again in the WorkBuddy desktop app')
+      throw new Error('workbuddy: access token expired and no refresh token is stored; sign in again with QR code in plugin settings')
     }
     this.auditRefresh(credential, 'started', reason, early)
     try {

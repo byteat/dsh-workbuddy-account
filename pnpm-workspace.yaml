@@ -49,12 +49,9 @@ overrides:
   '@deepseek-ai/dsh-sandbox': 0.3.0-rc.1
   '@deepseek-ai/dsh-scope': 0.3.0-rc.1
   '@deepseek-ai/dsh-session': 0.3.0-rc.1
-  # `dsh-invariants` 已于 0.2.1-rc.3 被上游从捆绑集里**删除**（见
-  # docs/DSH-0.2.1-RC3-FOLLOWUP.md §四）。本仓库这条 override 当时跟着整块换线
-  # 一起被推到了 `0.2.2-rc.2` —— 而 npm 上从来没有发布过那个版本（0.2.x 线只有
-  # 0.2.0-rc.2）。它一直没被报错，是因为已经没有包再依赖它，pnpm 根本不解析这条
-  # override：既没进 lockfile，也没进 node_modules。这与上面 `dsh-client-runtime`
-  # 同一类——留着只会让清单继续声称一份不存在的依赖，故删掉。
+  # `dsh-invariants` 已于 0.2.1-rc.3 被上游从捆绑集里移除，且该 override 指向的
+  # 版本从未发布、也没有包依赖它：pnpm 不解析它，留着只会让清单声称不存在的依赖，
+  # 故不保留这条 override。
   '@deepseek-ai/dsh-util-values': 0.3.0-rc.1
   '@deepseek-ai/dsh-util-crypto': 0.3.0-rc.1
   '@deepseek-ai/dsh-typert-protocol': 0.3.0-rc.1

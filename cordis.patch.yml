@@ -1,6 +1,5 @@
-# Register the WorkBuddy provider without changing the profile's default
-# model. The plugin reuses the WorkBuddy desktop app's sign-in; no separate
-# OAuth flow is started.
+# 注册 WorkBuddy provider，不改默认模型；账号通过插件扫码 OAuth（owner=plugin）
+# 或导入添加，不读取桌面 App 登录态。
 - insert:
     - id: dsh-workbuddy-account
       name: dsh-workbuddy-account

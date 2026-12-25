@@ -2,7 +2,7 @@
  * issue #189：`@a9i5k4/dsh-auto-memory` 的后台子智能体请求被 CN 网关以
  * `11128 / channel_reject` 拦截。
  *
- * 报告者用的是 **5.12.1**，而 README §平台支持与 CHANGELOG 都写明：
+ * 报告者用的是 **5.12.1**，而 README §平台支持与版本说明都写明：
  *
  * > ⚠️ 国内区的「渠道校验」400（`code 11128`）请确保插件 ≥ 5.14.0。
  * > 5.13.1 起会在**发出请求之前**按句改写已知的固定指纹，5.14.0 又补上了
@@ -94,7 +94,7 @@ describe('issue #189: subagent assistant messages and the channel gate', () => {
     expect(withoutHead).not.toContain('powered by DeepSeek Harness')
     // 3. 真实机制是**同义改写**（`powered by` → `running inside`），不是插入
     //    不可见字符。这一条我一开始写错了：我按"零宽打断"的旧机制去断言，
-    //    而 CHANGELOG 记录 2026-10-29 的实测已经证明网关会规范化零宽字符、
+    //    而 2026-10-29 的版本实测记录已经证明网关会规范化零宽字符、
     //    那条路被堵死，所以现在改成按句改词。
     //
     //    钉住"改成了什么"而不只是"原文不在"，才能区分「改写」与「整段删除」——

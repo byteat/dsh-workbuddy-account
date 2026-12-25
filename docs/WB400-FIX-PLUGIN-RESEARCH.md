@@ -8,7 +8,7 @@
 - `dsh-workbuddy-fix` **不是 npm 上的现存包**：npm 主 registry、jsDelivr、unpkg 均 404，
   GitHub 上也没有同名仓库，`balongTTY` 这个账号本身也是 404。
 - 它的真实身份是 **`simlerick/dsh-wb400-fix`**（MIT，2026-10-24 建，2 次提交，0 star）。
-  该仓库 1.1.1 的 CHANGELOG 自己写明：包名已改为 `dsh-wb400-fix`，
+  该仓库 1.1.1 的版本说明自己写明：包名已改为 `dsh-wb400-fix`，
   「原 `@balong/dsh-workbuddy-fix` 为本地临时命名，对应 scope 与仓库均不存在」。
   宿主代码首行注释至今仍写 `dsh-workbuddy-fix — Host half`，插件 id 仍是 `workbuddy-fix`
   —— 这就是那个名字的来源。

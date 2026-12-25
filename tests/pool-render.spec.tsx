@@ -2,7 +2,7 @@
 /**
  * AccountPool.tsx BEHAVIOURAL tests — the renderer this component never had.
  *
- * docs/audit/I-round4-verification.md proved that every source-text guard on
+ * Earlier source-text checks proved every source-text guard on
  * AccountPool.tsx can be defeated by a respelling (a ternary around an
  * argument, a decoy lambda parameter, an alias for a binding). 18 mutants
  * restored real defects — including the user-reported interval clamp — with

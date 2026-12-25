@@ -950,8 +950,8 @@ export function accountsMapOf(value: unknown): Record<string, unknown> {
  * to prevent, in a field that is easier to clobber because it looks trivial.
  *
  * The value is written as given, including `''`. That distinction is load-bearing
- * and not a detail: `''` is the Clear sentinel ("this region follows the app's
- * current sign-in"), while an ABSENT key means "never configured" and still falls
+ * and not a detail: `''` is the Clear sentinel ("no explicit account id for
+ * this region; use the default non-desktop selection"), while an ABSENT key means "never configured" and still falls
  * back to the legacy flat `accountId` — see `selectAccountFor`. A helper that
  * deleted the key to "clear" a region would silently re-bind it to whichever
  * account the legacy field names.
@@ -980,7 +980,7 @@ export function nextAccountsSelection(
  *    orphaned pin.
  *
  * `accounts[region] === ''` answers `false` even when the id matches nothing: the
- * sentinel means "this region follows the app's current sign-in", which already
+ * sentinel means "no explicit account id is bound for this region", which already
  * cannot point at a dead account, so there is nothing to clear and a write would
  * be noise (and a needless settings round trip).
  *

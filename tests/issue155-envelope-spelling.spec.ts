@@ -23,7 +23,7 @@
  *
  * ISSUE #127 ALREADY BOUGHT THIS, AND ONLY HALF OF IT. That fix introduced
  * `businessCodeOf` and moved `11140` / `14018` onto it; `11128` and `14003` were
- * left on the substring. So CHANGELOG 5.8.0's「按信封里的业务码判定（不再依赖某种
+ * left on the substring. So 5.8.0 release notes'「按信封里的业务码判定（不再依赖某种
  * JSON 拼法）」and the pinned #125 §1「按 code 识别」were true for the policy family
  * and false for the channel family. These tests are that claim, made checkable
  * across every family in the classifier.

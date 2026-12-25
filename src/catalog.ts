@@ -151,7 +151,7 @@ export type WorkBuddyContextBudget = number
  * that a lower advertised window makes DSH compact sooner and so keeps a long
  * session under the upstream throttle. That rationale does not hold: the
  * measured throttle fires on a SINGLE request past 20k-30k input tokens (the
- * CHANGELOG's own wording calls 200K "远超上游 ~20–30k 的节流线"), so clamping to
+ * Earlier release notes' own wording calls 200K "远超上游 ~20–30k 的节流线"), so clamping to
  * 200K bought none of the safety it claimed while costing every >200K model its
  * real window — and contradicting the static roster in this very file, which
  * declares those models as 1M. A user who wants the conservative behaviour sets
