@@ -712,7 +712,7 @@ function main() {
   reported.sort((a, b) => Number(b.shipped) - Number(a.shipped))
 
   if (!QUIET) {
-    console.log(`check-pii: scanned ${all.length} files (${shipped.size} of them ship to npm)`)
+    console.log(`check-pii: scanned ${all.length} files (${shipped.size} of them in release package)`)
   }
 
   if (reported.length === 0) {
