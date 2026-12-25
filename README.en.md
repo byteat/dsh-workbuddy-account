@@ -16,7 +16,12 @@
 
 [English](README.en.md) | 中文
 
-A [DeepSeek Harness (DSH)](https://github.com/deepseek-ai/deepseek-harness) bundle plugin that connects locally signed-in WorkBuddy models to the DSH model picker — **both the CN app and the international WorkBuddy AI app are supported** — with an account pool, selectable model management, and a set of read-only capabilities built around credits: **every catalog refresh reads each model's credit multiplier from upstream** (the `x0.79` figure comes entirely from the upstream catalog; the plugin neither hard-codes it nor guesses), image input is toggled per model, multiple accounts can be switched or fail over automatically through the pool, and daily check-in plus read-only credit overviews shown as compact pills on the card and in the composer. **The CN and international sides are two parallel providers (`workbuddy` / `workbuddy-global`) that can be used at the same time**; the settings page separates them with tabs for convenient management. All it needs is a WorkBuddy sign-in on this machine — or **one sign-in from the browser**.
+A [DeepSeek Harness (DSH)](https://github.com/deepseek-ai/deepseek-harness) bundle plugin that connects locally signed-in WorkBuddy models to the DSH model picker — **both the CN app and the international WorkBuddy AI app are supported** — with an account pool, selectable model management, and a set of read-only capabilities built around credits: **every catalog refresh reads each model's credit multiplier from upstream** (the `x0.79` figure comes entirely from the upstream catalog; the plugin neither hard-codes it nor guesses), image input is toggled per model, multiple accounts can be switched or fail over automatically through the pool, and daily check-in plus read-only credit overviews shown as compact pills on the card and in the composer. **The CN and international sides are two parallel providers (`workbuddy` / `workbuddy-global`) that can be used at the same time**; the settings page separates them with tabs for convenient management. All it needs is a WorkBuddy sign-in on this machine — or **one sign-in from the browser**. This project is a fork of [`dingminhua/dsh-connect-workbuddy`](https://github.com/dingminhua/dsh-connect-workbuddy) with the daily check-in module merged and one unified check-in engine and settings surface for both regions.
+
+- **One Settings entry**: CN / international tabs in one check-in-style surface, with four summary cards covering both regions' checked-in count, today's credits, available credits and auto-check-in status.
+- **Unified check-in engine**: deterministic random time within ±30 minutes of the configured local hour, startup catch-up, retries on failure and "already checked in → stop". "Check in now" and automatic runs cover all plugin OAuth accounts across both regions (read-only credentials never write).
+- **Plugin-OAuth-only writes**: desktop/import credentials stay read-only so the desktop app is never signed out. Sign in from the account pool's account tools; sessions are saved and deduplicated by uid/domain into the matching pool without dropping older logins.
+- **Full import / export**: export all accounts and settings for both regions in one file and import them back by region, deduplicated and preserving older logins.
 
 ### Icon style
 
@@ -30,25 +35,6 @@ At the bottom of the **Capabilities** tab in Settings, choose an icon style. The
 It is worth stating what this plugin is actually for: **saving you the trip back and forth between the WorkBuddy client and DSH.** You are already signed in to WorkBuddy on your own machine; the plugin simply connects that existing sign-in to DSH's model picker so you can use it where you write code — it does not supply accounts, share credentials, or bypass billing. Every call spends **your own account's** quota at the multiplier upstream reports, and the plugin never modifies account state; it carries no privilege escalation or credit-farming capability of any kind.
 
 It depends on the WorkBuddy client's own endpoints (not a public API), so the plugin may need to follow along when upstream changes them — that is normal for a tool of this kind, and it is the reason this notice exists. **Judge the account risk yourself before deciding to install.**
-
-## 1.0.2 release notes
-
-- **Layout and icons**: the six top buttons ("Check in now", "Refresh status", "Redeem accounts", "Activate accounts", "Test accounts", "Detect accounts") use matching linear icons in a compact single row (completion state shows "已全部签到" / "All checked in" without overflow); fixed sub-tab bar clipping and duplicate region switches in General settings; marketplace screenshots switched to light mode.
-- **Cross-region check-in**: both manual "Check in now" and automatic check-in cover all plugin OAuth accounts in both CN and international regions, skipping accounts already checked in.
-- **Cross-region batch actions**: "Redeem accounts", "Activate accounts" and "Test accounts" act on all plugin OAuth accounts across both regions (no longer limited to the selected region or checked pool members).
-- **Model picker and export count**: the unified target-model dropdown lists each region's already-enabled models immediately without waiting for a catalog refresh; fixed the "(N)" count in "Export all accounts & settings" double-counting accounts shared across regions by deduplicating by account id.
-- **Copy alignment**: "Daily target time" renamed to "Automatic check-in time", with descriptions updated to match the new logic.
-
-## 1.0.0 first stable release
-
-This project is a fork of [`dingminhua/dsh-connect-workbuddy`](https://github.com/dingminhua/dsh-connect-workbuddy) (v5.43.1), extended with the international all-accounts daily check-in (`workbuddy-global-checkin` 1.3.1), a unified check-in engine and settings surface for both regions, and renamed to `dsh-workbuddy-account`. Version 1.0.0 is its first stable release.
-
-`dsh-workbuddy-account` connects locally signed-in WorkBuddy models (CN and international) to DeepSeek Harness: one Settings entry, one unified check-in engine, plugin OAuth account pools, live credit multipliers and daily automatic check-in. Credential vault, device salt, billing headers and scheduler are shared — no second plugin, timer or state file. See [docs/GLOBAL-CHECKIN.md](docs/GLOBAL-CHECKIN.md) and [RELEASE_NOTES.md](RELEASE_NOTES.md).
-
-- **Single Settings entry**: CN / international region tabs in one check-in-style surface; four summary cards combine both regions' checked-in count, today's credits, available credits and auto-check-in status; the daily auto check-in switch sits on its own row, with six equal-width buttons ("Check in now", "Refresh status", "Redeem accounts", "Activate accounts", "Test accounts", "Detect accounts") evenly arranged with hover explanation cards; "Check in now" covers all plugin accounts in the current region while redeem/activate/test act on checked pool members; shared settings live in one "General settings" block, while region-specific keys are labelled CN / international and written to their own slots.
-- **One check-in engine for both regions**: plugin OAuth accounts run once per local day at a deterministic random time within ±30 min, with startup catch-up, failure retries and "already checked in → stop"; history merges both regions with source labels.
-- **Plugin-OAuth-only writes**: only `owner=plugin` OAuth credentials may write; desktop/import credentials stay read-only so the desktop app is never signed out. Sign-in lives in the account pool's account tools: scan or authorize in the browser, and the session is saved and deduplicated by uid/domain into that region's pool while older logins stay. CN statistics and chat shim desktop reads are unchanged.
-- **Full import / export**: export all accounts and all settings (shared keys, region configs, check-in state and device salt) for both regions in one file; import writes back by region, deduplicates without dropping existing logins, and stays compatible with legacy files.
 
 ## Features
 
@@ -379,36 +365,15 @@ dsh plugin --profile dsh-tui add dsh-workbuddy-account # TUI
 
 ## Update
 
-> **Whatever the marketplace shows is a snapshot; `npm view dsh-workbuddy-account version` and [Releases](https://github.com/byteat/dsh-workbuddy-account/releases) are the truth.**
-> Measured 2026-10-30: the community index (`dsh-plugin-catalog`, built that same day) still listed only **5.13.1** for this plugin while npm `latest` was **5.14.1**. Lag happens **per package** — the same index carried `@changfenhuang/dsh-genui` 0.15.0, `dsh-client-auto-continue` 0.17.0 and `billion-context` 0.1.209 (all current) — so "that other package shows a new version" proves nothing about this one.
-
-**Manual update (one command)**:
+Install or upgrade from the latest GitHub source or the prebuilt tarball on [Releases](https://github.com/byteat/dsh-workbuddy-account/releases):
 
 ```sh
-dsh plugin --profile desktop add dsh-workbuddy-account@5.20.2
-dsh plugin --profile desktop exec dsh-workbuddy-account doctor   # first line carries the version
+dsh plugin --profile desktop add github:byteat/dsh-workbuddy-account
+# or install a prebuilt tarball attached to the release:
+dsh plugin --profile desktop add https://github.com/byteat/dsh-workbuddy-account/releases/download/v1.0.3/dsh-workbuddy-account-1.0.3.tgz
 ```
 
-**Let an AI do it**: paste the block below into DSH; it runs the version check, the install and the verification, and comes back to you only when a pnpm setting has to change:
-
-```text
-Update dsh-workbuddy-account to the latest version on npm. Follow these steps, do not skip any:
-1) run `npm view dsh-workbuddy-account version` first to learn what latest currently is;
-2) install the EXACT version: `dsh plugin --profile desktop add dsh-workbuddy-account@<version from step 1>`;
-3) if it fails with ERR_PNPM_NO_MATURE_MATCHING_VERSION, do NOT fall back to a floating range
-   (that silently installs the older build); tell me how long this version still has to wait, or ask
-   whether to add `minimumReleaseAgeExclude: dsh-workbuddy-account` to the profile's pnpm-workspace.yaml;
-4) afterwards run `dsh plugin --profile desktop exec dsh-workbuddy-account doctor`
-   and read the version on its first line back to me;
-5) remind me to restart/reload DSH (the bundle's host half loads at startup).
-My profile is desktop.
-```
-
-> Do not tell an AI to "retry until it succeeds": inside the window every retry gets the same refusal, and pnpm offers no one-shot bypass.
-
-**Confirming it actually changed**: the first line of `doctor` (`WorkBuddy Connect 5.15.1 on …`), or the top-level `version` in `status --json`. **Do not** look for `/workbuddy status` (the slash command this plugin registers is `/codebuddy`, which forwards to the local CodeBuddy CLI), and **do not** look for a version row in the card's Diagnostics tab (it has exactly eight rows — region, domain, serving account, sign-in expiry, catalog size, enabled count, account pool, last failure — and no version). Restart or reload, then judge.
-
-Details (how the market index and the pnpm window each stop you, and both ways through) are in [`docs/PINNED-UPGRADE-LAG.md`](docs/PINNED-UPGRADE-LAG.md); the same text is posted as a long-term pinned issue.
+Restart the DSH process after installing or updating. Confirm with `dsh plugin --profile desktop exec dsh-workbuddy-account doctor` — the first line reports the installed version.
 
 ## Platform support
 
@@ -839,4 +804,8 @@ The open-source projects referenced here, together with their licenses and compl
 
 ## License
 
-This project is licensed under the [MIT License](LICENSE). Copyright: **Copyright (c) 2026 LaoDing**.
+This project is licensed under the [MIT License](LICENSE):
+
+- Original `dsh-connect-workbuddy` upstream: MIT · Copyright (c) 2026 LaoDing
+- Merged `workbuddy-global-checkin` module: MIT · Copyright (c) 2026 workbuddy-global-checkin contributors
+- Fork modifications and `dsh-workbuddy-account`: MIT · Copyright (c) 2026 byteat
