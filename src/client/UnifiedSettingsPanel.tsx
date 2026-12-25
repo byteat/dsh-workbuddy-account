@@ -47,6 +47,7 @@ import {
   type WorkBuddyWebRegion, type WorkBuddyWebUsage,
 } from '../status-paths.ts'
 import { resolveRequestUrl } from './request-url.ts'
+import { WORKBUDDY_ACCOUNT_VERSION } from '../version.ts'
 
 export type UnifiedSettingsPanelProps = WorkBuddyCardInjected & {
   /** Translator bound to the check-in locale namespace. */
@@ -694,7 +695,9 @@ export function UnifiedSettingsPanel(props: UnifiedSettingsPanelProps) {
   )
 
   // Single encouragement entry for the whole settings page, anchored at the
-  // bottom with the author on the right.
+  // bottom with the author and the build version on the right. The version is
+  // the build-time injected constant (never hard-coded, never read from
+  // package.json at runtime) and sits AFTER the author, as the user asked.
   const cheerFooterCard = h(
     'div',
     {
@@ -713,7 +716,10 @@ export function UnifiedSettingsPanel(props: UnifiedSettingsPanelProps) {
       t('row.cheer'),
       h('span', { className: 'dsm-workbuddy-usage-cheer-star', 'aria-hidden': 'true' }, '★'),
     ),
-    h('span', { className: 'dswba-unified-author', style: { fontSize: 12, color: C.sub } }, t('unified.author')),
+    h('span', { className: 'dswba-unified-cheer-meta' },
+      h('span', { className: 'dswba-unified-author', style: { fontSize: 12, color: C.sub } }, t('unified.author')),
+      h('span', { className: 'dswba-unified-version', style: { fontSize: 12, color: C.sub } }, `v${WORKBUDDY_ACCOUNT_VERSION}`),
+    ),
   )
 
   return h(

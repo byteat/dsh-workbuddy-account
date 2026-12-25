@@ -656,6 +656,8 @@ export const WORKBUDDY_CARD_CSS = `
 .dsm-workbuddy-models-head-actions .dsm-btn{white-space:nowrap}
 .dsm-workbuddy-models-head-error{padding:4px 0 0;font-size:12px}
 .dswba-unified-cheer-card .dswba-unified-author{font-variant-numeric:tabular-nums}
+.dswba-unified-cheer-card .dswba-unified-cheer-meta{display:inline-flex;align-items:center;gap:8px;min-width:0;white-space:nowrap}
+.dswba-unified-cheer-card .dswba-unified-version{font-size:12px;color:var(--dswba-sub);font-variant-numeric:tabular-nums;white-space:nowrap}
 /* The sweep buttons keep the outline weight of the refresh button beside them, so
    the header reads as one group of equal actions. */
 .dsm-workbuddy-models-sweep{white-space:nowrap}

@@ -30,6 +30,7 @@ import { UnifiedSettingsPanel } from '../src/client/UnifiedSettingsPanel.tsx'
 import { RegionalSettings } from '../src/client/RegionalSettings.tsx'
 import { WORKBUDDY_CARD_CSS } from '../src/client/styles.ts'
 import { en, zh } from '../src/client/locales.ts'
+import { WORKBUDDY_ACCOUNT_VERSION } from '../src/version.ts'
 import { fakeScope, mount, t } from './pool-render-helpers.tsx'
 
 afterEach(() => { vi.unstubAllGlobals() })
@@ -825,6 +826,20 @@ describe('the redesigned single settings page', () => {
     expect(en['unified.author']).toBe('Author: byteat')
     expect(zh['unified.author']).toContain('byteat')
     expect(en['unified.author']).toContain('byteat')
+    // Version sits on the SAME cheer row, AFTER the author, and is the
+    // build-time injected constant prefixed with "v" (never hard-coded).
+    const version = lastCard.querySelector('.dswba-unified-version')!
+    expect(version).not.toBeNull()
+    expect(version.textContent).toBe(`v${WORKBUDDY_ACCOUNT_VERSION}`)
+    expect(author.compareDocumentPosition(version) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(link.compareDocumentPosition(author) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(lastCard.contains(version)).toBe(true)
+    expect(version.parentElement?.contains(author)).toBe(true)
+    const versionStyle = version.getAttribute('style') ?? ''
+    expect(versionStyle).toContain('font-size: 12px')
+    expect(versionStyle).toContain('color:')
+    expect(WORKBUDDY_CARD_CSS).toContain('.dswba-unified-cheer-card .dswba-unified-version{font-size:12px;color:var(--dswba-sub);font-variant-numeric:tabular-nums;white-space:nowrap}')
+    expect(WORKBUDDY_CARD_CSS).toContain('.dswba-unified-cheer-card .dswba-unified-cheer-meta{display:inline-flex;align-items:center;gap:8px;min-width:0;white-space:nowrap}')
     expect(WORKBUDDY_CARD_CSS).toContain('.dswba-unified-cheer-card .dsm-workbuddy-usage-cheer{color:var(--dswba-brand);font-size:13px;font-weight:550;text-decoration:none}')
     // Bottom card sits after both the model pool area and the check-in history card.
     expect(lastCard.compareDocumentPosition(m.container.querySelector('.dswba-unified-history')!) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy()
