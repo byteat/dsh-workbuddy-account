@@ -50,7 +50,7 @@
 dsh plugin --profile desktop add github:byteat/dsh-workbuddy-account
 
 # 或安装对应版本的 Release 预构建包（安装后需重启 DSH）
-dsh plugin --profile desktop add https://github.com/byteat/dsh-workbuddy-account/releases/download/v1.0.8/dsh-workbuddy-account-1.0.8.tgz
+dsh plugin --profile desktop add https://github.com/byteat/dsh-workbuddy-account/releases/download/v1.1.0/dsh-workbuddy-account-1.1.0.tgz
 
 dsh plugin --profile desktop exec dsh-workbuddy-account doctor   # 第一行确认版本
 ```
