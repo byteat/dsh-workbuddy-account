@@ -441,20 +441,20 @@ export function UnifiedSettingsPanel(props: UnifiedSettingsPanelProps) {
 
   const summaryGrid = h(
     'div',
-    { className: 'dswba-unified-summary', style: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 8 } },
+    { className: 'dswba-unified-summary', style: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))', gap: 6 } },
     summaryCards.map(card =>
       h(
         'div',
         {
           key: card.key,
           className: 'dswba-unified-summary-card',
-          style: { border: `1px solid ${C.border}`, borderRadius: 12, background: C.card, padding: '10px 12px', minWidth: 0 },
+          style: { border: `1px solid ${C.border}`, borderRadius: 10, background: C.card, padding: '7px 10px', minWidth: 0 },
         },
         h('div', { style: { display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: C.sub } },
           h('span', { style: { width: 6, height: 6, borderRadius: 999, background: card.accent, display: 'inline-block', flex: '0 0 auto' } }),
           h('span', { style: { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } }, card.label),
         ),
-        h('div', { style: { fontSize: 21, fontWeight: 680, lineHeight: 1.3, marginTop: 4, letterSpacing: '-0.01em' } }, card.value),
+        h('div', { style: { fontSize: 19, fontWeight: 680, lineHeight: 1.3, marginTop: 2, letterSpacing: '-0.01em' } }, card.value),
         h('div', { style: Object.assign({}, subStyle, { marginTop: 2 }) }, card.sub),
       ),
     ),
@@ -579,7 +579,7 @@ export function UnifiedSettingsPanel(props: UnifiedSettingsPanelProps) {
     'div',
     {
       className: 'dswba-unified-settings',
-      style: { display: 'flex', flexDirection: 'column', gap: 8, color: 'inherit', width: '100%', boxSizing: 'border-box', paddingBottom: 8 },
+      style: { display: 'flex', flexDirection: 'column', gap: 6, color: 'inherit', width: '100%', boxSizing: 'border-box', paddingBottom: 4 },
     },
     header,
     switchRow,

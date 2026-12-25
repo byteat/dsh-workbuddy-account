@@ -171,17 +171,12 @@ async function mountCard(extra: Record<string, unknown>, scopeValue: Record<stri
 }
 
 /**
- * The card's capabilities tab, found the same way `card-panels.spec.tsx` does.
- *
- * Scanned by class plus id rather than a `#id` selector: inside this harness an
- * id selector occasionally resolves to null for an element that is plainly in
- * the tree, while the class query finds it in the same tick.
+ * The switch now lives in the compact preference block on the default accounts
+ * panel (or in 「通用设置」 on the unified settings page), so no tab click.
  */
 async function openCapabilities(m: Awaited<ReturnType<typeof mountCard>>) {
-  const tab = Array.from(m.container.querySelectorAll<HTMLButtonElement>('.dsm-workbuddy-panels [role="tab"]'))
-    .find(element => element.id === 'dsm-workbuddy-tab-capabilities')
-  expect(tab, 'the capabilities tab must exist on a signed-in card').not.toBeUndefined()
-  await m.click(tab as HTMLButtonElement)
+  expect(m.container.querySelector('#dsm-workbuddy-tab-capabilities'), 'the capabilities tab must be gone').toBeNull()
+  await m.settle()
 }
 
 describe('the card switch', () => {

@@ -321,44 +321,28 @@ describe('the readout renders as preference lines, not as the pool heading\'s ex
   const byId = (root: ParentNode, id: string): HTMLElement | null =>
     root.querySelector<HTMLElement>(`[id="${id}"]`)
 
-  it('renders the preference lines inside the capability section', async () => {
+  it('renders the preference lines inside the accounts panel on a standalone page', async () => {
     const m = await renderCapabilities()
-    const panel = byId(m.container, 'dsm-workbuddy-panel-capabilities')
+    const panel = byId(m.container, 'dsm-workbuddy-panel-accounts')
     expect(panel).not.toBeNull()
-    // The switches authorize spend and register tools; the account section is
-    // about WHICH account serves the tab. Keeping them in different sections is
-    // also what leaves room for the sub-options each switch is due (a working
-    // directory for the CLI route, a size or price cap for the image tool) —
-    // in the flat list under the tab bar those had nowhere to go.
-    expect(panel?.querySelector('.dsm-workbuddy-prefs')).not.toBeNull()
-    const accounts = byId(m.container, 'dsm-workbuddy-panel-accounts')
-    expect(accounts?.querySelector('.dsm-workbuddy-prefs')).toBeNull()
+    // The former 「能力」 tab is gone: on a standalone page its controls live in
+    // one compact block at the foot of the accounts panel, and on the unified
+    // settings page they live in 「通用设置」.
+    expect(panel?.querySelector('.dsm-workbuddy-preferences')).not.toBeNull()
+    expect(byId(m.container, 'dsm-workbuddy-tab-capabilities')).toBeNull()
+    expect(byId(m.container, 'dsm-workbuddy-panel-capabilities')).toBeNull()
     // Exactly one switch, never a second copy in a fallback site.
     expect(creditSwitches(m.container)).toHaveLength(1)
   })
 
-  it('hangs the switches off a tab of their own, after the models tab', async () => {
+  it('shows five section tabs without the old capabilities entry', async () => {
     const m = await renderCapabilities()
-    const tab = byId(m.container, 'dsm-workbuddy-tab-capabilities')
-    const panel = byId(m.container, 'dsm-workbuddy-panel-capabilities')
-    if (tab === null || panel === null) throw new Error('capabilities tab or panel missing')
-    expect(tab.textContent).toBe('row.panelCapabilities')
-    expect(tab.getAttribute('aria-controls')).toBe('dsm-workbuddy-panel-capabilities')
-    // Order is the information: an account, then what it may run, then what it
-    // is allowed to diagnose. The new tab sits BEFORE diagnostics, the fallback
-    // section, so the two actionable ones stay adjacent.
+    expect(byId(m.container, 'dsm-workbuddy-tab-capabilities')).toBeNull()
     const models = byId(m.container, 'dsm-workbuddy-tab-models')
     const diag = byId(m.container, 'dsm-workbuddy-tab-diag')
     if (models === null || diag === null) throw new Error('sibling tabs missing')
-    expect(models.compareDocumentPosition(tab) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    expect(tab.compareDocumentPosition(diag) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-
-    // Collapsed on the accounts tab (the others stay mounted, so the draft and
-    // the switch state survive), and reachable on a click.
-    expect(panel.hasAttribute('hidden')).toBe(true)
-    await m.click(tab)
-    expect(panel.hasAttribute('hidden')).toBe(false)
-    expect(tab.getAttribute('aria-selected')).toBe('true')
+    expect(models.compareDocumentPosition(diag) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(m.container.querySelectorAll('.dsm-workbuddy-panel-tab')).toHaveLength(5)
   })
 
   it('renders the same lines when the pool section does not render', async () => {

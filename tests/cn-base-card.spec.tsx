@@ -91,9 +91,8 @@ const type = async (
 describe('the editor is a draft with an explicit Save', () => {
   it('shows the saved value and reflects the built-in gateway when unset', async () => {
     const { m, calls } = await render({})
-    await openTab(m, 'dsm-workbuddy-tab-capabilities')
     const input = inputOf(m.container)
-    expect(input, 'the CN gateway field is missing from the capabilities tab').not.toBeNull()
+    expect(input, 'the CN gateway field is missing from the accounts panel').not.toBeNull()
     expect(input?.value).toBe('')
     // Nothing to save yet, so the pair is absent: a permanently visible Save
     // under an untouched field turns a settings row into a form.
@@ -105,7 +104,6 @@ describe('the editor is a draft with an explicit Save', () => {
     // The whole reason this is a draft. One keystroke burst must produce zero
     // save calls; only the explicit Save writes.
     const { m, calls } = await render({})
-    await openTab(m, 'dsm-workbuddy-tab-capabilities')
     const input = inputOf(m.container) as HTMLInputElement
     for (const partial of ['h', 'ht', 'htt', 'http', 'https', 'https://wb']) {
       await type(m, input, partial)
@@ -116,7 +114,6 @@ describe('the editor is a draft with an explicit Save', () => {
 
   it('saves the accepted host and clears the draft', async () => {
     const { m, calls } = await render({})
-    await openTab(m, 'dsm-workbuddy-tab-capabilities')
     const input = inputOf(m.container) as HTMLInputElement
     await type(m, input, 'https://wb.tencentbuddy.com')
     const button = saveButton(m.container)
@@ -134,7 +131,6 @@ describe('the editor is a draft with an explicit Save', () => {
 describe('an invalid value is refused with the rule it broke', () => {
   it('refuses a host that is not a CN brand, and writes nothing', async () => {
     const { m, calls } = await render({})
-    await openTab(m, 'dsm-workbuddy-tab-capabilities')
     const input = inputOf(m.container) as HTMLInputElement
     await type(m, input, 'https://evil.example')
     const button = saveButton(m.container) as HTMLButtonElement
@@ -148,7 +144,6 @@ describe('an invalid value is refused with the rule it broke', () => {
 
   it('refuses plaintext http with its own wording, not the host rule', async () => {
     const { m, calls } = await render({})
-    await openTab(m, 'dsm-workbuddy-tab-capabilities')
     const input = inputOf(m.container) as HTMLInputElement
     await type(m, input, 'http://wb.tencentbuddy.com')
     await m.click(saveButton(m.container) as Element)
@@ -163,7 +158,6 @@ describe('an invalid value is refused with the rule it broke', () => {
 
   it('refuses a lookalike domain that merely contains an allowed name', async () => {
     const { m, calls } = await render({})
-    await openTab(m, 'dsm-workbuddy-tab-capabilities')
     const input = inputOf(m.container) as HTMLInputElement
     await type(m, input, 'https://tencentbuddy.com.evil.example')
     await m.click(saveButton(m.container) as Element)
@@ -175,7 +169,6 @@ describe('an invalid value is refused with the rule it broke', () => {
 
   it('clears a previously saved override when the field is emptied', async () => {
     const { m, calls } = await render({ regions: { cn: { cnBase: 'https://wb.tencentbuddy.com' } } })
-    await openTab(m, 'dsm-workbuddy-tab-capabilities')
     const input = inputOf(m.container) as HTMLInputElement
     expect(input.value, 'the saved override must be shown').toBe('https://wb.tencentbuddy.com')
     await type(m, input, '')
@@ -198,14 +191,12 @@ describe('the control exists only where it can work', () => {
     // changes the stub's region would assert against the CN tab and pass
     // vacuously — the control it expects to vanish was never the one rendered.
     const { m } = await render({}, 'global')
-    await openTab(m, 'dsm-workbuddy-tab-capabilities')
     expect(inputOf(m.container), 'the CN gateway field must exist on the CN tab').not.toBeNull()
 
     const regionTabs = Array.from(m.container.querySelectorAll('[role=tab]'))
       .filter(tab => (tab.textContent ?? '').includes('row.tabGlobal'))
     expect(regionTabs, 'the international region tab is missing').toHaveLength(1)
     await m.click(regionTabs[0] as Element)
-    await openTab(m, 'dsm-workbuddy-tab-capabilities')
     expect(inputOf(m.container), 'the CN gateway field must not appear on the international tab').toBeNull()
     await m.unmount()
   })

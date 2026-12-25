@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
 /**
- * The CAPABILITIES section, measured rather than eyeballed.
+ * The MODEL / PREFERENCE section, measured rather than eyeballed.
  *
  * Why this exists beside `section-shot.tsx`: that tool answers "does the page
  * fit in the 564px Settings column", which is a question about the whole
- * section. This one answers the questions the capabilities panel raises on its
- * own, and they are all things a screenshot cannot settle:
+ * section. This one answers the questions the compact model card and its
+ * preference block raise on their own, and they are all things a screenshot
+ * cannot settle:
  *
  *   1. Do the six groups agree on their LEFT edge? The section mixes a bordered
  *      card (the CN gateway, added in 5.20.0) with five groups of plain
@@ -23,18 +24,18 @@
  *   5. Does anything overflow its box at this width (a long hint sentence, the
  *      gateway input, a label with a long model id in it)?
  *
- *   pnpm section:shot
+ *   WB_SHOT_PANEL=models pnpm section:shot
  *   "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" \
  *     --headless=new --hide-scrollbars --window-size=1000,1400 \
- *     --screenshot=/tmp/wb-caps-shot.png file:///tmp/wb-caps-preview.html
+ *     --screenshot=/tmp/wb-models-shot.png file:///tmp/wb-models-preview.html
  *
  * The measurements are printed at the bottom of the page as
  * `<pre id="audit">`; read them back with --dump-dom.
  *
- * The preview isolates the capabilities panel (the other panels are hidden) so
- * the section's own rhythm can be measured without the account table's height
- * pushing it off-screen. Hiding siblings does not change the panel's own layout:
- * it is a flex child of one column, not positioned against them.
+ * The preview isolates one panel (the other panels are hidden) so the section's
+ * own rhythm can be measured without the account table's height pushing it
+ * off-screen. Hiding siblings does not change the panel's own layout: it is a
+ * flex child of one column, not positioned against them.
  */
 import { describe, it } from 'vitest'
 import { writeFileSync } from 'node:fs'
@@ -73,13 +74,12 @@ function usageDocument(): Record<string, unknown> {
 /**
  * Which tab to render.
  *
- * The tool started as "capabilities", and the panel under review changes faster
- * than the file name does: the model list needed the same fixture (real 564px
- * column, real tokens, real typography) to judge a control that had just changed
- * shape. Keeping one fixture with a switchable tab is what stops the next review
- * from growing a third near-identical copy of this file.
+ * The file name is historical (the 「能力」 tab it started with is gone); one
+ * fixture with a switchable tab keeps the next review from growing another
+ * near-identical copy of this file. Default to the model panel, the one whose
+ * height was compressed.
  */
-const PANEL = process.env['WB_SHOT_PANEL'] ?? 'capabilities'
+const PANEL = process.env['WB_SHOT_PANEL'] ?? 'models'
 
 const TOKENS = `
 :root{
@@ -121,8 +121,12 @@ addEventListener('load', () => {
   const r = el => el.getBoundingClientRect()
   const box = el => { const b = r(el); return { t: Math.round(b.top), b: Math.round(b.bottom), l: Math.round(b.left), w: Math.round(b.width), h: Math.round(b.height) } }
   const cs = (el, p) => getComputedStyle(el).getPropertyValue(p).trim()
-  const panel = document.querySelector('#dsm-workbuddy-panel-' + (window.__WB_PANEL__ || 'capabilities'))
+  const panel = document.querySelector('#dsm-workbuddy-panel-' + (window.__WB_PANEL__ || 'models'))
   out.panel = panel ? box(panel) : null
+  out.models = Array.from(document.querySelectorAll('.dsm-workbuddy-model')).map(el => ({
+    ...box(el),
+    parts: Array.from(el.children).map(c => ({ cls: String(c.className), ...box(c) })),
+  }))
 
   /* (1) THE LEFT EDGE of everything that is a "group" in this panel.
      A bordered card that insets itself differently from the plain rows beside it
@@ -229,9 +233,9 @@ describe('section shot', () => {
     const m = await mount(WorkBuddyCard, { t: translate, settingsScope: scope, surface: 'settings' })
     await m.settle()
 
-    /* Show ONLY the capabilities panel. The tab click is what a user performs;
-       hiding the two heavier panels keeps the section's rhythm measurable in one
-       screenful without changing its own layout (all three are flex children of
+    /* Show ONLY the chosen panel. The tab click is what a user performs;
+       hiding the heavier panels keeps the section's rhythm measurable in one
+       screenful without changing its own layout (all are flex children of
        the same column, none is positioned against another). */
     const tab = m.container.querySelector(`#dsm-workbuddy-tab-${PANEL}`)
     if (tab === null) throw new Error(`no tab for panel ${PANEL}`)
@@ -241,7 +245,7 @@ describe('section shot', () => {
     const ISOLATE = `
 <style>
 ${process.env['WB_SHOT_HEADERS'] === '1' ? '' : '.dsm-workbuddy-page-head,.dsm-workbuddy-tabs,.dsm-workbuddy-tab-hint,.dsm-workbuddy-free-quota-warn{display:none!important}'}
-${['accounts', 'models', 'capabilities', 'diag', 'sdk'].filter(id => id !== PANEL).map(id => `#dsm-workbuddy-panel-${id}`).join(',')}{display:none!important}
+${['accounts', 'models', 'diag', 'ledger', 'sdk'].filter(id => id !== PANEL).map(id => `#dsm-workbuddy-panel-${id}`).join(',')}{display:none!important}
 /* NOT display:block!important — the panel's own display IS the thing under
    measurement (it is a flex column in 5.20.0). Forcing block here once hid the
    panel's real gap and made the audit report 0 for every block pair. */

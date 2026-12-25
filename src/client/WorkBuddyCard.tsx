@@ -794,7 +794,7 @@ function WorkBuddyCardBody({
    */
   const [gateRefused, setGateRefused] = useState<GateRefusal | undefined>(undefined)
   /**
-   * Which of the card's three sections is on screen.
+   * Which of the card's sections is on screen.
    *
    * The section tabs exist because the card grew into one 3,500 px column that
    * carried two unrelated jobs: operating an account (who serves, how much is
@@ -807,15 +807,12 @@ function WorkBuddyCardBody({
    * attribute), so switching back never refetches, a half-filled draft
    * survives, and the pool keeps its log.
    */
-  /* `capabilities` is a section of its own, not a corner of `accounts`: the
-   * switches it holds authorize SPEND and tool registration, they commit on the
-   * click (there is no Save button anywhere near them), and each is expected to
-   * grow sub-options — a working directory for the CLI route, a per-image price
-   * cap, an image size. Those have nowhere to go in a flat list under the tab
-   * bar, where every added control competes with the account table for the same
-   * screen.
-   */
-  const [panel, setPanel] = useState<'accounts' | 'models' | 'capabilities' | 'diag' | 'ledger' | 'sdk'>('accounts')
+  /* The former 「能力」 tab is gone: its settings now live in 「通用设置」
+     (or, on a standalone page surface without the hoisted slot, in a compact
+     preference block at the foot of the accounts panel). Keeping them out of
+     the tab bar removes a whole section of vertical chrome without losing a
+     control. */
+  const [panel, setPanel] = useState<'accounts' | 'models' | 'diag' | 'ledger' | 'sdk'>('accounts')
   const [busy, setBusy] = useState(false)
   const [settingsRevision, setSettingsRevision] = useState(0)
   /** Per-region unsaved model edits; a draft on one tab is never dropped by
@@ -840,8 +837,8 @@ function WorkBuddyCardBody({
    * NOT part of `statusByRegion`: the usage document is the editable model
    * directory, and folding media rows into it would put them in the saved
    * `lastCatalog` — where the adapter would offer an image model as a chat
-   * model. It is a separate, cheap, read-only read that only the capability
-   * panel needs.
+   * model. It is a separate, cheap, read-only read that only the preference
+   * block needs.
    */
   const [mediaByRegion, setMediaByRegion] = useState<Partial<Record<WorkBuddyWebRegion, readonly WorkBuddyWebMediaModel[]>>>({})
   const [mediaError, setMediaError] = useState<string | undefined>(undefined)
@@ -2227,7 +2224,7 @@ function WorkBuddyCardBody({
 
   /**
    * Read the active region's media roster. Read-only and free (the same GET the
-   * image tool performs), so it is safe to run whenever the capability panel is
+   * image tool performs), so it is safe to run whenever the accounts panel is
    * shown; `refresh` bypasses the Host's 5-minute cache for the explicit
    * button, because a user who just enabled an image model upstream should not
    * have to wait out a TTL to see it.
@@ -2265,7 +2262,7 @@ function WorkBuddyCardBody({
   }, [t])
   /**
    * Regions whose media roster has already been asked for, so showing the
-   * capability panel does not re-read the roster on every render — and so a
+   * accounts panel does not re-read the roster on every render — and so a
    * FAILED read is not retried in a loop. The explicit "re-read" button is the
    * only thing that asks twice, because a user who just enabled a model
    * upstream is the one case where a fresh answer is the point.
@@ -2273,15 +2270,16 @@ function WorkBuddyCardBody({
   const mediaRequested = useRef(new Set<WorkBuddyWebRegion>())
 
   /**
-   * Read the media roster once per region, when the capability panel is opened.
+   * Read the media roster once per region, when the accounts panel is opened.
    *
    * Lazy rather than alongside the usage fetch: the roster is only visible in
-   * this one panel, and the usage fetch runs for BOTH regions on every open. If
+   * the standalone preference block, and the usage fetch runs for BOTH regions
+   * on every open. If
    * the secret store happens to hold a credential for the region the user is not
    * looking at, an eager read would spend a request nobody asked for.
    */
   useEffect(() => {
-    if (!open || panel !== 'capabilities' || !hasAccounts) return
+    if (!open || panel !== 'accounts' || !hasAccounts) return
     if (mediaRequested.current.has(activeRegion)) return
     mediaRequested.current.add(activeRegion)
     const controller = new AbortController()
@@ -3201,18 +3199,17 @@ function WorkBuddyCardBody({
    * (shared a baseline with 「账号池」 and pushed the serving-account badge off to
    * the far right), then became a headed section (its far-right control column
    * split each sentence into a label at one edge and a control at the other).
-   * It now has a SECTION of its own — 「能力」 — because these are grants, not
-   * account facts, and because each is due sub-options (a working directory for
-   * the CLI route, a price cap or size for the image tool) that a flat list
-   * competing with the account table had no room for.
-   *
-   * The layout inside is still the reference card's: a checkbox on a line that
-   * commits on the click, the explanation UNDER its label, and the picker that
-   * belongs to a switch indented to that switch's label.
-   *
-   * It renders OUTSIDE AccountPool (below), not through `headerExtra`, so it
-   * survives a Host that reports no pool state instead of vanishing with the
-   * section that happened to carry it.
+    * On the unified settings page these grants live in 「通用设置」; on a
+    * standalone page surface they render in the compact preference block at the
+    * foot of the accounts panel. Either way they are no longer a separate tab.
+    *
+    * The layout inside is still the reference card's: a checkbox on a line that
+    * commits on the click, the explanation UNDER its label, and the picker that
+    * belongs to a switch indented to that switch's label.
+    *
+    * It renders OUTSIDE AccountPool, not through `headerExtra`, so it
+    * survives a Host that reports no pool state instead of vanishing with the
+    * section that happened to carry it.
    */
   /**
    * The image tool opt-in, rendered above the credit preferences.
@@ -3640,12 +3637,12 @@ function WorkBuddyCardBody({
   /**
    * The refresh cadence, as a five-option picker.
    *
-   * It lives in the capability panel because it commits on the click like every
-   * other control there — no Save button. A dropdown rather than a free number
+   * It commits on the click like every other preference — no Save button. A
+   * dropdown rather than a free number
    * because the offered set IS the validation: the same five values are what the
    * Host accepts, so the control cannot produce something the Host refuses.
    *
-   * Placed last among the capability groups: it changes how often the plugin
+   * Placed last among the preference groups: it changes how often the plugin
    * ASKS, not what it may do, and it is the one control here whose effect is
    * purely about request volume.
    */
@@ -4139,17 +4136,17 @@ function WorkBuddyCardBody({
                 })}
               </div>
               {/* What the two cells above ARE, stated once, directly under them.
-                  It used to sit inside the accounts panel — below the section
-                  tabs — where it read as a caption for 「账号 / 模型 / 能力」,
-                  the row that is not what it describes. A description of the
-                  region pair belongs against the region pair; and because it
-                  now lives outside every panel it stays readable from all six
-                  sections instead of disappearing with the first one. */}
+                   It used to sit inside the accounts panel — below the section
+                   tabs — where it read as a caption for the section tabs, the
+                   row that is not what it describes. A description of the
+                   region pair belongs against the region pair; and because it
+                   now lives outside every panel it stays readable from all five
+                   sections instead of disappearing with the first one. */}
               <p className="dsm-workbuddy-models-summary dsm-workbuddy-tab-hint">{t('row.tabHint')}</p>
               {/* THE CARD'S SECTIONS. Above them, the region pair is the
                   SCOPE (which provider's data this whole panel is about) and
                   scrolls with the content like any other header row.
-                  「统计」(ledger) 是新增的第五个分栏（其后还有「SDK」共六个）：它只读 Host
+                  「统计」(ledger) 与「SDK」是只读分栏：前者只读 Host
                   每日写下的积分快照（不访问上游、不写盘），所以和「诊断」一样放在编辑类分栏之后。 */}
               {signedIn
                 ? <div className="dsm-workbuddy-panels" role="tablist" aria-label={t('row.panelAria')}>
@@ -4174,17 +4171,6 @@ function WorkBuddyCardBody({
                       onClick={() => { setPanel('models') }}
                     >
                       {t('row.panelModels')}
-                    </button>
-                    <button
-                      type="button"
-                      role="tab"
-                      id="dsm-workbuddy-tab-capabilities"
-                      aria-controls="dsm-workbuddy-panel-capabilities"
-                      aria-selected={panel === 'capabilities'}
-                      className={`dsm-workbuddy-panel-tab${panel === 'capabilities' ? ' dsm-workbuddy-panel-tab-active' : ''}`}
-                      onClick={() => { setPanel('capabilities') }}
-                    >
-                      {t('row.panelCapabilities')}
                     </button>
                     <button
                       type="button"
@@ -4244,13 +4230,10 @@ function WorkBuddyCardBody({
               {!activeRegionOn
                 ? <p className="dsm-workbuddy-tab-off-notice">{t('row.tabOffNotice')}</p>
                 : null}
-              {/* The credit/CLI/image preferences are NOT here any more: they
-                  moved to their own 「能力」 section, which is where a control
-                  that authorizes spending (or registers a tool) belongs. This
-                  panel is about WHICH account serves the tab; those switches are
-                  about WHAT the plugin may do with it, and every one of them is
-                  expected to grow sub-options that had no room in a flat list
-                  competing with the account table. */}
+              {/* The credit/CLI/image preferences live in 「通用设置」 on the
+                  unified settings page. On a standalone page surface without
+                  that hoisted slot they sit in a compact block at the foot of
+                  this panel, so no control is lost and no extra tab is needed. */}
               {/* The signed-in status card is GONE: the account name and the
                   token expiry were both information the rest of the card already
                   carries, and this line was actively the wrong place for it.
@@ -4490,6 +4473,26 @@ function WorkBuddyCardBody({
                     />
                   </>
                 : null}
+              {/* Standalone page surface: 「通用设置」 is not hoisted here, so the
+                  former capability controls stay reachable in one compact block
+                  at the foot of the accounts panel. On the unified settings page
+                  `generalSettingsHoisted` is true and GeneralSettings owns them
+                  (including the CN gateway draft), so nothing is duplicated. */}
+              {generalSettingsHoisted === true ? null : (
+                <div className="dsm-workbuddy-preferences dsm-workbuddy-prefs">
+                  {cnBasePreference}
+                  {creditPreferences}
+                  {upstreamSwitches}
+                  {channelRejectContinuePreference}
+                  {dropAllThinkingPreference}
+                  {sidebarPanelPreference}
+                  {pollIntervalPreference}
+                  <div className="dsm-workbuddy-prefs">
+                    <span className="dsm-workbuddy-pref-hint">{t('row.iconStyleLead')}</span>
+                    <IconStylePreference t={t} />
+                  </div>
+                </div>
+              )}
               </div>
 
               {signedIn
@@ -5041,44 +5044,9 @@ function WorkBuddyCardBody({
                     </section>
               </div>
                 : null}
-              {/* CAPABILITIES — what the plugin is allowed to DO, as opposed to
-                  which account it does it with. Three switches, no Save button:
-                  each one commits on the click, which is exactly why they cannot
-                  sit inside a section whose note promises 「点保存才生效」.
-
-                  `signedIn &&` matches the accounts panel: a signed-out card has
-                  no tab bar, so the section must stay reachable (and it is the
-                  only place the CLI switch lives on an older Host that reports no
-                  pool state). */}
-              <div
-                className="dsm-workbuddy-panel"
-                role="tabpanel"
-                id="dsm-workbuddy-panel-capabilities"
-                aria-labelledby="dsm-workbuddy-tab-capabilities"
-                hidden={signedIn && panel !== 'capabilities'}
-              >
-                <p className="dsm-workbuddy-panel-note">{t('row.panelCapabilitiesHint')}</p>
-                {/* The CN gateway override, first: it is the only control here
-                    that a user reaches for when NOTHING works, and burying it
-                    under four switches is how the reporter of issue #220 spent a
-                    day on the wrong layer. */}
-                {cnBasePreference}
-                {generalSettingsHoisted === true ? null : <>
-                  {creditPreferences}
-                  {upstreamSwitches}
-                  {channelRejectContinuePreference}
-                  {dropAllThinkingPreference}
-                  {sidebarPanelPreference}
-                  {pollIntervalPreference}
-                  <div className="dsm-workbuddy-prefs">
-                    <span className="dsm-workbuddy-pref-hint">{t('row.iconStyleLead')}</span>
-                    <IconStylePreference t={t} />
-                  </div>
-                </>}
-              </div>
-              {/* DIAGNOSTICS — the third section, and the one that earns its tab
-                  by holding nothing the other two already say: the facts a bug
-                  report needs (which region, which host, which account, which
+              {/* DIAGNOSTICS — a read-only section that earns its tab
+                  by holding nothing the other sections already say: the facts a bug
+                   report needs (which region, which host, which account, which
                   credential expiry, how big the catalog actually is) plus the
                   upstream's own error text rather than a summary of it. No
                   control lives here, on purpose. */}

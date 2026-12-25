@@ -370,7 +370,11 @@ describe('the redesigned single settings page', () => {
     expect(general!.compareDocumentPosition(moreHeading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     // The duplicate 「启用该供应商」 toggle is gone; region tabs remain the only entry.
     expect(general?.textContent).not.toContain('unified.general.provider')
-    expect(general?.querySelectorAll('.dswba-unified-general-row')).toHaveLength(13)
+    expect(general?.querySelectorAll('.dswba-unified-general-row')).toHaveLength(15)
+    // The CN gateway draft, icon style and channel-reject opt-in all live here now.
+    expect(general?.querySelector('.dsm-workbuddy-cnbase-input')).not.toBeNull()
+    expect(general?.textContent).toContain('row.iconStyleLabel')
+    expect(general?.textContent).toContain('row.channelRejectContinueLabel')
     // Shared keys: one select for checkinHour + one for retryMinutes.
     const shared = general?.querySelector('.dswba-unified-general-shared')
     expect(shared?.querySelectorAll('select')).toHaveLength(3) // hour, retry, poll interval
@@ -386,9 +390,10 @@ describe('the redesigned single settings page', () => {
     const settingsPosts = calls.filter(c => c.url.includes('global-checkin/settings') && c.init?.method === 'POST')
     expect(settingsPosts).toHaveLength(1)
     expect(JSON.parse(String(settingsPosts[0]!.init.body))).toEqual({ checkinHour: 9 })
-    // Duplicates removed from the six sub-tabs.
+    // Duplicates removed from the five sub-tabs; the old capabilities entry is gone.
     expect(m.container.querySelector('.dsm-workbuddy-pool-settings.dsm-workbuddy-pool-modebar')).toBeNull()
-    expect(m.container.querySelectorAll('#dsm-workbuddy-panel-capabilities .dsm-workbuddy-prefs')).toHaveLength(0)
+    expect(m.container.querySelector('#dsm-workbuddy-tab-capabilities')).toBeNull()
+    expect(m.container.querySelector('#dsm-workbuddy-panel-capabilities')).toBeNull()
     await m.unmount()
   })
 
@@ -413,6 +418,35 @@ describe('the redesigned single settings page', () => {
     // Only the CN region's key is posted; the sibling region stays untouched.
     expect(Object.keys(body.value)).toEqual(['cn'])
     expect(body.value.cn.pool.refreshCredentials).toBe(true)
+    await m.unmount()
+  })
+
+  it('keeps the CN gateway a draft in 通用设置: no writes while typing, explicit validation on Save', async () => {
+    const { m, calls } = await mountUnified(fakeScope())
+    const input = m.container.querySelector<HTMLInputElement>('.dswba-unified-general .dsm-workbuddy-cnbase-input')
+    expect(input, 'the CN gateway field must live in 通用设置').not.toBeNull()
+    for (const partial of ['h', 'ht', 'https', 'https://wb']) {
+      await m.typeInto(input!, partial)
+    }
+    expect(calls.filter(c => c.url.includes('__save'))).toHaveLength(0)
+    // A non-CN host is refused locally with the specific rule.
+    await m.typeInto(input!, 'https://evil.example')
+    const save = Array.from(m.container.querySelectorAll<HTMLButtonElement>('.dswba-unified-general .dsm-workbuddy-cnbase-actions button'))
+      .find(btn => btn.textContent?.includes('row.poolSaved'))
+    expect(save, 'the Save button did not appear for a dirty draft').toBeDefined()
+    await m.click(save!)
+    await m.settle()
+    expect(calls.filter(c => c.url.includes('__save'))).toHaveLength(0)
+    expect(m.text()).toContain('row.cnBaseInvalidHost')
+    // An accepted host is written once and clears the draft.
+    await m.typeInto(input!, 'https://wb.tencentbuddy.com')
+    const save2 = Array.from(m.container.querySelectorAll<HTMLButtonElement>('.dswba-unified-general .dsm-workbuddy-cnbase-actions button'))
+      .find(btn => btn.textContent?.includes('row.poolSaved'))
+    await m.click(save2!)
+    await m.settle()
+    const writes = calls.filter(c => c.url.includes('__save'))
+    expect(writes.length, 'the accepted CN host was not written').toBeGreaterThan(0)
+    expect(m.container.querySelector('.dswba-unified-general .dsm-workbuddy-cnbase-actions')).toBeNull()
     await m.unmount()
   })
 
@@ -494,12 +528,12 @@ describe('the redesigned single settings page', () => {
   it('keeps all original WorkBuddy feature entries in the one page', async () => {
     const { m } = await mountUnified()
     expect(m.container.querySelectorAll('.dsm-workbuddy-tab')).toHaveLength(2)
-    expect(m.container.querySelectorAll('.dsm-workbuddy-panel-tab')).toHaveLength(6)
+    expect(m.container.querySelectorAll('.dsm-workbuddy-panel-tab')).toHaveLength(5)
     expect(m.container.querySelector('.dswba-unified-head')).not.toBeNull()
     expect(m.container.querySelector('.dsm-workbuddy-settings-head')).toBeNull()
     expect(m.container.querySelector('.dsm-workbuddy-pool')).not.toBeNull()
     expect(m.container.querySelector('.dsm-workbuddy-models')).not.toBeNull()
-    expect(m.container.querySelector('[id="dsm-workbuddy-panel-capabilities"]')).not.toBeNull()
+    expect(m.container.querySelector('[id="dsm-workbuddy-panel-capabilities"]')).toBeNull()
     expect(m.container.querySelector('[id="dsm-workbuddy-panel-diag"]')).not.toBeNull()
     expect(m.container.querySelector('[id="dsm-workbuddy-panel-ledger"]')).not.toBeNull()
     expect(m.container.querySelector('[id="dsm-workbuddy-panel-sdk"]')).not.toBeNull()
@@ -528,10 +562,10 @@ describe('the redesigned single settings page', () => {
       expect(overrides, `${expected} is missing from the check-in style overrides`).toContain(expected)
     }
     expect(overrides).toContain('display:flex;flex-direction:column;gap:8px;width:100%;box-sizing:border-box;color:inherit;padding-bottom:20px')
-    expect(overrides).toContain('margin:12px 0 16px;padding:12px 14px')
+    expect(overrides).toContain('margin:8px 0 4px;padding:8px 10px')
   })
 
-  it('applies the check-in visual language to all six sub-pages', () => {
+  it('applies the check-in visual language to all five sub-pages', () => {
     const css = WORKBUDDY_CARD_CSS.slice(WORKBUDDY_CARD_CSS.indexOf('/* ---- 单一设置入口的整体签到风格'))
     for (const selector of [
       '.dswba-unified-workbuddy .dsm-workbuddy-pool-row{',
@@ -744,15 +778,16 @@ describe('the redesigned single settings page', () => {
   it('gives every switch in 通用设置 its own hover explanation card', async () => {
     const { m } = await mountUnified()
     const general = m.container.querySelector('.dswba-unified-general')!
-    // 7 shared switches + 6 region toggles x 2 regions = 19 switch hover cards.
+    // 8 shared switches + 6 region toggles x 2 regions = 20 switch hover cards.
     const toggles = Array.from(general.querySelectorAll('.dswba-unified-general-toggle'))
-    expect(toggles).toHaveLength(19)
+    expect(toggles).toHaveLength(20)
     const wraps = Array.from(general.querySelectorAll<HTMLElement>('.dswba-hover-card-wrap'))
-    expect(wraps.length).toBeGreaterThanOrEqual(19)
+    expect(wraps.length).toBeGreaterThanOrEqual(20)
     // Every toggle is inside a hover card whose body is its own hint, not a shared placeholder.
     const hintKeys = [
       'row.cliBridgeHint', 'row.webSearchHint', 'row.sidebarPanelHint', 'row.usageIdentityHint',
       'row.keepPromptLastHint', 'row.sessionTitleHint', 'row.dropAllThinkingHint',
+      'row.channelRejectContinueHint',
       'row.poolEnabledHint', 'row.poolRefreshCredentialsHint', 'row.poolGrowthRedeemHint',
       'row.poolGrowthActivityHint', 'row.imageToolHint', 'row.showNewModelsHint',
     ]

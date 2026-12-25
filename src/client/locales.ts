@@ -190,11 +190,6 @@ export const en = {
   // saves.
   'row.panelAccounts': 'Accounts',
   'row.panelModels': 'Models',
-  // Its own section because these switches GRANT capabilities (spend, tool
-  // registration) rather than pick an account, and because every one of them is
-  // due sub-options that a flat list under the tab bar had no room for.
-  'row.panelCapabilities': 'Capabilities',
-  'row.panelCapabilitiesHint': 'What the plugin may do on your behalf. The switches take effect on the click — there is no Save button for them. The one field at the top (the CN gateway) is a draft and saves on its own button, because a half-typed host must never become the live one.',
   'row.panelDiag': 'Diagnostics',
   'row.panelLedger': 'Statistics',
   'row.panelAria': 'Card sections',
@@ -1225,8 +1220,6 @@ export const zh: Record<WorkBuddySettingsKey, string> = {
   'row.vaultUnreadableHint': '凭据保险库目录无法读取（{message}）。这通常是权限问题而不是账号丢失：已保存的账号其实还在磁盘上。请以管理员身份运行：takeown /F "<vault 目录>" /R /D Y && icacls "<vault 目录>" /reset /T，然后重启 DSH。目录路径见插件仓库 docs/WINDOWS.md 的 vault 说明。',
   'row.panelAccounts': '账号',
   'row.panelModels': '模型',
-  'row.panelCapabilities': '能力',
-  'row.panelCapabilitiesHint': '插件可以替你做什么。这些开关点一下立即生效 —— 开关没有保存按钮。顶上那个「CN 网关主机」是草稿，由它自己的按钮保存：一个打到一半的主机名绝不该成为生效值。',
   'row.panelDiag': '诊断',
   'row.panelLedger': '统计',
   'row.panelAria': '卡片分区',

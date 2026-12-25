@@ -49,7 +49,7 @@ export const WORKBUDDY_CARD_CSS = `
 .dsm-btn-outline:hover:not(:disabled){color:var(--dsw-alias-label-primary);border-color:var(--dsw-alias-label-dimmed);background:rgba(255,255,255,.04)}
 .dsm-btn-primary{background:var(--dsw-alias-label-primary);color:var(--dsw-alias-bg-layer-3)}
 .dsm-btn-primary:hover:not(:disabled){opacity:.9}
-.dsm-workbuddy-usage{--dsm-workbuddy-surface:var(--dsw-alias-bg-layer-1,#17181b);display:flex;flex-direction:column;gap:16px;margin:0;padding:16px 0 4px;background:var(--dsw-alias-bg-layer-1,#17181b);border-radius:12px}
+.dsm-workbuddy-usage{--dsm-workbuddy-surface:var(--dsw-alias-bg-layer-1,#17181b);display:flex;flex-direction:column;gap:10px;margin:0;padding:10px 0 4px;background:var(--dsw-alias-bg-layer-1,#17181b);border-radius:12px}
 /* The provider bar: one CARD per region, side by side.
  *
  * COPIED FROM dsh-connect-trae, rule for rule, because an approximation of it
@@ -129,7 +129,7 @@ export const WORKBUDDY_CARD_CSS = `
  * the card must not add a second scroller inside it — so there is no height:100%
  * and no overflow here either. But "not scrolling" is not the same as "may
  * disappear": the pool sits below the fold, and by the time the reader scrolls
- * down to it the five tabs are off the top, so switching sections means
+ * down to it the tabs are off the top, so switching sections means
  * scrolling the whole page back up first.
  *
  * The background is not decoration: it is what stops the rows sliding under a
@@ -148,7 +148,7 @@ export const WORKBUDDY_CARD_CSS = `
  * OUTSIDE the box and 0 leaves a 1px slit for the scrolling rows to show
  * through. */
 .dsm-workbuddy-panels{position:sticky;top:-1px;z-index:2;display:flex;align-items:stretch;gap:2px;margin:0;border-bottom:1px solid var(--dsw-alias-border-l1,rgba(127,127,127,.24));background:var(--dsm-workbuddy-surface,var(--dsw-alias-bg-layer-1,#17181b))}
-.dsm-workbuddy-panel-tab{appearance:none;font:inherit;cursor:pointer;border:0;background:transparent;padding:7px 11px;margin-bottom:-1px;border-bottom:2px solid transparent;color:var(--dsw-alias-label-tertiary,#999);font-size:13px;font-weight:600;line-height:20px;white-space:nowrap;transition:color .15s,border-color .15s}
+.dsm-workbuddy-panel-tab{appearance:none;font:inherit;cursor:pointer;border:0;background:transparent;padding:5px 10px;margin-bottom:-1px;border-bottom:2px solid transparent;color:var(--dsw-alias-label-tertiary,#999);font-size:13px;font-weight:600;line-height:18px;white-space:nowrap;transition:color .15s,border-color .15s}
 .dsm-workbuddy-panel-tab:hover:not(.dsm-workbuddy-panel-tab-active){color:var(--dsw-alias-label-primary,#e6e6e6)}
 .dsm-workbuddy-panel-tab:focus-visible{outline:2px solid var(--dsw-alias-brand-primary,#5686fe);outline-offset:1px}
 .dsm-workbuddy-panel-tab-active{color:var(--dsw-alias-label-primary,#e6e6e6);border-bottom-color:var(--dsw-alias-brand-primary,#5686fe)}
@@ -157,59 +157,11 @@ export const WORKBUDDY_CARD_CSS = `
  * of the 16px gap, and the panel's first block (the pool, with its own 16px top
  * padding) added a third layer. */
 .dsm-workbuddy-panel{margin:0}
-/* THE CAPABILITIES PANEL IS A COLUMN OF GROUPS, not a run of paragraphs.
- *
- * Measured before this rule existed: the panel was display:block with
- * gap:normal, so its six blocks had NO space between them at all and the
- * rhythm was being improvised by whatever padding each block happened to carry
- * — ink-to-ink the gaps read 12 / 50 / 2 / 17 / 0 px. The 50px hole sat between
- * the gateway card and the first switch (the card's own 10px bottom padding plus
- * .prefs' 2px top), and the 2px squeeze sat between two switch groups that are
- * different KINDS of setting. Neither number was chosen; both fell out of the
- * order the blocks happen to be written in.
- *
- * One gap now owns the rhythm, and every group drops the ad-hoc padding it used
- * to fake it. 18px is the same step the rest of this card uses between
- * distinctly different things, and it is large enough to separate two groups of
- * switches WITHOUT a divider — which is why the one divider that used to sit
- * above the first upstream switch was deleted rather than kept: once the panel
- * owns 18px, a border plus 10px of its own padding became a third spacing
- * statement in the same 20px of air (measured 69px ink-to-ink against 18px
- * everywhere else, the single visible hole in the panel). */
-/* THE ID IS THE HOOK, not a second class name.
- *
- * Every panel in this card renders as plain dsm-workbuddy-panel; none of them
- * carries a per-panel class. A rule written as
- * .dsm-workbuddy-panel-capabilities{...} therefore matches NOTHING — it parses,
- * ships, and does nothing at all, which is the worst failure mode available
- * here because the panel keeps looking slightly wrong and the CSS looks right.
- * #dsm-workbuddy-panel-capabilities is the attribute that actually exists on
- * the element. */
-#dsm-workbuddy-panel-capabilities{display:flex;flex-direction:column;gap:18px}
-/* THE PANEL MUST STILL BE HIDEABLE (regression fix, 5.20.1).
- *
- * An ID selector outranks the UA sheet's [hidden]{display:none} on
- * specificity (1,0,0 vs 0,1,0), so adding display:flex above made the
- * capabilities panel IGNORE its own hidden attribute. Result: it painted
- * permanently and, being later in the DOM, covered the diagnostics and SDK
- * panels entirely — clicking those tabs appeared to do nothing.
- *
- * The measure is simple: a panel that is hidden must never be displayed,
- * whatever other rules set. Both declarations are needed and neither is
- * redundant — display:none wins the cascade, and !important is what stops
- * the same thing recurring the next time someone gives a panel a display value.
- *
- * Why the shot tool did not catch it: tools/capabilities-shot.tsx hides the
- * other panels with display:none!important so the section can be measured in
- * one screenful. That override masked this exact bug — the harness was fixing
- * the thing it was supposed to observe. The tool no longer forces display on
- * the panel, and tests/capabilities-layout.spec.tsx now pins that a hidden
- * panel stays hidden. */
-#dsm-workbuddy-panel-capabilities[hidden]{display:none!important}
-/* The note keeps the panel's gap like every other block: a special-cased
-   tighter gap here would be one more number to decode, and the panel's own
-   rhythm is what this rule exists to establish. */
-#dsm-workbuddy-panel-capabilities > .dsm-workbuddy-panel-note{margin:0}
+/* The former 「能力」 panel is gone; its controls moved to 「通用设置」 (or the
+   compact preference block at the foot of the accounts panel on a standalone
+   page surface). One gap owns the preference block's rhythm, and every group
+   drops the ad-hoc padding it used to fake it. */
+.dsm-workbuddy-preferences{display:flex;flex-direction:column;gap:10px;margin-top:12px}
 /* DIAGNOSTICS: a two-column fact table rather than prose. Each row is one thing
  * the card actually READ, so a bug report can quote a line instead of
  * paraphrasing the UI. No control lives here on purpose — a diagnostics panel
@@ -244,7 +196,7 @@ export const WORKBUDDY_CARD_CSS = `
  * (the dsm-workbuddy-models-summary class) has no side padding, so copying the
  * reference's 2px would leave the two edges 2px apart — a difference too small
  * to name and just big enough to look unaligned. */
-.dsm-workbuddy-prefs{display:flex;flex-direction:column;gap:14px;padding:0}
+.dsm-workbuddy-prefs{display:flex;flex-direction:column;gap:10px;padding:0}
 /* THE GROUP'S LEAD LINE BELONGS TO THE ROW UNDER IT (5.20.0).
  *
  * Every group opens with one sentence saying what the switches beneath it
@@ -278,7 +230,7 @@ export const WORKBUDDY_CARD_CSS = `
  * The row wraps, and the input takes the whole width when it does: a host name is
  * long (https://wb.tencentbuddy.com is 26 characters) and a half-width input in
  * the panel column would show about eight of them. */
-.dsm-workbuddy-cnbase{display:flex;flex-direction:column;gap:8px;padding:10px 12px 10px 25px;border:1px solid var(--dsw-alias-border-l2,#3a3d45);border-radius:10px;background:var(--dsw-alias-bg-layer-2,#24262c)}
+.dsm-workbuddy-cnbase{display:flex;flex-direction:column;gap:6px;padding:8px 10px 8px 25px;border:1px solid var(--dsw-alias-border-l2,#3a3d45);border-radius:10px;background:var(--dsw-alias-bg-layer-2,#24262c)}
 /* SAME TYPOGRAPHY AS A SWITCH ROW (13px/18px).
  *
  * Measured before this rule: the card's title rendered at 16px while every
@@ -288,7 +240,7 @@ export const WORKBUDDY_CARD_CSS = `
  * its label above a text field instead of sitting beside a 15px box), so it
  * inherited the page's 16px instead. One group rendering a size nobody chose is
  * exactly the kind of defect a screenshot shows and nobody can name. */
-.dsm-workbuddy-cnbase-row{display:flex;flex-direction:column;gap:8px;font-size:13px;line-height:18px;color:var(--dsw-alias-label-secondary,#c6c9d0)}
+.dsm-workbuddy-cnbase-row{display:flex;flex-direction:column;gap:6px;font-size:13px;line-height:18px;color:var(--dsw-alias-label-secondary,#c6c9d0)}
 .dsm-workbuddy-cnbase-input{box-sizing:border-box;width:100%;padding:6px 10px;border:1px solid var(--dsw-alias-border-l2,#3a3d45);border-radius:8px;background:var(--dsw-alias-bg-layer-3,#2a2c33);color:var(--dsw-alias-label-primary,#e6e6e6);font:inherit;font-size:13px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
 .dsm-workbuddy-cnbase-input:disabled{opacity:.5;cursor:default}
 .dsm-workbuddy-cnbase-input:focus-visible{outline:2px solid var(--dsw-alias-brand-primary,#5686fe);outline-offset:1px}
@@ -297,20 +249,9 @@ export const WORKBUDDY_CARD_CSS = `
 .dsm-workbuddy-cnbase-notice{margin:0;font-size:12px;line-height:17px;color:var(--dsw-alias-state-success-primary,#22a06b)}
 .dsm-workbuddy-cnbase-actions{display:flex;align-items:center;justify-content:flex-end;gap:8px}
 .dsm-workbuddy-pref-check,.dsm-workbuddy-image-tool-check,.dsm-workbuddy-video-tool-check,.dsm-workbuddy-credit-ledger-check,.dsm-workbuddy-cli-bridge-check,.dsm-workbuddy-web-search-check,.dsm-workbuddy-sidebar-panel-check,.dsm-workbuddy-drop-thinking-check,.dsm-workbuddy-upstream-check,.dsm-workbuddy-channel-continue-check,.dsm-workbuddy-new-models-check{inline-size:15px;block-size:15px;margin:3px 0 0}
-/* The upstream-identity switches are their own group, so they get a divider
-   above them instead of relying on spacing alone: they change the request the
-   whole plugin sends, not a per-region display choice, and reading them as the
-   tail of the preference list would misrepresent what flipping one costs. */
-/* The divider above the first upstream switch is GONE as of 5.20.0.
- *
- * It was doing double duty: separating "what this tab shows" from "what the
- * plugin sends" AND propping up a panel that had no gap of its own. Once
- * #dsm-workbuddy-panel-capabilities owns the rhythm at 18px, the border plus its
- * 10px padding became a third spacing statement in the same 20px of air —
- * measured ink-to-ink 69px against 18px everywhere else, i.e. the one visible
- * hole in the panel. The semantic break it marked is still real, and it is now
- * expressed the way the rest of the panel expresses it: one group, one gap.
- * The 4px that remains is optical only, between the group's own rows. */
+/* The divider above the first upstream switch is GONE: the preference block's
+   own gap separates one group from the next, so a border plus its padding would
+   be a third spacing statement in the same strip of air. */
 .dsm-workbuddy-upstream-pref{margin-top:0}
 .dsm-workbuddy-pref input:disabled{cursor:default}
 .dsm-workbuddy-pref:has(input:disabled){opacity:.6;cursor:default}
@@ -435,8 +376,8 @@ export const WORKBUDDY_CARD_CSS = `
    message alone told the user nothing they could do but close the card. */
 .dsm-workbuddy-usage-error-block{display:flex;flex-direction:column;align-items:flex-start;gap:10px;margin-top:12px}
 .dsm-workbuddy-usage-dot{width:9px;height:9px;border-radius:50%;flex:0 0 auto}
-.dsm-workbuddy-models{display:flex;flex-direction:column;gap:10px;border-top:1px solid var(--dsw-alias-border-l2,#36373b);padding-top:14px}
-.dsm-workbuddy-models-fold{display:flex;flex-direction:column;gap:10px}
+.dsm-workbuddy-models{display:flex;flex-direction:column;gap:8px;border-top:1px solid var(--dsw-alias-border-l2,#36373b);padding-top:8px}
+.dsm-workbuddy-models-fold{display:flex;flex-direction:column;gap:8px}
 /* A plain header now: the section does not fold, so it is neither clickable nor
    focusable, and the list-marker rules that hid the native <details> triangle are
    gone with it. */
@@ -525,7 +466,7 @@ export const WORKBUDDY_CARD_CSS = `
  * NOTE: no backticks in CSS comments inside this template literal — one would
  * terminate the string early and silently drop every rule after it. */
 .dsm-workbuddy-model-list{display:flex;flex-direction:column;border:1px solid var(--dsw-alias-border-l2,#36373b);border-radius:10px;overflow:hidden}
-.dsm-workbuddy-model{display:grid;grid-template-columns:minmax(0,1fr);gap:7px;padding:10px 12px;background:var(--dsw-alias-bg-layer-2,#232529);transition:opacity .16s}
+.dsm-workbuddy-model{display:grid;grid-template-columns:minmax(0,1fr);gap:4px;padding:7px 10px;background:var(--dsw-alias-bg-layer-2,#232529);transition:opacity .16s}
 .dsm-workbuddy-model-disabled{opacity:.55}
 .dsm-workbuddy-model+.dsm-workbuddy-model{border-top:1px solid var(--dsw-alias-border-l2,#36373b)}
 /* ISSUE #198 — the model row's controls MUST WRAP.
@@ -563,14 +504,14 @@ export const WORKBUDDY_CARD_CSS = `
  * controls never move. When the column is too narrow for both, the controls
  * wrap UNDER the name — the same visual as the old three-line layout, decided
  * by the available width rather than always. */
-.dsm-workbuddy-model-head{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;row-gap:8px;min-width:0}
+.dsm-workbuddy-model-head{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;row-gap:4px;min-width:0}
 /* Line 1's right half. flex:none so the switches and the select keep their own
    width and the NAME is the only thing that gives way. */
-.dsm-workbuddy-model-controls{display:flex;align-items:center;flex-wrap:wrap;gap:12px;row-gap:8px;min-width:0;flex:none}
+.dsm-workbuddy-model-controls{display:flex;align-items:center;flex-wrap:wrap;gap:8px;row-gap:4px;min-width:0;flex:none}
 /* Line 2: facts left, actions right. Indented to the name (22px = the
    checkbox box + its 8px gap) so the two lines read as one block rather than
    as a checkbox with two toppled fragments beside it. */
-.dsm-workbuddy-model-details{display:flex;align-items:center;justify-content:space-between;gap:12px;min-width:0;padding-inline-start:22px}
+.dsm-workbuddy-model-details{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;min-width:0;padding-inline-start:20px}
 .dsm-workbuddy-model-enabled{display:flex;align-items:center;gap:8px;min-width:0;cursor:pointer;flex:1}
 .dsm-workbuddy-model-enabled input{margin:0;accent-color:var(--dsw-alias-brand-primary,#5686fe);flex:none}
 .dsm-workbuddy-model-image{display:inline-flex;align-items:center;gap:5px;flex:none;cursor:pointer;color:var(--dsw-alias-label-secondary,#c6c9d0);font-size:11px;line-height:16px}
@@ -729,12 +670,12 @@ export const WORKBUDDY_CARD_CSS = `
 .dsm-workbuddy-models-degraded{margin:8px 0 0;padding:8px 10px;border:1px solid var(--dsw-alias-state-warn-primary,#f59e0b);border-radius:8px}
 .dsm-workbuddy-models-degraded-line{margin:0;font-size:12px;line-height:18px;color:var(--dsw-alias-state-warn-primary,#f59e0b);word-break:break-word}
 .dsm-workbuddy-models-degraded-line+.dsm-workbuddy-models-degraded-line{margin-top:4px}
-.dsm-workbuddy-model-probe{flex:none;padding:3px 10px;font-size:11px;line-height:16px}
-.dsm-workbuddy-model-probe-result{margin:0;font-size:12px;line-height:18px;word-break:break-word}
+.dsm-workbuddy-model-probe{flex:none;padding:2px 8px;font-size:11px;line-height:16px}
+.dsm-workbuddy-model-probe-result{margin:0;font-size:11px;line-height:16px;word-break:break-word}
 .dsm-workbuddy-model-probe-result-ok{color:var(--dsw-alias-state-success-primary,#22a06b)}
 .dsm-workbuddy-model-probe-result-warn{color:var(--dsw-alias-state-warn-primary,#f59e0b)}
 .dsm-workbuddy-model-probe-result-bad{color:var(--dsw-alias-state-error-primary,#ef4444)}
-.dsm-workbuddy-model-actions{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;row-gap:8px;border-top:1px solid var(--dsw-alias-border-l2,#36373b);padding-top:12px}
+.dsm-workbuddy-model-actions{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;row-gap:6px;border-top:1px solid var(--dsw-alias-border-l2,#36373b);padding-top:8px}
 .dsm-workbuddy-model-save-error{flex:1;min-width:0;color:var(--dsw-alias-state-error-primary,#ef4444);font-size:12px;line-height:16px;text-align:right}
 .dsm-workbuddy-model-actions-buttons{display:flex;align-items:center;justify-content:flex-end;gap:8px}
 .dsm-workbuddy-usage-cheer{display:inline-flex;align-items:center;gap:4px;flex:none;text-decoration:underline;text-underline-offset:2px;color:var(--dsw-alias-label-tertiary,#999);font-size:13px;line-height:1.5;transition:color .16s}
@@ -1825,8 +1766,8 @@ export const WORKBUDDY_CARD_CSS = `
   --dswba-brand:#2F7CF6;--dswba-green:#12A150;--dswba-amber:#D97706;--dswba-red:#E5484D;
   display:flex;flex-direction:column;gap:8px;width:100%;box-sizing:border-box;color:inherit;padding-bottom:20px
 }
-.dswba-unified-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap;border:1px solid var(--dswba-border);border-radius:14px;background:var(--dswba-card);padding:10px 12px}
-.dswba-unified-settings .dswba-unified-head-switch{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0;padding:8px 12px;border:1px solid var(--dswba-border);border-radius:14px;background:var(--dswba-card)}
+.dswba-unified-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap;border:1px solid var(--dswba-border);border-radius:12px;background:var(--dswba-card);padding:8px 10px}
+.dswba-unified-settings .dswba-unified-head-switch{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0;padding:6px 10px;border:1px solid var(--dswba-border);border-radius:12px;background:var(--dswba-card)}
 .dswba-unified-head-hint{flex:1 1 100%;margin:0;padding-top:2px;color:var(--dswba-sub);font-size:12px;line-height:1.55}
 .dswba-unified-head-actions{width:100%;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
 @container (max-width: 639px){
@@ -1836,8 +1777,21 @@ export const WORKBUDDY_CARD_CSS = `
 .dswba-unified-head-actions button{width:100%;min-width:0;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;gap:4px;height:30px;min-height:30px;padding:4px 6px;font-size:12px;line-height:16px;border-radius:9px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .dswba-hover-card-wrap{position:relative;display:inline-flex;min-width:0}
 .dswba-hover-card{user-select:none}
-.dswba-unified-general select,.dswba-unified-general input[type=number]{border:1px solid var(--dswba-border);border-radius:10px;background:var(--dswba-card-strong);padding:5px 8px;font-size:12.5px;color:inherit;max-width:240px}
+.dswba-unified-general select,.dswba-unified-general input[type=number]{border:1px solid var(--dswba-border);border-radius:8px;background:var(--dswba-card-strong);padding:4px 8px;font-size:12px;color:inherit;max-width:240px}
+.dswba-unified-general .dswba-unified-general-row{padding:5px 0}
+.dswba-unified-general .dsm-workbuddy-cnbase{display:flex;flex-direction:row;align-items:center;flex-wrap:wrap;gap:4px 8px;padding:0;border:0;background:transparent;max-width:100%}
+.dswba-unified-general .dsm-workbuddy-cnbase-input{flex:1 1 220px;width:auto;min-width:0;padding:4px 8px;border-radius:8px;font-size:12px;line-height:17px}
+.dswba-unified-general .dsm-workbuddy-cnbase-actions,.dswba-unified-general .dsm-workbuddy-cnbase-error,.dswba-unified-general .dsm-workbuddy-cnbase-notice{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
+.dswba-unified-general .dswba-unified-general-controls{gap:8px}
+.dswba-unified-general .dsm-icon-preference{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px 12px;width:100%}
+.dswba-unified-general .dsm-icon-preference-copy{display:flex;flex-direction:column;gap:2px;min-width:0}
+.dswba-unified-general .dsm-icon-preference-copy span{font-size:11.5px;line-height:1.4;color:var(--dswba-sub)}
+.dswba-unified-general .dsm-icon-choices{display:flex;flex-wrap:wrap;gap:6px}
 .dswba-unified-general .dswba-unified-general-shared{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:6px 14px;align-items:start}
+/* 共享开关跨满整行：八个开关在半宽列里要折成四行，跨满后只占两行，
+   省下的高度超过新增的 CN 网关与图标样式两行。 */
+.dswba-unified-general .dswba-unified-general-shared>[data-setting=sharedSwitches]{grid-column:1 / -1}
+.dswba-unified-general .dswba-unified-general-shared>[data-setting=pollInterval]{grid-column:1 / -1}
 .dswba-unified-general .dswba-unified-general-regions{display:flex;flex-direction:column;gap:2px}
 .dswba-unified-head .sw,.dswba-unified-general .sw,.dswba-unified-workbuddy .dsm-workbuddy-pool .sw{position:relative;display:inline-block;width:38px;height:22px;flex:none;cursor:pointer}
 .dswba-unified-head .sw input,.dswba-unified-general .sw input,.dswba-unified-workbuddy .dsm-workbuddy-pool .sw input{position:absolute;opacity:0;width:0;height:0}
@@ -1855,104 +1809,129 @@ export const WORKBUDDY_CARD_CSS = `
   --dswba-card-strong:var(--dsw-alias-bg-layer-3,rgba(128,128,128,.1));
   --dswba-sub:var(--dsw-alias-label-secondary,rgba(128,128,128,.95));
   --dswba-brand:#2F7CF6;--dswba-green:#12A150;--dswba-amber:#D97706;--dswba-red:#E5484D;
-  border:1px solid var(--dswba-border);border-radius:14px;background:var(--dswba-card);padding:10px 12px 18px;
+  border:1px solid var(--dswba-border);border-radius:12px;background:var(--dswba-card);padding:8px 10px 10px;
 }
 /* 页头与区域 tab */
 .dswba-unified-workbuddy .dsm-workbuddy-settings-head{display:flex;flex-direction:row;align-items:center;gap:12px;flex-wrap:wrap;border-radius:13px;padding:12px 14px;background:var(--dswba-card-strong);border:1px solid var(--dswba-border)}
 .dswba-unified-workbuddy .dsm-workbuddy-page-title{font-size:18px;font-weight:650;line-height:1.35}
 .dswba-unified-workbuddy .dsm-workbuddy-page-desc{font-size:13px;line-height:1.55;flex:1 1 260px;min-width:0;color:var(--dswba-sub)}
-.dswba-unified-workbuddy .dsm-workbuddy-page-body .dsm-workbuddy-usage{--dsm-workbuddy-surface:var(--dswba-card);gap:10px;padding:12px 0 20px;border:0;border-radius:0;background:transparent}
-.dswba-unified-workbuddy .dsm-workbuddy-tabs{gap:10px}
-.dswba-unified-workbuddy .dsm-workbuddy-tab-cell{border-radius:13px;padding:10px 12px;background:var(--dswba-card);border:1px solid var(--dswba-border)}
+.dswba-unified-workbuddy .dsm-workbuddy-page-body .dsm-workbuddy-usage{--dsm-workbuddy-surface:var(--dswba-card);gap:8px;padding:8px 0 8px;border:0;border-radius:0;background:transparent}
+.dswba-unified-workbuddy .dsm-workbuddy-tabs{gap:6px}
+.dswba-unified-workbuddy .dsm-workbuddy-tab-cell{border-radius:10px;padding:6px 10px;background:var(--dswba-card);border:1px solid var(--dswba-border)}
 .dswba-unified-workbuddy .dsm-workbuddy-tab-cell:not(:has(.dsm-workbuddy-tab-active)){opacity:.62}
 .dswba-unified-workbuddy .dsm-workbuddy-tab-cell:has(.dsm-workbuddy-tab-active){border:2px solid var(--dswba-brand);background:rgba(47,124,246,.14);box-shadow:0 2px 10px rgba(47,124,246,.16);opacity:1}
 .dswba-unified-workbuddy .dsm-workbuddy-tab-active{color:var(--dswba-brand);font-weight:700}
-/* 六个子页签：圆角分段容器 + 选中态蓝色 */
-.dswba-unified-workbuddy .dsm-workbuddy-panels{position:relative;top:auto;z-index:1;flex-wrap:wrap;margin:0 0 4px;gap:6px;padding:5px;border:1px solid var(--dswba-border);border-radius:12px;background:var(--dswba-card)}
+/* 五个子页签：圆角分段容器 + 选中态蓝色 */
+.dswba-unified-workbuddy .dsm-workbuddy-panels{position:relative;top:auto;z-index:1;flex-wrap:wrap;margin:0;gap:4px;padding:4px;border:1px solid var(--dswba-border);border-radius:10px;background:var(--dswba-card)}
 .dswba-unified-workbuddy .dsm-workbuddy-usage .dsm-workbuddy-panels,
-.dswba-unified-workbuddy .dsm-workbuddy-page-body .dsm-workbuddy-usage .dsm-workbuddy-panels{position:relative;top:auto;z-index:1;flex-wrap:wrap;margin:0 0 4px;gap:6px;padding:5px;border:1px solid var(--dswba-border);border-bottom:1px solid var(--dswba-border);border-radius:12px;background:var(--dswba-card)}
+.dswba-unified-workbuddy .dsm-workbuddy-page-body .dsm-workbuddy-usage .dsm-workbuddy-panels{position:relative;top:auto;z-index:1;flex-wrap:wrap;margin:0;gap:4px;padding:4px;border:1px solid var(--dswba-border);border-bottom:1px solid var(--dswba-border);border-radius:10px;background:var(--dswba-card)}
 .dswba-unified-workbuddy,.dswba-unified-workbuddy .dsm-workbuddy-page,.dswba-unified-workbuddy .dsm-workbuddy-page-body{overflow:visible}
 .dswba-unified-workbuddy .dsm-workbuddy-usage{overflow:visible;background:var(--dsw-alias-bg-layer-2,transparent);--dsm-workbuddy-surface:var(--dsw-alias-bg-layer-2)}
-.dswba-unified-workbuddy .dsm-workbuddy-panel-tab{margin-bottom:0;border:0;border-bottom:0;border-radius:9px;padding:7px 12px;font-size:13px;font-weight:600;color:var(--dswba-sub)}
+.dswba-unified-workbuddy .dsm-workbuddy-panel-tab{margin-bottom:0;border:0;border-bottom:0;border-radius:9px;padding:5px 10px;font-size:13px;font-weight:600;color:var(--dswba-sub)}
 .dswba-unified-workbuddy .dsm-workbuddy-panel-tab-active{margin-bottom:0;border:0;border-bottom:0;background:rgba(47,124,246,.12);color:var(--dswba-brand);border-radius:9px}
 /* 统一按钮原语：主按钮蓝色、次按钮描边、10px 圆角 */
-.dswba-unified-workbuddy .dsm-btn{box-sizing:border-box;font-family:inherit;font-size:13px;font-weight:550;line-height:20px;padding:8px 14px;min-height:34px;border-radius:10px;border:1px solid transparent;transition:background .15s,border-color .15s,opacity .15s}
+.dswba-unified-workbuddy .dsm-btn{box-sizing:border-box;font-family:inherit;font-size:12.5px;font-weight:550;line-height:18px;padding:5px 11px;min-height:28px;border-radius:8px;border:1px solid transparent;transition:background .15s,border-color .15s,opacity .15s}
 .dswba-unified-workbuddy .dsm-btn-primary{background:var(--dswba-brand);color:#fff;border-color:var(--dswba-brand)}
 .dswba-unified-workbuddy .dsm-btn-outline{background:transparent;color:inherit;border-color:var(--dswba-border)}
 .dswba-unified-workbuddy .dsm-btn:disabled{opacity:.55;cursor:not-allowed}
 .dswba-unified-workbuddy .dsm-workbuddy-pool-small-btn{padding:3px 10px;font-size:12px;min-height:24px;border-radius:8px}
 /* 统计行（截图「本区已计价 12 轮，共 0 积分」）→ 签到式柔和信息卡 */
-.dswba-unified-workbuddy .dsm-workbuddy-turn-credits{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 10px;padding:12px 14px;border:1px solid var(--dswba-border);border-radius:13px;background:var(--dswba-card);font-size:13px;line-height:1.55;color:inherit}
+.dswba-unified-workbuddy .dsm-workbuddy-turn-credits{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0;padding:8px 10px;border:1px solid var(--dswba-border);border-radius:10px;background:var(--dswba-card);font-size:12.5px;line-height:1.45;color:inherit}
 .dswba-unified-workbuddy .dsm-workbuddy-turn-credits::before{content:"";width:6px;height:6px;border-radius:999px;background:var(--dswba-amber);flex:none}
 .dswba-unified-workbuddy .dsm-workbuddy-turn-credits-last,
 .dswba-unified-workbuddy .dsm-workbuddy-turn-credits-unknown{color:var(--dswba-sub);font-size:12px}
 /* 账号池标题、提示与「使用哪个账号」下拉 */
-.dswba-unified-workbuddy .dsm-workbuddy-pool-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:10px;padding:12px 14px;border:1px solid var(--dswba-border);border-radius:13px;background:var(--dswba-card)}
+.dswba-unified-workbuddy .dsm-workbuddy-pool-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:0;padding:8px 10px;border:1px solid var(--dswba-border);border-radius:10px;background:var(--dswba-card)}
 .dswba-unified-workbuddy .dsm-workbuddy-pool-title{font-size:14px;font-weight:650}
 .dswba-unified-workbuddy .dsm-workbuddy-pool-hint,.dswba-unified-workbuddy .dsm-workbuddy-tab-hint,.dswba-unified-workbuddy .dsm-workbuddy-panel-note,.dswba-unified-workbuddy .dsm-workbuddy-hint{color:var(--dswba-sub);font-size:12px;line-height:1.55}
 .dswba-unified-workbuddy .dsm-workbuddy-pool-head-pick{gap:8px;font-size:12px}
 .dswba-unified-workbuddy .dsm-workbuddy-pool-head-pick-label{color:var(--dswba-sub)}
-.dswba-unified-workbuddy select,.dswba-unified-workbuddy input[type=text],.dswba-unified-workbuddy input[type=url],.dswba-unified-workbuddy input[type=number]{border:1px solid var(--dswba-border);border-radius:10px;background:var(--dswba-card-strong);color:inherit;font-size:13px;padding:7px 10px;box-sizing:border-box}
-.dswba-unified-workbuddy .dsm-workbuddy-usage-select{padding:9px 34px 9px 12px;border-radius:10px;border-color:var(--dswba-border);background:var(--dswba-card-strong)}
+.dswba-unified-workbuddy select,.dswba-unified-workbuddy input[type=text],.dswba-unified-workbuddy input[type=url],.dswba-unified-workbuddy input[type=number]{border:1px solid var(--dswba-border);border-radius:8px;background:var(--dswba-card-strong);color:inherit;font-size:12px;padding:4px 8px;box-sizing:border-box}
+.dswba-unified-workbuddy .dsm-workbuddy-usage-select{padding:6px 30px 6px 10px;border-radius:8px;border-color:var(--dswba-border);background:var(--dswba-card-strong)}
 .dswba-unified-workbuddy .dsm-workbuddy-usage-select-wrap::after{border-color:var(--dswba-sub)}
-.dswba-unified-workbuddy .dsm-workbuddy-pool-account-select{min-width:160px;max-width:100%;padding:7px 10px;border-radius:10px;border-color:var(--dswba-border);background:var(--dswba-card-strong)}
+.dswba-unified-workbuddy .dsm-workbuddy-pool-account-select{min-width:160px;max-width:100%;padding:4px 8px;border-radius:8px;border-color:var(--dswba-border);background:var(--dswba-card-strong)}
 /* 开关行（启用账号池 / 每天自动签到 / 自动刷新即将过期的登录） */
-.dswba-unified-workbuddy .dsm-workbuddy-usage .dsm-workbuddy-pool-settings.dsm-workbuddy-pool-modebar{margin:0;padding:14px 16px;gap:10px;border:1px solid var(--dswba-border);border-radius:14px;background:var(--dswba-card)}
+.dswba-unified-workbuddy .dsm-workbuddy-usage .dsm-workbuddy-pool-settings.dsm-workbuddy-pool-modebar{margin:0;padding:8px 10px;gap:6px;border:1px solid var(--dswba-border);border-radius:10px;background:var(--dswba-card)}
 .dswba-unified-workbuddy .dsm-workbuddy-pool-settings{border:1px solid var(--dswba-border);border-radius:12px;background:var(--dswba-card)}
-.dswba-unified-workbuddy .dsm-workbuddy-pool-switchrow{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:6px 0}
+.dswba-unified-workbuddy .dsm-workbuddy-pool-switchrow{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:3px 0}
 .dswba-unified-workbuddy .dsm-workbuddy-pool-modebar-label{font-size:13px;font-weight:600;line-height:20px;color:inherit}
 .dswba-unified-workbuddy .dsm-workbuddy-pool-modebar-state{padding:2px 10px;border-radius:999px;border:1px solid var(--dswba-border);background:var(--dswba-card-strong);color:var(--dswba-sub);font-size:12px;line-height:18px}
 .dswba-unified-workbuddy .dsm-workbuddy-pool-dirty{color:var(--dswba-amber);font-size:12px}
 .dswba-unified-workbuddy .dsm-workbuddy-pool-note,.dswba-unified-workbuddy .dsm-workbuddy-usage .dsm-workbuddy-pool-modebar .dsm-workbuddy-pool-note{margin:0;color:var(--dswba-sub);font-size:12px;line-height:1.55}
-.dswba-unified-workbuddy .dsm-workbuddy-pool-auto-checkin{margin:8px 0 0;padding:10px 0 0;border-top:1px solid var(--dswba-border-soft);gap:6px}
-.dswba-unified-workbuddy .dsm-workbuddy-pool-set{padding:12px 14px;border-radius:10px;border-top:1px solid var(--dswba-border-soft)}
+.dswba-unified-workbuddy .dsm-workbuddy-pool-auto-checkin{margin:4px 0 0;padding:6px 0 0;border-top:1px solid var(--dswba-border-soft);gap:4px}
+.dswba-unified-workbuddy .dsm-workbuddy-pool-set{padding:8px 10px;border-radius:8px;border-top:1px solid var(--dswba-border-soft)}
 .dswba-unified-workbuddy .dsm-workbuddy-pool-set-copy b{font-size:13px;font-weight:600}
 .dswba-unified-workbuddy .dsm-workbuddy-pool-set-copy span{color:var(--dswba-sub)}
 /* 账号卡片列表与成员行 */
 .dswba-unified-workbuddy .dsm-workbuddy-pool-members,.dswba-unified-workbuddy .dsm-workbuddy-pool-table{border:1px solid var(--dswba-border);border-radius:13px;background:var(--dswba-card);overflow:hidden}
-.dswba-unified-workbuddy .dsm-workbuddy-pool-members-head{padding:12px 14px;background:var(--dswba-card-strong)}
-.dswba-unified-workbuddy .dsm-workbuddy-pool-row{padding:12px 14px;border-top-color:var(--dswba-border-soft)}
+.dswba-unified-workbuddy .dsm-workbuddy-pool-members-head{padding:8px 10px;background:var(--dswba-card-strong)}
+.dswba-unified-workbuddy .dsm-workbuddy-pool-row{padding:8px 10px;border-top-color:var(--dswba-border-soft)}
 .dswba-unified-workbuddy .dsm-workbuddy-pool-current-badge,.dswba-unified-workbuddy .dsm-workbuddy-pool-modebar-state,.dswba-unified-workbuddy .dsm-workbuddy-pool-benefit-tag{border-radius:999px;border-color:var(--dswba-border);background:var(--dswba-card-strong);color:var(--dswba-sub)}
 .dswba-unified-workbuddy .dsm-workbuddy-pool-tools{border-color:var(--dswba-border);border-radius:12px;background:var(--dswba-card)}
 .dswba-unified-workbuddy .dsm-workbuddy-pool-log{border-color:var(--dswba-border);border-radius:12px;background:var(--dswba-card)}
 .dswba-unified-workbuddy .dsm-workbuddy-pool-log-head{background:var(--dswba-card-strong);border-bottom-color:var(--dswba-border-soft)}
 .dswba-unified-workbuddy .dsm-workbuddy-pool-conflict{border-color:var(--dswba-amber);border-radius:12px;background:rgba(217,119,6,.08)}
-.dswba-unified-workbuddy .dsm-workbuddy-pool-save-bar{margin-top:10px;padding:10px 12px;border:1px solid var(--dswba-border);border-radius:12px;background:var(--dswba-card-strong)}
+.dswba-unified-workbuddy .dsm-workbuddy-pool-save-bar{margin-top:8px;padding:8px 10px;border:1px solid var(--dswba-border);border-radius:10px;background:var(--dswba-card-strong)}
 /* 模型子页：目录卡片、倍率 badge、保存栏 */
-.dswba-unified-workbuddy .dsm-workbuddy-models,.dswba-unified-workbuddy .dsm-workbuddy-model-list{border-color:var(--dswba-border);border-radius:13px;background:var(--dswba-card)}
-.dswba-unified-workbuddy .dsm-workbuddy-model{padding:12px 14px;gap:10px;border:1px solid var(--dswba-border-soft);border-radius:12px;background:var(--dswba-card)}
-.dswba-unified-workbuddy .dsm-workbuddy-model-disabled,.dswba-unified-workbuddy .dsm-workbuddy-model-off{opacity:.6;border-radius:12px}
-.dswba-unified-workbuddy .dsm-workbuddy-model-meta-tag,.dswba-unified-workbuddy .dsm-workbuddy-model-probe-result{border-radius:999px;border-color:var(--dswba-border);background:var(--dswba-card-strong);color:var(--dswba-sub)}
+/* 一张模型卡压成两行：上行「勾选+名称 / 图片·关闭思考·窗口」，下行「上下文·输出·强度 / 测试·测速」。
+   两行都在同一张两列网格里对齐，名称列 minmax(0,1fr) 负责截断长模型名，
+   控件列 auto 负责不被挤压；极窄列由下面的 @container 退回单列，避免互相遮挡。 */
+.dswba-unified-workbuddy .dsm-workbuddy-models,.dswba-unified-workbuddy .dsm-workbuddy-model-list{border-color:var(--dswba-border);border-radius:10px;background:var(--dswba-card);container-type:inline-size}
+.dswba-unified-workbuddy .dsm-workbuddy-usage .dsm-workbuddy-models{gap:6px;padding-top:6px}
+.dswba-unified-workbuddy .dsm-workbuddy-model{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto auto;column-gap:8px;row-gap:3px;align-items:center;padding:6px 10px;border:1px solid var(--dswba-border-soft);border-radius:8px;background:var(--dswba-card)}
+.dswba-unified-workbuddy .dsm-workbuddy-model-head,.dswba-unified-workbuddy .dsm-workbuddy-model-details{display:contents}
+.dswba-unified-workbuddy .dsm-workbuddy-model-enabled{grid-column:1;grid-row:1;gap:6px;flex:0 1 auto;min-width:0}
+.dswba-unified-workbuddy .dsm-workbuddy-model-controls{grid-column:2;grid-row:1;justify-content:flex-end;gap:7px;flex:none;max-width:100%}
+.dswba-unified-workbuddy .dsm-workbuddy-model-meta{grid-column:1;grid-row:2;gap:2px 8px;padding-inline-start:20px;min-width:0;font-size:11px;line-height:15px}
+.dswba-unified-workbuddy .dsm-workbuddy-model-actions-buttons{grid-column:2;grid-row:2;gap:6px;flex-wrap:wrap;margin-left:0;justify-content:flex-end}
+.dswba-unified-workbuddy .dsm-workbuddy-model-probe-result{grid-column:1 / -1;padding:2px 8px;border-radius:999px;border-color:var(--dswba-border);background:var(--dswba-card-strong);color:var(--dswba-sub);font-size:11px;line-height:15px}
+.dswba-unified-workbuddy .dsm-workbuddy-model-name{font-size:12.5px;line-height:18px;gap:5px}
+.dswba-unified-workbuddy .dsm-workbuddy-model-image,.dswba-unified-workbuddy .dsm-workbuddy-model-off{font-size:11px;line-height:16px;gap:4px}
+.dswba-unified-workbuddy .dsm-workbuddy-model select.dsm-workbuddy-context-budget,.dswba-unified-workbuddy .dsm-workbuddy-model select.dsm-workbuddy-model-effort-select{min-height:22px;padding:1px 6px;border-radius:6px;font-size:11px;line-height:15px}
+.dswba-unified-workbuddy .dsm-workbuddy-model-effort-select{max-width:140px}
+.dswba-unified-workbuddy .dsm-workbuddy-model-probe{padding:2px 8px;min-height:24px;font-size:11px;line-height:16px;border-radius:7px}
+.dswba-unified-workbuddy .dsm-workbuddy-model-disabled,.dswba-unified-workbuddy .dsm-workbuddy-model-off{opacity:.6;border-radius:8px}
+.dswba-unified-workbuddy .dsm-workbuddy-model-meta-tag{border-radius:999px;border-color:var(--dswba-border);background:var(--dswba-card-strong);color:var(--dswba-sub)}
+@container (max-width:430px){
+  .dswba-unified-workbuddy .dsm-workbuddy-model{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto auto auto;row-gap:3px}
+  .dswba-unified-workbuddy .dsm-workbuddy-model-enabled,.dswba-unified-workbuddy .dsm-workbuddy-model-controls,
+  .dswba-unified-workbuddy .dsm-workbuddy-model-meta,.dswba-unified-workbuddy .dsm-workbuddy-model-actions-buttons{grid-column:1}
+  .dswba-unified-workbuddy .dsm-workbuddy-model-enabled{grid-row:1}
+  .dswba-unified-workbuddy .dsm-workbuddy-model-controls{grid-row:2;justify-content:flex-start}
+  .dswba-unified-workbuddy .dsm-workbuddy-model-meta{grid-row:3;padding-inline-start:20px}
+  .dswba-unified-workbuddy .dsm-workbuddy-model-actions-buttons{grid-row:4;justify-content:flex-end}
+}
 .dswba-unified-workbuddy .dsm-workbuddy-model-probe-result-ok{color:var(--dswba-green)}
 .dswba-unified-workbuddy .dsm-workbuddy-model-probe-result-bad{color:var(--dswba-red)}
 .dswba-unified-workbuddy .dsm-workbuddy-model-probe-result-warn{color:var(--dswba-amber)}
 .dswba-unified-workbuddy .dsm-workbuddy-model-capability-note{color:var(--dswba-sub);font-size:12px}
 /* 底部操作栏（截图「鼓励一下 ★ / 放弃修改 / 保存」） */
-.dswba-unified-workbuddy .dsm-workbuddy-model-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:12px 0 16px;padding:12px 14px;border:1px solid var(--dswba-border);border-radius:12px;background:var(--dswba-card)}
+.dswba-unified-workbuddy .dsm-workbuddy-model-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:8px 0 4px;padding:8px 10px;border:1px solid var(--dswba-border);border-radius:10px;background:var(--dswba-card)}
 .dswba-unified-workbuddy .dsm-workbuddy-usage-cheer{color:var(--dswba-brand);font-size:13px;font-weight:550;text-decoration:none}
 .dswba-unified-cheer-card .dsm-workbuddy-usage-cheer{color:var(--dswba-brand);font-size:13px;font-weight:550;text-decoration:none}
 .dswba-unified-cheer-card .dsm-workbuddy-usage-cheer:hover{text-decoration:underline}
 .dswba-unified-workbuddy .dsm-workbuddy-usage-cheer:hover{text-decoration:underline}
 .dswba-unified-workbuddy .dsm-workbuddy-model-actions-buttons{display:flex;gap:8px;flex-wrap:wrap;margin-left:auto}
 .dswba-unified-workbuddy .dsm-workbuddy-model-save-error{color:var(--dswba-red);font-size:12px}
-/* 能力子页 */
-.dswba-unified-workbuddy .dsm-workbuddy-prefs{gap:10px;padding:0}
-.dswba-unified-workbuddy .dsm-workbuddy-pref{padding:12px 14px;border:1px solid var(--dswba-border-soft);border-radius:12px;background:var(--dswba-card)}
+/* 独立页面上的紧凑偏好块（统一设置页已迁到「通用设置」） */
+.dswba-unified-workbuddy .dsm-workbuddy-preferences{margin-top:8px}
+.dswba-unified-workbuddy .dsm-workbuddy-prefs{gap:8px;padding:0}
+.dswba-unified-workbuddy .dsm-workbuddy-pref{padding:8px 10px;border:1px solid var(--dswba-border-soft);border-radius:10px;background:var(--dswba-card)}
 .dswba-unified-workbuddy .dsm-workbuddy-pref-hint{color:var(--dswba-sub)}
-.dswba-unified-workbuddy .dsm-workbuddy-cnbase,.dswba-unified-workbuddy .dsm-workbuddy-upstream-pref{padding:12px 14px;border:1px solid var(--dswba-border-soft);border-radius:12px;background:var(--dswba-card)}
+.dswba-unified-workbuddy .dsm-workbuddy-cnbase,.dswba-unified-workbuddy .dsm-workbuddy-upstream-pref{padding:8px 10px;border:1px solid var(--dswba-border-soft);border-radius:10px;background:var(--dswba-card)}
 .dswba-unified-workbuddy input[type=checkbox]{accent-color:var(--dswba-brand)}
 /* 诊断与 SDK 子页 */
-.dswba-unified-workbuddy .dsm-workbuddy-diag{padding:12px 14px;border:1px solid var(--dswba-border);border-radius:13px;background:var(--dswba-card)}
-.dswba-unified-workbuddy .dsm-workbuddy-diag-row{padding:9px 0;border-top-color:var(--dswba-border-soft)}
+.dswba-unified-workbuddy .dsm-workbuddy-diag{padding:8px 10px;border:1px solid var(--dswba-border);border-radius:10px;background:var(--dswba-card)}
+.dswba-unified-workbuddy .dsm-workbuddy-diag-row{padding:6px 0;border-top-color:var(--dswba-border-soft)}
 .dswba-unified-workbuddy .dsm-workbuddy-diag-label{color:var(--dswba-sub)}
 .dswba-unified-workbuddy .dsm-workbuddy-diag-value{font-size:13px;font-weight:600}
 .dswba-unified-workbuddy .dsm-workbuddy-diag-bad{color:var(--dswba-red)}
-.dswba-unified-workbuddy .dsm-workbuddy-sdk-master{padding:12px 14px;border:1px solid var(--dswba-border);border-radius:13px;background:var(--dswba-card)}
+.dswba-unified-workbuddy .dsm-workbuddy-sdk-master{padding:8px 10px;border:1px solid var(--dswba-border);border-radius:10px;background:var(--dswba-card)}
 .dswba-unified-workbuddy .dsm-workbuddy-sdk-value{border:1px solid var(--dswba-border);border-radius:10px;background:var(--dswba-card-strong)}
 .dswba-unified-workbuddy .dsm-workbuddy-device-dialog{border:1px solid var(--dswba-border);border-radius:14px;background:var(--dswba-card-strong)}
 /* 统计子页（积分账本）：汇总格改为签到式信息卡 */
 .dswba-unified-workbuddy .dsm-workbuddy-ledger-summary{grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;border:0;border-radius:0;background:transparent}
-.dswba-unified-workbuddy .dsm-workbuddy-ledger-summary-cell{display:flex;flex-direction:column;gap:4px;padding:12px 14px;border:1px solid var(--dswba-border);border-radius:13px;background:var(--dswba-card)}
+.dswba-unified-workbuddy .dsm-workbuddy-ledger-summary-cell{display:flex;flex-direction:column;gap:4px;padding:8px 10px;border:1px solid var(--dswba-border);border-radius:10px;background:var(--dswba-card)}
 .dswba-unified-workbuddy .dsm-workbuddy-ledger-summary-cell::before{content:"";width:6px;height:6px;border-radius:999px;background:var(--dswba-brand)}
 .dswba-unified-workbuddy .dsm-workbuddy-ledger-summary-label{color:var(--dswba-sub);font-size:12px}
 .dswba-unified-workbuddy .dsm-workbuddy-ledger-summary-value{font-size:21px;font-weight:680;line-height:1.3}

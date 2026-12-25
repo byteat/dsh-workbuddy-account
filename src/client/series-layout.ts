@@ -116,9 +116,9 @@ ${u} ${p}-pool-set-copy span{font-size:12px;line-height:18px}
 }
 ${u} ${p}-models-title{font-size:13px;line-height:18px;font-weight:600}
 ${u} ${p}-model-list{border-radius:12px}
-${u} ${p}-model{padding:12px 14px;gap:8px}
-${u} ${p}-model-name{font-size:13px;line-height:20px}
-${u} ${p}-model-actions,${u} ${p}-pool-save-row{gap:12px;padding-top:12px}
+${u} ${p}-model{padding:6px 10px;gap:4px}
+${u} ${p}-model-name{font-size:12.5px;line-height:18px}
+${u} ${p}-model-actions,${u} ${p}-pool-save-row{gap:8px;padding-top:8px}
 /* 保存栏以整个账号池为粘附范围，避免被更多设置的短父级截住。 */
 ${u} ${p}-pool-settings-wrap{display:contents}
 ${u} ${saveBar}{position:sticky;bottom:0;z-index:2;isolation:isolate;padding-bottom:12px;background:var(--dsw-alias-bg-layer-3,#202126)}
@@ -126,8 +126,8 @@ ${u} ${saveBar}{position:sticky;bottom:0;z-index:2;isolation:isolate;padding-bot
 ${p}-page ${saveBar}{bottom:-48px}
 ${p}-page ${saveBar}[data-save-stuck="true"]{margin-inline:-20px;padding-inline:20px;border-top:1px solid var(--dsw-alias-border-l2,#777);border-bottom:1px solid var(--dsw-alias-border-l2,#777);border-radius:0;box-shadow:0 -3px 6px rgba(0,0,0,.06)}
 
-${u} #dsm-${plugin}-panel-capabilities:not([hidden]){display:flex;flex-direction:column;gap:14px}
-${u} ${p}-prefs{gap:14px;padding:0}
+${u} ${p}-preferences{display:flex;flex-direction:column;gap:10px;margin-top:8px}
+${u} ${p}-prefs{gap:10px;padding:0}
 ${u} ${p}-pref{font-size:13px;line-height:18px;gap:10px}
 ${u} ${p}-pref-hint{font-size:12px;line-height:18px}
 ${u} ${p}-draw-image{margin:0;gap:10px;font-size:13px;line-height:18px}

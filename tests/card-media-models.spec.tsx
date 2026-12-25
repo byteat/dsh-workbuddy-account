@@ -40,7 +40,7 @@ function usageOf(region: string): Record<string, unknown> {
 }
 
 /**
- * Mount the card with the Capabilities tab open.
+ * Mount the card with its accounts panel (and compact preference block) open.
  *
  * `roster` answers the media route; everything else gets the usage body. The
  * region tab is clicked FIRST because the card remembers the last region tab
@@ -60,9 +60,6 @@ async function renderCapabilities(
   if (cnTab !== undefined && !cnTab.classList.contains('dsm-workbuddy-tab-active')) {
     await m.click(cnTab)
   }
-  const capabilities = m.container.querySelector<HTMLElement>('[id="dsm-workbuddy-tab-capabilities"]')
-  if (capabilities === null) throw new Error('capabilities tab missing')
-  await m.click(capabilities)
   await m.settle()
   return { container: m.container as HTMLElement, calls, m }
 }
@@ -73,7 +70,7 @@ const mediaCalls = <T extends { url: string }>(calls: T[]): T[] =>
 const rows = (container: HTMLElement): Element[] =>
   Array.from(container.querySelectorAll('.dsm-workbuddy-media-row'))
 
-describe('the media roster in the Capabilities tab', () => {
+describe('the media roster in the standalone preference block', () => {
   it('reads the roster once for the active region, and not before the panel is opened', async () => {
     // Eager would be wrong: the usage fetch already runs for BOTH regions on
     // open, so reading the roster for a region nobody is looking at would spend

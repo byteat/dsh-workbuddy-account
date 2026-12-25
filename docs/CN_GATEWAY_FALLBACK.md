@@ -73,7 +73,7 @@ failover 列表（`~/.workbuddy/failover.json` 的 `trustedOrigins`），其中�
 
 | 入口 | 读什么 | 谁用 |
 | --- | --- | --- |
-| 卡片「能力」栏的输入框 | `regions.cn.cnBase` | 用户 |
+| 「通用设置」里的「CN 网关主机」输入框 | `regions.cn.cnBase` | 用户 |
 | 每一条 CN 请求 | 同上，**每次现读** | 运行中的插件 |
 | `doctor` | `WORKBUDDY_CN_BASE` 环境变量 | CLI |
 

@@ -19,8 +19,9 @@
  *              reader did not come from — the shell's close button is the way
  *              out. It is also the affordance most likely to be restored by
  *              copy-paste from the `page` branch.
- *   NO `<li>`  A list item inside the panel's content column is invalid markup
- *              and inherits card spacing from a list context that is not there.
+ *   NO `<li>` SHELL  A list item wrapping the whole card inside the panel's
+ *                   content column is invalid markup; the media roster's own
+ *                   `<ul><li>` rows are real list items and are allowed.
  *   SAME DATA  The section renders the same sub-tabs and the same account table
  *              as the other two surfaces. A behaviour that only exists on one
  *              surface is a behaviour two thirds of users never get.
@@ -70,7 +71,8 @@ describe('settings surface: chrome belongs to the shell', () => {
 
   it('renders no `<li>` shell, because it is not a list item here', async () => {
     const m = await mountSurface('settings')
-    expect(m.container.querySelector('li')).toBeNull()
+    expect(m.container.querySelector(':scope > li')).toBeNull()
+    expect(m.container.querySelector('li:not(.dsm-workbuddy-media-row)')).toBeNull()
     // ...but the panel did render, so this is not passing on an empty tree.
     expect(m.container.querySelector('.dsm-workbuddy-settings')).not.toBeNull()
   })

@@ -315,10 +315,10 @@ describe('one model is expressed as two lines', () => {
 
   it('indents line 2 under the name, and lets line 1 start at the checkbox', async () => {
     // A stylesheet contract, because alignment cannot be observed in jsdom.
-    // 22px = the checkbox's own box + the 8px gap before the name, so the two
-    // lines read as one block.
+    // 20px = the checkbox's own box + the 6px gap before the name in the compact
+    // row, so the two lines read as one block.
     const details = /\.dsm-workbuddy-model-details\{([^}]*)\}/.exec(WORKBUDDY_CARD_CSS)?.[1] ?? ''
-    expect(details).toContain('padding-inline-start:22px')
+    expect(details).toContain('padding-inline-start:20px')
     // Line 1 opens with the checkbox, so it must NOT be indented.
     const head = /\.dsm-workbuddy-model-head\{([^}]*)\}/.exec(WORKBUDDY_CARD_CSS)?.[1] ?? ''
     expect(head).not.toContain('padding-inline-start')

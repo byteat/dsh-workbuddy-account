@@ -83,14 +83,8 @@ async function render(
     await m.click(globalTab)
     await m.settle()
   }
-  // Capabilities is where the media roster and both tool switches live. The tab
-  // must be clicked before its lazy roster fetch runs, so the picker has a
-  // catalog to render its options from.
-  const tab = m.container.querySelector('#dsm-workbuddy-tab-capabilities')
-  if (tab === null) {
-    throw new Error(`capabilities tab missing; ids=${Array.from(m.container.querySelectorAll('[id]')).map(el => el.id).join(',')}`)
-  }
-  await m.click(tab)
+  // The media roster and both tool switches live in the compact preference block
+  // at the foot of the accounts panel; its lazy roster fetch runs on open.
   await m.settle()
   await m.settle()
   return m

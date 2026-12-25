@@ -16,8 +16,11 @@
  */
 
 import { createElement as h } from 'react'
+import { useState } from 'react'
 import { HoverCard } from './HoverCard.tsx'
+import { IconStylePreference } from './plugin-icon.tsx'
 import {
+  channelRejectContinueOf,
   cliBridgeEnabledOf,
   pollIntervalMsOf,
   sidebarPanelEnabledOf,
@@ -26,6 +29,7 @@ import {
   writeCliBridgeEnabled,
   writePollIntervalMs,
   writePoolPreferences,
+  writeRegionCnBase,
   writeRegionCreditsShown,
   writeRegionImageToolEnabled,
   writeRegionNewModelsShown,
@@ -37,13 +41,16 @@ import {
 import type { WorkBuddyAccountScope, UpstreamSwitchField } from './account-selection.ts'
 import { C, selectStyle, subStyle } from './GlobalCheckinPanel.tsx'
 import { PROBE_INPUT_TOKEN_CHOICES } from '../probe.ts'
+import { resolveCnGateway } from '../cn-gateway.ts'
 import {
   WORKBUDDY_POLL_INTERVALS_MS,
   nextRegionCreditsShown,
   nextRegionImageToolEnabled,
   nextRegionNewModelsShown,
+  nextRegionCnBase,
   regionImageToolEnabledOf,
   regionNewModelsShownOf,
+  regionCnBaseOf,
   regionsMapOf,
 } from '../status-paths.ts'
 import type { WorkBuddyWebRegion } from '../status-paths.ts'
@@ -93,6 +100,45 @@ export function GeneralSettings(props: GeneralSettingsProps) {
   const config = settingsScope?.getSnapshot().value
   const disabled = busy || loading || settingsScope === undefined
   const settings = (checkinState && checkinState.settings) || { autoCheckin: true, checkinHour: 8, retryMinutes: 30 }
+  // CN 网关主机是草稿：逐字写盘会把打到一半的主机名变成生效值，且 Host 只会静默
+  // 回落到内置网关；因此这里本地校验后由明确的「保存」按钮一次写入。
+  const [cnBaseDraft, setCnBaseDraft] = useState<string | undefined>(undefined)
+  const [cnBaseSaving, setCnBaseSaving] = useState(false)
+  const [cnBaseError, setCnBaseError] = useState<string | undefined>(undefined)
+  const [cnBaseNotice, setCnBaseNotice] = useState<string | undefined>(undefined)
+  const cnBaseSaved = regionCnBaseOf(config, 'cn')
+  const cnBaseDraftValue = cnBaseDraft ?? cnBaseSaved
+  const cnBaseDirty = cnBaseDraft !== undefined && cnBaseDraft.trim() !== cnBaseSaved.trim()
+  const saveCnBase = async (): Promise<void> => {
+    if (settingsScope === undefined || cnBaseSaving) return
+    const resolved = resolveCnGateway(cnBaseDraftValue)
+    if (!resolved.ok) {
+      setCnBaseError(
+        resolved.reason === 'malformed'
+          ? t('row.cnBaseInvalidMalformed')
+          : resolved.reason === 'insecure' ? t('row.cnBaseInvalidInsecure') : t('row.cnBaseInvalidHost'),
+      )
+      return
+    }
+    setCnBaseSaving(true)
+    setCnBaseError(undefined)
+    try {
+      const next = resolved.overridden ? resolved.base : ''
+      await writeRegionCnBase(
+        settingsScope,
+        'cn',
+        next,
+        nextRegionCnBase(settingsScope.getSnapshot().value, 'cn', next),
+      )
+      setCnBaseDraft(undefined)
+      setCnBaseNotice(t(next === '' ? 'row.cnBaseCleared' : 'row.cnBaseSaved'))
+      onChanged()
+    } catch (error: unknown) {
+      setCnBaseError(error instanceof Error ? error.message : t('row.requestFailed'))
+    } finally {
+      setCnBaseSaving(false)
+    }
+  }
 
   const commit = async (run: () => Promise<void>): Promise<void> => {
     if (settingsScope === undefined || disabled) return
@@ -128,8 +174,8 @@ export function GeneralSettings(props: GeneralSettingsProps) {
       className: 'dswba-unified-general-row',
       'data-setting': key,
       style: inline
-        ? { display: 'flex', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8, padding: '6px 0', borderTop: `1px solid ${C.borderSoft}` }
-        : { display: 'flex', flexDirection: 'column', gap: 6, padding: '8px 0', borderTop: `1px solid ${C.borderSoft}` },
+        ? { display: 'flex', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8, padding: '4px 0', borderTop: `1px solid ${C.borderSoft}` }
+        : { display: 'flex', flexDirection: 'column', gap: 4, padding: '5px 0', borderTop: `1px solid ${C.borderSoft}` },
     },
       h('div', { style: inline ? { flex: '1 1 170px', minWidth: 0 } : undefined },
         tip === undefined
@@ -207,6 +253,7 @@ export function GeneralSettings(props: GeneralSettingsProps) {
       toggle(t('row.keepPromptLastLabel'), upstreamSwitchOf(config, 'keepPromptLast'), next => void commit(() => writeUpstreamSwitch(settingsScope!, 'keepPromptLast', next)), 'keepPromptLast', t('row.keepPromptLastHint')),
       toggle(t('row.sessionTitleLabel'), sessionTitleOf(config).enabled, next => void commit(() => writeUpstreamSwitch(settingsScope!, 'sessionTitle', { ...sessionTitleOf(settingsScope!.getSnapshot().value), enabled: next })), 'sessionTitle', t('row.sessionTitleHint')),
       toggle(t('row.dropAllThinkingLabel'), upstreamSwitchOf(config, 'dropAllThinking'), next => void commit(() => writeUpstreamSwitch(settingsScope!, 'dropAllThinking', next)), 'dropAllThinking', t('row.dropAllThinkingHint')),
+      toggle(t('row.channelRejectContinueLabel'), channelRejectContinueOf(config).enabled, next => void commit(() => writeUpstreamSwitch(settingsScope!, 'channelRejectContinue', next)), 'channelRejectContinue', t('row.channelRejectContinueHint')),
     ]),
     row('pollInterval', t('row.pollIntervalLabel'), t('row.pollIntervalHint'), [
       h('select', {
@@ -294,6 +341,50 @@ export function GeneralSettings(props: GeneralSettingsProps) {
           },
         }),
       )), '', true),
+    // CN 网关主机只对国内区有意义（国际区令牌与品牌域名绑定），因此只给国内版一行。
+    row('cnBase', t('row.cnBaseLabel'), t('row.cnBaseHint'), [
+      h('div', { key: 'cnBase', className: 'dsm-workbuddy-cnbase' },
+        h('input', {
+          type: 'url',
+          className: 'dsm-workbuddy-cnbase-input',
+          value: cnBaseDraftValue,
+          placeholder: t('row.cnBasePlaceholder'),
+          disabled: disabled || cnBaseSaving,
+          spellCheck: false,
+          autoComplete: 'off',
+          'aria-label': t('row.cnBaseLabel'),
+          onChange: (event: { currentTarget: { value: string } }) => {
+            setCnBaseDraft(event.currentTarget.value)
+            setCnBaseError(undefined)
+            setCnBaseNotice(undefined)
+          },
+        }),
+        cnBaseError === undefined && cnBaseNotice !== undefined
+          ? h('span', { className: 'dsm-workbuddy-cnbase-notice', role: 'status' }, cnBaseNotice)
+          : null,
+        cnBaseDirty
+          ? h('span', { className: 'dsm-workbuddy-cnbase-actions' },
+              h('button', {
+                type: 'button',
+                className: 'dsm-btn dsm-btn-outline dsm-workbuddy-pool-small-btn',
+                disabled: cnBaseSaving,
+                onClick: () => { setCnBaseDraft(undefined); setCnBaseError(undefined); setCnBaseNotice(undefined) },
+              }, t('row.poolDiscard')),
+              h('button', {
+                type: 'button',
+                className: 'dsm-btn dsm-btn-primary dsm-workbuddy-pool-small-btn',
+                disabled: cnBaseSaving,
+                onClick: () => { void saveCnBase() },
+              }, cnBaseSaving ? t('row.poolSaving') : t('row.poolSaved')),
+            )
+          : null,
+        cnBaseError === undefined ? null : h('span', { className: 'dsm-workbuddy-cnbase-error', role: 'alert' }, cnBaseError),
+      ),
+    ], '', true),
+    // IconStylePreference 自带标题与说明，这里只给它一行容器，不重复渲染标签。
+    row('iconStyle', '', '', [
+      h(IconStylePreference, { key: 'iconStyle', t: t as never }),
+    ]),
   ]
 
   return h(
