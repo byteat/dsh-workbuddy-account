@@ -1458,18 +1458,13 @@ export function AccountPool(props: AccountPoolProps): ReturnType<typeof h> | nul
     : currentAccount.accountName === '' ? t('row.accountUnnamed') : currentAccount.accountName
 
   /**
-   * The manual-mode picker: shown ONLY with the pool off, and it is the whole of
-   * "manual mode" — with the pool off nothing else chooses who is billed.
-   *
-   * It lives in the HEAD line, sharing one slot with the 「current: X」 badge,
-   * instead of in a row of its own further down. That row said the same account
-   * name for the third time on one screen (badge, picker, member row), and the
-   * repetition is what made the page read as generated rather than designed.
-   * The two states are the two halves of one question — "who serves?" — so they
-   * get one place to answer it: a picker when the answer is yours, a badge when
-   * the pool decides.
+   * The manual-mode picker: CN-only. The international gateway has no settings
+   * surface in this build, so offering "使用哪个账号" there would be a dead
+   * control; domestic users still get manual selection when the pool is off.
+   * It sits in the HEAD line rather than a row of its own to avoid repeating
+   * the same account name a third time on one screen.
    */
-  const manualPicker = !poolRunning && onSelectAccount !== undefined && pool.accounts.length > 0
+  const manualPicker = region === 'cn' && !poolRunning && onSelectAccount !== undefined && pool.accounts.length > 0
     ? h('label', { className: 'dsm-workbuddy-pool-head-pick' },
         h('span', { className: 'dsm-workbuddy-pool-head-pick-label' }, t('row.poolManualAccountLabel')),
         h('select', {

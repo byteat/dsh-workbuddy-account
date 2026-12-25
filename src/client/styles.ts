@@ -93,7 +93,8 @@ export const WORKBUDDY_CARD_CSS = `
 /* 区域名、当前使用徽标与开关共处一行：开关 margin-left:auto 靠右，
    徽标 min-width:0 + 省略号吸收长账号名，不换行、不越界、不压开关。 */
 .dsm-workbuddy-tab-row{display:flex;align-items:center;gap:4px;min-width:0;width:100%}
-.dsm-workbuddy-tab-row span[class~="dsm-workbuddy-pool-current-badge"]{flex:1 1 auto;min-width:0;margin-left:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;overflow-wrap:normal;max-width:100%}
+/* 徽标收窄且 pointer-events:none：只承载文字，绝不拦截区域按钮/开关点击。 */
+.dsm-workbuddy-tab-row span[class~="dsm-workbuddy-pool-current-badge"]{box-sizing:border-box;flex:0 1 auto;min-width:0;margin-left:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;overflow-wrap:normal;max-width:96px;pointer-events:none}
 .dsm-workbuddy-tab-cell:hover{border-color:var(--dsw-alias-label-dimmed,#777)}
 .dsm-workbuddy-tab-cell:has(.dsm-workbuddy-tab-active){border-color:var(--dsw-alias-brand-primary,#5686fe);background:var(--dsw-alias-bg-layer-2,#232529)}
 .dsm-workbuddy-tab{appearance:none;font:inherit;cursor:pointer;flex:0 0 auto;min-width:0;border:0;border-radius:7px;padding:0;color:var(--dsw-alias-label-tertiary,#999);font-size:13px;font-weight:600;line-height:20px;text-align:left;background:transparent;transition:color .15s;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -1909,16 +1910,24 @@ export const WORKBUDDY_CARD_CSS = `
 .dswba-unified-workbuddy .dswba-unified-settings-card [data-setting=sharedSwitches]>.dswba-unified-general-controls{
   display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 12px;align-items:center;width:100%;
 }
-/* 分区设置每一行都用两列承载「国内版」「国际版」控件，跨行横向落点一致。 */
+/* 分区设置每行一行三列：标题 + 国内版 + 国际版，行高紧贴 28px 控件，
+   不再把标题独占第一行、控件挤到第二行而浪费整半行空白。 */
 .dswba-unified-workbuddy .dswba-unified-regional .dswba-unified-general-row.dswba-unified-card-row-inline{
-  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 12px;align-items:center;
+  display:grid;grid-template-columns:minmax(104px,auto) minmax(0,1fr) minmax(0,1fr);gap:4px 8px;align-items:center;
 }
-.dswba-unified-workbuddy .dswba-unified-regional .dswba-unified-general-row.dswba-unified-card-row-inline>.dswba-unified-card-row-copy{grid-column:1 / -1;flex:none}
+/* CN 专属行只有一列控件，不制造多余的空列。 */
+.dswba-unified-workbuddy .dswba-unified-regional .dswba-unified-general-row.dswba-unified-card-row-inline:not(:has(.dswba-unified-general-region-global)){
+  grid-template-columns:minmax(104px,auto) minmax(0,1fr);
+}
+.dswba-unified-workbuddy .dswba-unified-regional .dswba-unified-general-row.dswba-unified-card-row-inline>.dswba-unified-card-row-copy{flex:none}
 .dswba-unified-workbuddy .dswba-unified-regional .dswba-unified-general-row.dswba-unified-card-row-inline>.dswba-unified-general-controls{display:contents}
 .dswba-unified-workbuddy .dswba-unified-regional .dswba-unified-general-row.dswba-unified-card-row-inline>.dswba-unified-general-controls>.dswba-unified-general-region{min-width:0;max-width:100%}
+.dswba-unified-workbuddy .dswba-unified-regional [data-setting=creditReadout] .dswba-unified-general-region{gap:4px}
+.dswba-unified-workbuddy .dswba-unified-regional [data-setting=creditReadout] .dsm-workbuddy-credit-position{flex:0 1 72px;max-width:72px;padding:2px 4px}
 @container (max-width: 430px){
   .dswba-unified-workbuddy .dswba-unified-settings-card [data-setting=sharedSwitches]>.dswba-unified-general-controls,
-  .dswba-unified-workbuddy .dswba-unified-regional .dswba-unified-general-row.dswba-unified-card-row-inline{grid-template-columns:minmax(0,1fr)}
+  .dswba-unified-workbuddy .dswba-unified-regional .dswba-unified-general-row.dswba-unified-card-row-inline{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .dswba-unified-workbuddy .dswba-unified-regional .dswba-unified-general-row.dswba-unified-card-row-inline>.dswba-unified-card-row-copy{grid-column:1 / -1}
 }
 .dswba-unified-workbuddy .dsm-workbuddy-pool-conflict{border-color:var(--dswba-amber);border-radius:12px;background:rgba(217,119,6,.08)}
 .dswba-unified-workbuddy .dsm-workbuddy-pool-save-bar{margin-top:8px;padding:8px 10px;border:1px solid var(--dswba-border);border-radius:10px;background:var(--dswba-card-strong)}

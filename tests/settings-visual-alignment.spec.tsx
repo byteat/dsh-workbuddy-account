@@ -15,7 +15,9 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { UnifiedSettingsPanel } from '../src/client/UnifiedSettingsPanel.tsx'
+import { AccountPool } from '../src/client/AccountPool.tsx'
 import { WORKBUDDY_CARD_CSS } from '../src/client/styles.ts'
+import { en, zh } from '../src/client/locales.ts'
 import { fakeScope, mount, stubFetch, t } from './pool-render-helpers.tsx'
 
 afterEach(() => { vi.unstubAllGlobals() })
@@ -113,5 +115,62 @@ describe('settings visual alignment', () => {
     expect(css).toContain('.dswba-unified-regional .dswba-unified-general-row.dswba-unified-card-row-inline{')
     expect(css).toContain('grid-template-columns:repeat(2,minmax(0,1fr))')
     expect(css).toContain('>.dswba-unified-general-controls{display:contents}')
+  })
+
+  it('renders the single-row three-column compact regional grid', () => {
+    const css = WORKBUDDY_CARD_CSS
+    const at = css.indexOf('.dswba-unified-workbuddy .dswba-unified-regional .dswba-unified-general-row.dswba-unified-card-row-inline{')
+    expect(at).toBeGreaterThanOrEqual(0)
+    const rule = css.slice(at, css.indexOf('}', at) + 1)
+    expect(rule).toContain('grid-template-columns:minmax(104px,auto) minmax(0,1fr) minmax(0,1fr)')
+    expect(rule).toContain('align-items:center')
+    expect(css).toContain('.dswba-unified-regional .dswba-unified-general-row.dswba-unified-card-row-inline:not(:has(.dswba-unified-general-region-global))')
+  })
+
+  it('caps the 当前使用 badge width and never intercepts clicks', () => {
+    const css = WORKBUDDY_CARD_CSS
+    const at = css.indexOf('.dsm-workbuddy-tab-row span[class~="dsm-workbuddy-pool-current-badge"]{')
+    expect(at).toBeGreaterThanOrEqual(0)
+    const rule = css.slice(at, css.indexOf('}', at) + 1)
+    expect(rule).toContain('max-width:96px')
+    expect(rule).toContain('flex:0 1 auto')
+    expect(rule).toContain('pointer-events:none')
+    expect(rule).toContain('text-overflow:ellipsis')
+  })
+
+  it('omits the "共用一套" wording from the header and auto check-in hints', () => {
+    for (const dict of [zh, en]) {
+      expect(dict['unified.autoCheckinHintGlobal']).not.toMatch(/共用一套|共用同一套|share one engine/i)
+      expect(dict['unified.headerSubtitle']).not.toMatch(/共用一套|共用同一套|share one engine/i)
+    }
+  })
+
+  it('shows the manual account picker only for the domestic region', async () => {
+    stubFetch(() => ({ body: {} }))
+    const pool: any = {
+      enabled: false, autoCheckin: false, checkinSupported: true, targetModelSource: 'free',
+      targetModelId: '', memberAccountIds: [], effectiveMemberAccountIds: [],
+      catalog: [], accounts: [{ accountId: 'cn-1', accountName: '国内账号A', credits: 100, checkedInToday: false, member: true }],
+    }
+    const base = {
+      t, pool, active: pool, dirty: false, saving: false, siblingBusy: false,
+      saveError: undefined, staleNotice: undefined, settingsScope: fakeScope(),
+      onEdit: () => {}, onSave: () => {}, onDiscard: () => {},
+      onSelectAccount: () => {}, onRescan: () => {},
+    }
+    const cn = await mount(AccountPool as never, { ...base, region: 'cn' })
+    try {
+      expect(cn.text()).toContain('row.poolManualAccountLabel')
+      expect(cn.container.querySelectorAll('select.dsm-workbuddy-pool-account-select')).toHaveLength(1)
+    } finally {
+      await cn.unmount()
+    }
+    const global = await mount(AccountPool as never, { ...base, region: 'global' })
+    try {
+      expect(global.text()).not.toContain('row.poolManualAccountLabel')
+      expect(global.container.querySelector('select.dsm-workbuddy-pool-account-select')).toBeNull()
+    } finally {
+      await global.unmount()
+    }
   })
 })
