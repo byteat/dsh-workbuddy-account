@@ -8,6 +8,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { run } from '../src/bin.ts'
+import { seedPluginVaultAccount } from './plugin-vault-seed.ts'
 import { cnGatewayProbeHint, probeCnGateways, type CnGatewayProbeEntry } from '../src/cn-gateway-probe.ts'
 import { WorkBuddyUpstreamError } from '../src/upstream.ts'
 import type { WorkBuddyCredential } from '../src/auth.ts'
@@ -163,6 +164,7 @@ async function signInCn(): Promise<void> {
     },
   }), 'utf8')
   process.env.WORKBUDDY_AUTH_FILE = authFile
+  await seedPluginVaultAccount({ region: 'cn', uid: 'uid-cli', uin: '100000000001', nickname: 'Fixture', accessToken: 'token-fixture', refreshToken: 'refresh-fixture', expiresAtMs: Date.now() + 10 * DAY, domain: 'www.codebuddy.cn' })
 }
 
 /** The edge page an SNI-filtered or refused gateway answers. */

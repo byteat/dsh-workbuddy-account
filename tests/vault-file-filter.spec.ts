@@ -113,6 +113,7 @@ describe('the dismissal list is not a credential', () => {
     const id = createHash('sha256').update('workbuddy\0' + '100').digest('hex').slice(0, 24)
     await writeFile(join(vaultDir, `${id}.json`), JSON.stringify({
       version: 1,
+      owner: 'plugin',
       auth: {
         accessToken: 'tok',
         refreshToken: 'ref',

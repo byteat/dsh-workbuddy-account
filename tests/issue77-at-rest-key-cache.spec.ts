@@ -155,6 +155,17 @@ describe('issue #77: the at-rest key lookup is not repeated per file', () => {
     }))
   }
 
+  async function storeSeed(uid: string): Promise<void> {
+    const { seedPluginVaultAccount } = await import('./plugin-vault-seed.ts')
+    await seedPluginVaultAccount({
+      region: 'cn', vaultDir,
+      accessToken: `tok-${uid}`, refreshToken: `ref-${uid}`,
+      expiresAtMs: Date.now() + 10 * 86_400_000,
+      domain: 'www.codebuddy.cn',
+      uid, uin: `1000000000${uid === 'A' ? '1' : '2'}`, nickname: `User ${uid}`,
+    })
+  }
+
   /** A desktop auth file the plugin can read WITHOUT any key. */
   async function writePlain(uid: string): Promise<void> {
     const name = uid === 'A' ? 'workbuddy-desktop.info' : `workbuddy-desktop-${uid}.info`
@@ -221,7 +232,7 @@ describe('issue #77: the at-rest key lookup is not repeated per file', () => {
     expect(registryCalls.length).toBeGreaterThan(afterFirst)
   })
 
-  it('costs one discovery for a usage-shaped read cycle over 5 encrypted files', async () => {
+  it('diagnostics probe 5 encrypted files at one discovery cost per scan', async () => {
     actAsWindows()
     const { clearAtRestKeyCache } = await import('../src/at-rest.ts')
     const { WorkBuddyCredentialStore } = await import('../src/auth.ts')
@@ -237,8 +248,8 @@ describe('issue #77: the at-rest key lookup is not repeated per file', () => {
       authDirs: [authDir],
       vaultDir,
     })
-    await store.accounts()
-    // The scan RAN — it did not come back from a cached failure.
+    await store.diagnose()
+    // The probe RAN — it did not come back from a cached failure.
     expect(registryCalls.length).toBe(3)
     // The account list, the sign-in state and the current credential — what
     // the card's first paint asks. Before the fix the encrypted files each
@@ -247,6 +258,7 @@ describe('issue #77: the at-rest key lookup is not repeated per file', () => {
     await store.status()
     await store.current()
     await store.accounts()
+    await store.diagnose()
     expect(registryCalls.length).toBe(3)
   })
 
@@ -254,7 +266,7 @@ describe('issue #77: the at-rest key lookup is not repeated per file', () => {
     const { clearAtRestKeyCache } = await import('../src/at-rest.ts')
     const { WorkBuddyCredentialStore } = await import('../src/auth.ts')
     clearAtRestKeyCache()
-    await writePlain('A')
+    await storeSeed('A')
     const store = new WorkBuddyCredentialStore({
       refresh: async credential => credential,
       region: 'cn',
@@ -265,7 +277,7 @@ describe('issue #77: the at-rest key lookup is not repeated per file', () => {
     // A sign-in that lands behind the plugin's back is picked up by an explicit
     // re-detection: the finish-time window is a sharing window, never a TTL
     // that could show a stale list (see `invalidateScan`).
-    await writePlain('B')
+    await storeSeed('B')
     await store.clearDismissals()
     const names = (await store.accounts()).map(a => a.accountName).sort()
     expect(names).toEqual(['User A', 'User B'])

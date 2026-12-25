@@ -32,6 +32,7 @@ import { Context, Service } from '@deepseek-ai/cordis'
 import LlmRuntime from '@deepseek-ai/dsh-llm'
 import { afterEach, describe, expect, it } from 'vitest'
 import * as WorkBuddy from '../src/index.ts'
+import { seedPluginVaultAccount } from './plugin-vault-seed.ts'
 import {
   WORKBUDDY_MODELS_REFRESH_PATH,
   WORKBUDDY_USAGE_PATH,
@@ -79,7 +80,9 @@ class MemorySettings extends Service {
   }
 }
 
+const originalDshHome = process.env.DSH_HOME
 afterEach(async () => {
+  if (originalDshHome === undefined) delete process.env.DSH_HOME; else process.env.DSH_HOME = originalDshHome
   globalThis.fetch = realFetch
   await context?.fiber.dispose()
   context = undefined
@@ -91,6 +94,7 @@ afterEach(async () => {
 /** A global-region account on disk (the reporter's `personal_free_user` case). */
 async function globalRoot(): Promise<string> {
   const root = await mkdtemp(join(tmpdir(), 'wb-214-global-'))
+  process.env.DSH_HOME = root
   const dir = join(root, 'auth')
   await mkdir(dir, { recursive: true })
   await writeFile(join(dir, 'workbuddy-desktop-ai.info'), JSON.stringify({
@@ -101,6 +105,7 @@ async function globalRoot(): Promise<string> {
       refreshExpiresAt: Date.now() + 7 * 86_400_000,
     },
   }), 'utf8')
+  await seedPluginVaultAccount({ region: 'global', uid: 'uid-g', uin: '100000000009', nickname: 'Global', accessToken: 'token-global', refreshToken: 'refresh-global', domain: 'www.workbuddy.ai' })
   return join(dir, 'workbuddy-desktop-ai.info')
 }
 

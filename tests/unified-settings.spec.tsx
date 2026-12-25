@@ -90,6 +90,12 @@ function regionState(region: 'cn' | 'global', overrides: Record<string, unknown>
 
 async function mountUnified(scope = fakeScope(), options: { empty?: boolean, history?: { cn?: any[], global?: any[] }, noMembers?: boolean, allChecked?: boolean } = {}) {
   const calls: { url: string, init: any }[] = []
+  // Tracks the HOST's persisted history: clear-history empties it, and later
+  // `/state` polls read from it (catches a frontend-only fake clear).
+  const hostHistory: { cn: any[], global: any[] } = {
+    cn: [...(options.history?.cn ?? [])],
+    global: [...(options.history?.global ?? [])],
+  }
   vi.stubGlobal('fetch', vi.fn(async (url: any, init: any) => {
     const target = String(url)
     calls.push({ url: target, init })
@@ -102,9 +108,13 @@ async function mountUnified(scope = fakeScope(), options: { empty?: boolean, his
             summary: { total: 0, checkedIn: 0, pending: 0, failed: 0, todayCredits: 0, availableCredits: 0, availableCreditsKnown: 0 },
           })
         : regionState(region, {
-            ...options.history?.[region] === undefined ? {} : { history: options.history[region] },
+            history: hostHistory[region],
             ...options.allChecked === true ? { summary: { total: 2, checkedIn: 2, pending: 0, failed: 0, todayCredits: 100, availableCredits: 1000, availableCreditsKnown: 2 } } : {},
           })
+    } else if (target.includes('global-checkin/clear-history')) {
+      hostHistory.cn = []
+      hostHistory.global = []
+      body = { ok: true, states: { cn: regionState('cn', { history: [] }), global: regionState('global', { history: [] }) } }
     } else if (target.includes('global-checkin/refresh') || target.includes('global-checkin/checkin')) {
       const region = target.includes('region=cn') ? 'cn' : 'global'
       body = { ok: true, run: { summary: { ok: 1, failed: 0, claimed: 0, already: 1, skipped: 0, creditsGained: 0 } }, state: regionState(region) }
@@ -600,6 +610,117 @@ describe('the redesigned single settings page', () => {
     expect(rows).toHaveLength(2)
     expect(rows[0]?.textContent).toContain('unified.region.global')
     expect(rows[1]?.textContent).toContain('unified.region.cn')
+    await m.unmount()
+  })
+
+  it('E: places model discard/save in the models head row, keeps pool buttons in pool bar, and puts one cheer+author card last', async () => {
+    const scope = fakeScope({})
+    const { m } = await mountUnified(scope)
+
+    // (a) Model discard/save live inside `.dsm-workbuddy-models-head-actions`.
+    const headActions = m.container.querySelector('.dsm-workbuddy-models-head-actions')!
+    expect(headActions).not.toBeNull()
+    const findHeadBtn = (label: string): HTMLButtonElement =>
+      Array.from(headActions.querySelectorAll('button')).find(b => b.textContent?.includes(label))!
+    expect(findHeadBtn('row.modelsRefresh')).not.toBeNull()
+    const discardBtn = findHeadBtn('row.discard')
+    const saveBtn = findHeadBtn('row.save')
+    expect(discardBtn).not.toBeNull()
+    expect(saveBtn).not.toBeNull()
+    expect(m.container.querySelector('.dsm-workbuddy-model-actions')).toBeNull()
+    expect(discardBtn.disabled).toBe(true)
+    expect(saveBtn.disabled).toBe(true)
+
+    // Edit model draft -> both enabled; discard -> dirty cleared -> disabled again.
+    const modelCheckbox = m.container.querySelector<HTMLInputElement>('.dsm-workbuddy-model-enabled input[type=checkbox]')!
+    expect(modelCheckbox).not.toBeNull()
+    await m.click(modelCheckbox)
+    expect(findHeadBtn('row.discard').disabled).toBe(false)
+    expect(findHeadBtn('row.save').disabled).toBe(false)
+    await m.click(findHeadBtn('row.discard'))
+    expect(findHeadBtn('row.discard').disabled).toBe(true)
+    // Save also runs its real save path without throwing when re-dirtied.
+    await m.click(modelCheckbox)
+    await m.click(findHeadBtn('row.save'))
+    await m.settle()
+
+    // (b) Pool bar has NO cheer link, keeps its own discard/save buttons.
+    const poolBar = m.container.querySelector('.dsm-workbuddy-pool-save-bar')!
+    expect(poolBar.querySelector('a.dsm-workbuddy-usage-cheer')).toBeNull()
+    expect(poolBar.textContent).toContain('row.poolDiscard')
+    expect(poolBar.textContent).toContain('row.poolSaved')
+
+    // (c) Exactly ONE cheer link on the settings page, in the bottom card, author on right.
+    const root = m.container.querySelector('.dswba-unified-settings')!
+    const cheerLinks = root.querySelectorAll('a.dsm-workbuddy-usage-cheer')
+    expect(cheerLinks).toHaveLength(1)
+    const lastCard = root.lastElementChild!
+    expect(lastCard.classList.contains('dswba-unified-cheer-card')).toBe(true)
+    expect(lastCard.querySelectorAll('a.dsm-workbuddy-usage-cheer')).toHaveLength(1)
+    const link = lastCard.querySelector<HTMLAnchorElement>('a.dsm-workbuddy-usage-cheer')!
+    expect(link.getAttribute('href')).toBe('https://github.com/byteat/dsh-workbuddy-account')
+    expect(link.getAttribute('target')).toBe('_blank')
+    expect(link.getAttribute('rel')).toBe('noopener noreferrer')
+    const author = lastCard.querySelector('.dswba-unified-author')!
+    expect(author).not.toBeNull()
+    expect(author.textContent).toBe('unified.author')
+    expect(zh['unified.author']).toBe('作者：byteat')
+    expect(en['unified.author']).toBe('Author: byteat')
+    expect(zh['unified.author']).toContain('byteat')
+    expect(en['unified.author']).toContain('byteat')
+    // Bottom card sits after both the model pool area and the check-in history card.
+    expect(lastCard.compareDocumentPosition(m.container.querySelector('.dswba-unified-history')!) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy()
+    await m.unmount()
+  })
+
+  it('always renders exactly ONE merged check-in history card (even when empty) with scroll-bounded body', async () => {
+    const { m } = await mountUnified()
+    const cards = m.container.querySelectorAll('.dswba-unified-settings .dswba-unified-history')
+    expect(cards).toHaveLength(1)
+    expect(cards[0]?.textContent).toMatch(/No check-in records yet|还没有签到记录/)
+    expect(cards[0]?.querySelectorAll('.dswba-unified-history-row')).toHaveLength(0)
+    expect(cards[0]?.querySelector<HTMLButtonElement>('.dsm-workbuddy-pool-log-clear')?.disabled).toBe(true)
+    expect(m.container.querySelectorAll('.dswba-checkin-panel')).toHaveLength(0)
+    await m.unmount()
+
+    const withRows = await mountUnified(fakeScope(), {
+      history: {
+        cn: [{ atMs: 1_700_000_000_000, trigger: 'auto', summary: { claimed: 1, already: 0, failed: 0, creditsGained: 25 } }],
+        global: [{ atMs: 1_700_000_060_000, trigger: 'manual', summary: { claimed: 2, already: 0, failed: 0, creditsGained: 50 } }],
+      },
+    })
+    const cards2 = withRows.m.container.querySelectorAll('.dswba-unified-settings .dswba-unified-history')
+    expect(cards2).toHaveLength(1)
+    const body = cards2[0]?.querySelector('.dswba-unified-history-body')
+    expect(body).not.toBeNull()
+    expect(body?.querySelectorAll('.dswba-unified-history-row')).toHaveLength(2)
+    expect(WORKBUDDY_CARD_CSS).toContain('.dswba-unified-history-body{max-height:186px;overflow-y:auto}')
+    expect(WORKBUDDY_CARD_CSS).toContain('.dsm-workbuddy-pool-log-body{max-height:186px;overflow-y:auto}')
+    await withRows.m.unmount()
+  })
+
+  it('clear button posts to Host clear-history and reloads persisted empty history (not just local state)', async () => {
+    const { m, calls } = await mountUnified(fakeScope(), {
+      history: {
+        cn: [{ atMs: 1_700_000_000_000, trigger: 'auto', summary: { claimed: 1, already: 0, failed: 0, creditsGained: 25 } }],
+        global: [{ atMs: 1_700_000_060_000, trigger: 'manual', summary: { claimed: 2, already: 0, failed: 0, creditsGained: 50 } }],
+      },
+    })
+    expect(m.container.querySelectorAll('.dswba-unified-history-row')).toHaveLength(2)
+    const clearBtn = m.container.querySelector<HTMLButtonElement>('.dswba-unified-history .dsm-workbuddy-pool-log-clear')!
+    expect(clearBtn).not.toBeNull()
+    expect(clearBtn.disabled).toBe(false)
+
+    await m.click(clearBtn)
+    await m.settle()
+
+    const clearPosts = calls.filter(c => c.url.includes('global-checkin/clear-history') && c.init?.method === 'POST')
+    expect(clearPosts).toHaveLength(1)
+    expect(clearPosts[0]?.url).toContain('clear-history?region=all')
+    // Reloaded from the Host's cleared state: rows gone, card still present.
+    expect(m.container.querySelectorAll('.dswba-unified-history')).toHaveLength(1)
+    expect(m.container.querySelectorAll('.dswba-unified-history-row')).toHaveLength(0)
+    expect(m.text()).toContain('unified.notice.historyCleared')
     await m.unmount()
   })
 

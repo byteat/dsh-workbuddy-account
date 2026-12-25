@@ -27,7 +27,6 @@ import { createElement as h } from 'react'
 import type { ReactNode } from 'react'
 import {
   WORKBUDDY_BENEFIT_CLAIM_PATH,
-  WORKBUDDY_GITHUB_URL,
   WORKBUDDY_PLAN_URL,
   WORKBUDDY_POOL_ACCOUNT_PARAM,
   WORKBUDDY_POOL_PATH,
@@ -77,6 +76,8 @@ interface PoolLogEntry {
   atMs: number
   text: string
   tone: 'ok' | 'warn' | 'error' | 'info'
+  /** Region where the action producing this line originated. */
+  region: WorkBuddyWebRegion
 }
 
 /** The preferences the card edits as a draft. */
@@ -307,15 +308,22 @@ export interface AccountPoolProps {
 const LOG_LIMIT = 60
 
 /**
- * Activity logs, kept per region OUTSIDE the component.
+ * ONE merged activity log for BOTH regions, kept OUTSIDE the component.
  *
  * The card unmounts its whole body when collapsed (`WorkBuddyCard.tsx:832`
  * renders it only while `open`), and again whenever a poll briefly leaves the
  * region unsigned-in. Component state therefore lost the entire log on every
- * collapse. Holding it here keeps the history across remounts and across tab
- * switches.
+ * collapse. Holding one shared array here keeps the history across remounts
+ * and across tab switches, and the listener set keeps any concurrently mounted
+ * instances (e.g. main page + settings page both open in the shell DOM) in sync.
  */
-const logStore = new Map<WorkBuddyWebRegion, readonly PoolLogEntry[]>()
+let sharedLog: readonly PoolLogEntry[] = []
+const logListeners = new Set<() => void>()
+
+function updateSharedLog(next: readonly PoolLogEntry[]): void {
+  sharedLog = next
+  for (const listener of logListeners) listener()
+}
 
 /**
  * Whether two id sets are equal, ignoring order.
@@ -411,13 +419,15 @@ export function AccountPool(props: AccountPoolProps): ReturnType<typeof h> | nul
   const [staleNotice, setStaleNotice] = useState<string | undefined>(undefined)
   const [busy, setBusy] = useState<'checkin' | 'test' | 'growth-redeem' | 'growth-activity' | undefined>(undefined)
   const [actionError, setActionError] = useState<string | undefined>(undefined)
-  // Seeded from the shared store so a remount continues the same history.
-  const [log, setLog] = useState<readonly PoolLogEntry[]>(() => logStore.get(region) ?? [])
-  // The two pools keep separate histories; switching tabs swaps which one is
-  // shown rather than mixing them (the card promised they are independent).
+  // Seeded from and subscribed to the single cross-region store: switching tabs
+  // never swaps or clears what this card shows.
+  const [log, setLog] = useState<readonly PoolLogEntry[]>(() => sharedLog)
   useEffect(() => {
-    setLog(logStore.get(region) ?? [])
-  }, [region])
+    const sync = (): void => setLog(sharedLog)
+    logListeners.add(sync)
+    sync()
+    return () => { logListeners.delete(sync) }
+  }, [])
   // Which region the drafts belong to. Switching tabs must not carry one
   // region's unsaved edits onto the other, and the two pools are independent.
   const [draftRegion, setDraftRegion] = useState<WorkBuddyWebRegion | undefined>(undefined)
@@ -655,11 +665,9 @@ export function AccountPool(props: AccountPoolProps): ReturnType<typeof h> | nul
   }, [active.autoCheckin, dirty, canEditPool, onAutoCheckinDraft])
 
   const appendLog = useCallback((text: string, tone: PoolLogEntry['tone']): void => {
-    setLog(previous => {
-      const next = [{ atMs: Date.now(), text, tone }, ...previous].slice(0, LOG_LIMIT)
-      logStore.set(region, next)
-      return next
-    })
+    // Capture the originating `region` at callback creation time so an async
+    // batch that continues after a tab switch still tags its rows correctly.
+    updateSharedLog([{ atMs: Date.now(), text, tone, region }, ...sharedLog].slice(0, LOG_LIMIT))
   }, [region])
 
   /**
@@ -2231,7 +2239,7 @@ export function AccountPool(props: AccountPoolProps): ReturnType<typeof h> | nul
 
     h('p', { className: 'dsm-workbuddy-pool-note' }, t('row.poolRegionNote')),
 
-    renderLog({ t, log, busy: busy !== undefined, onClear: () => { logStore.set(region, []); setLog([]) } }),
+    renderLog({ t, log, busy: busy !== undefined, onClear: () => { updateSharedLog([]) } }),
 
     // 设备参数弹窗挂在 section 末尾：它是 fixed 定位的遮罩，DOM 位置不影响呈现，
     // 挂在这里能保证它盖在整段内容之上（而不是被下面的表格挤开）。
@@ -3070,26 +3078,9 @@ function renderSettings(input: {
       ),
     ),
 
-    // Same shape as the model section's action row, deliberately: the two are
-    // the card's two "commit your edits" rows, and a user who learns where the
-    // buttons are in one should not have to look in the other. Encouragement
-    // (the star link) leads on the left, the buttons sit on the right.
-    //
-    // Nothing between them, matching the model row. There WAS a status line
-    // ("change any setting above to save it" / "you have unsaved changes"), and
-    // it was redundant twice over: the Save button's own enabled state already
-    // distinguishes the two cases, and a line that only appears while dirty made
-    // the row reflow on every edit.
+    // Pool draft discard/save stay in their own bar, right-aligned. The
+    // encouragement (star) link moved to the settings page's bottom card.
     h('div', { className: 'dsm-workbuddy-pool-save-bar' },
-      h('a', {
-        className: 'dsm-workbuddy-usage-cheer',
-        href: WORKBUDDY_GITHUB_URL,
-        target: '_blank',
-        rel: 'noopener noreferrer',
-      },
-        t('row.cheer'),
-        h('span', { className: 'dsm-workbuddy-usage-cheer-star', 'aria-hidden': 'true' }, '★'),
-      ),
       h('div', { className: 'dsm-workbuddy-pool-save-buttons' },
         h('button', {
           type: 'button',
@@ -3153,6 +3144,8 @@ function renderLog(input: {
             // that stable enough (no reorder, no duplicate keys).
             key: `${entry.atMs}-${index}`,
           },
+            h('span', { className: 'dsm-workbuddy-pool-log-region' },
+              entry.region === 'cn' ? t('unified.region.cn') : t('unified.region.global')),
             h('span', { className: 'dsm-workbuddy-pool-log-time' }, formatClock(entry.atMs)),
             h('span', { className: `dsm-workbuddy-pool-log-text dsm-workbuddy-pool-log-${entry.tone}` }, entry.text),
           )),

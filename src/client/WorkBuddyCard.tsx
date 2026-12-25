@@ -58,7 +58,6 @@ import {
   WORKBUDDY_MEDIA_MODELS_PATH,
   WORKBUDDY_MODELS_REFRESH_PATH,
   WORKBUDDY_MULTIPLIERS_REFRESH_PATH,
-  WORKBUDDY_GITHUB_URL,
   WORKBUDDY_PROBE_PATH,
   WORKBUDDY_TPS_PATH,
   WORKBUDDY_REGIONS,
@@ -4596,8 +4595,31 @@ function WorkBuddyCardBody({
                             >
                               {multiplierBusy ? t('row.multiplierRefreshing') : t('row.multiplierRefresh')}
                             </button>
+                            {/* Model draft discard/save live in this head row with
+                                「从 WorkBuddy 刷新」 so a long model list never forces
+                                scrolling to the bottom to save. */}
+                            <button
+                              type="button"
+                              className="dsm-btn dsm-btn-outline"
+                              disabled={!dirty || saving || poolBusy || togglingRegion !== undefined}
+                              onClick={discardModels}
+                            >
+                              {t('row.discard')}
+                            </button>
+                            {/* #371: an empty selection is a MEANINGFUL saved state
+                                (`deriveCatalog` reads an empty set as all models). */}
+                            <button
+                              type="button"
+                              className="dsm-btn dsm-btn-primary"
+                              disabled={!dirty || saving || poolBusy || togglingRegion !== undefined}
+                              onClick={() => { void saveModels() }}
+                            >
+                              {saving ? t('row.saving') : t('row.save')}
+                            </button>
                           </div>
                         </div>
+                        {saveError === undefined ? null
+                          : <div className="dsm-workbuddy-models-head-error"><span className="dsm-workbuddy-model-save-error">{t('row.saveError', { message: saveError })}</span></div>}
                       {/* THE SCHEDULE, under the buttons.
                           A switch and an interval rather than a single toggle:
                           "keep my prices current" is one decision, but how often
@@ -5013,33 +5035,6 @@ function WorkBuddyCardBody({
                         ))}
                       </div>
                       <p className="dsm-workbuddy-model-capability-note">{t('row.modelCapabilityPending')}</p>
-                      <div className="dsm-workbuddy-model-actions">
-                        <a
-                          className="dsm-workbuddy-usage-cheer"
-                          href={WORKBUDDY_GITHUB_URL}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                        >
-                          {t('row.cheer')}
-                          <span className="dsm-workbuddy-usage-cheer-star" aria-hidden="true">★</span>
-                        </a>
-                        {saveError === undefined ? null
-                          : <span className="dsm-workbuddy-model-save-error">{t('row.saveError', { message: saveError })}</span>}
-                        <div className="dsm-workbuddy-model-actions-buttons">
-                          <button type="button" className="dsm-btn dsm-btn-outline" disabled={!dirty || saving || poolBusy || togglingRegion !== undefined} onClick={discardModels}>
-                            {t('row.discard')}
-                          </button>
-                          {/* #371: an empty selection is a MEANINGFUL saved state —
-                              `deriveCatalog` reads an empty set as "all models,
-                              including new ones from upstream". The old
-                              `size === 0` guard made it impossible to save your
-                              way back to that default, trapping the picker in a
-                              non-empty selection forever. */}
-                          <button type="button" className="dsm-btn dsm-btn-primary" disabled={!dirty || saving || poolBusy || togglingRegion !== undefined} onClick={() => { void saveModels() }}>
-                            {saving ? t('row.saving') : t('row.save')}
-                          </button>
-                        </div>
-                      </div>
                       </div>
                     </section>
               </div>

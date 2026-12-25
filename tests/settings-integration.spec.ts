@@ -6,6 +6,7 @@ import { Context, Service } from '@deepseek-ai/cordis'
 import LlmRuntime from '@deepseek-ai/dsh-llm'
 import z from '@deepseek-ai/schemastery'
 import * as WorkBuddy from '../src/index.ts'
+import { seedPluginVaultAccount } from './plugin-vault-seed.ts'
 
 /** What the 0.1.7-shaped service received, so the test can prove the path taken. */
 let configureCalls: { auto?: boolean }[] = []
@@ -192,6 +193,8 @@ async function writeRegionFixtures(): Promise<string> {
       refreshExpiresAt: Date.now() + 7 * 86_400_000,
     },
   }), 'utf8')
+  await seedPluginVaultAccount({ region: 'cn', uid: 'uid-1', uin: '100000000001', nickname: 'Alpha', accessToken: 'token-alpha', refreshToken: 'refresh-alpha', domain: 'www.codebuddy.cn' })
+  await seedPluginVaultAccount({ region: 'global', uid: 'uid-2', uin: '100000000002', nickname: 'Gamma', accessToken: 'token-gamma', refreshToken: 'refresh-gamma', domain: 'www.workbuddy.ai' })
   return join(dir, 'workbuddy-desktop.info')
 }
 
@@ -263,6 +266,8 @@ describe('WorkBuddy provider registration', () => {
       },
     }), 'utf8')
 
+    await seedPluginVaultAccount({ region: 'cn', uid: 'uid-1', uin: '100000000001', nickname: 'Alpha', accessToken: 'token-alpha', refreshToken: 'refresh-alpha', domain: 'www.codebuddy.cn' })
+
     // The settings seam re-runs the scan; the CN region converges to serving.
     await ctx.settings.update(WorkBuddy.WORKBUDDY_SETTINGS_NS, { regions: { cn: { enabledModelIds: ['glm-5.3'] } } })
     await expect.poll(async () => (await ctx.llm.listModels('workbuddy')).length).toBeGreaterThan(0)
@@ -286,6 +291,8 @@ describe('WorkBuddy provider registration', () => {
         refreshExpiresAt: Date.now() + 7 * 86_400_000,
       },
     }), 'utf8')
+    await seedPluginVaultAccount({ region: 'cn', uid: 'uid-1', uin: '100000000001', nickname: 'Alpha', accessToken: 'token-alpha', refreshToken: 'refresh-alpha', domain: 'www.codebuddy.cn' })
+    await seedPluginVaultAccount({ region: 'global', uid: 'uid-2', uin: '100000000002', nickname: 'Gamma', accessToken: 'token-gamma', refreshToken: 'refresh-gamma', domain: 'www.workbuddy.ai' })
     // Both regions get an account, so the global roster is actually served and
     // the cross-region leak assertion below can still fail if it regresses.
     await writeFile(join(dir, 'workbuddy-desktop-ai.info'), JSON.stringify({
@@ -345,6 +352,7 @@ describe('WorkBuddy provider registration', () => {
       },
     }), 'utf8')
 
+    await seedPluginVaultAccount({ region: 'global', uid: 'uid-2', uin: '100000000002', nickname: 'Gamma', accessToken: 'token-gamma', refreshToken: 'refresh-gamma', domain: 'www.workbuddy.ai' })
     const ctx = new Context()
     context = ctx
     await ctx.plugin(LlmRuntime)
@@ -408,6 +416,7 @@ describe('account selection through the settings seam', () => {
         refreshExpiresAt: Date.now() + 7 * 86_400_000,
       },
     }), 'utf8')
+    await seedPluginVaultAccount({ region: 'cn', uid: 'uid-1', uin: '100000000001', nickname: 'Alpha', accessToken: 'token-alpha', refreshToken: 'refresh-alpha', domain: 'www.codebuddy.cn' })
   }
 
   it('the empty-string sentinel clears the region back to the documented default', async () => {
@@ -450,6 +459,7 @@ describe('account selection through the settings seam', () => {
     await writeLiveAuth(root)
     // The account the legacy `accountId` names. Only the billing identity
     // fields matter to the id, so a partial credential is enough.
+    await seedPluginVaultAccount({ region: 'cn', uid: 'uid-1', uin: '100000000001', nickname: 'Alpha', accessToken: 'token-alpha', refreshToken: 'refresh-alpha', domain: 'www.codebuddy.cn' })
     const legacyId = (await import('../src/auth.ts')).workbuddyAccountId({
       uid: 'uid-1',
       uin: '100000000001',
@@ -508,6 +518,7 @@ describe('account selection through the settings seam', () => {
         refreshExpiresAt: Date.now() + 7 * 86_400_000,
       },
     }), 'utf8')
+    await seedPluginVaultAccount({ region: 'cn', uid: 'uid-1', uin: '100000000001', nickname: 'Alpha', accessToken: 'token-alpha', refreshToken: 'refresh-alpha', domain: 'www.codebuddy.cn' })
     const legacyId = (await import('../src/auth.ts')).workbuddyAccountId({
       uid: 'uid-1', uin: '100000000001', nickname: 'Alpha',
     })
@@ -553,6 +564,7 @@ describe('account selection through the settings seam', () => {
         refreshExpiresAt: Date.now() + 7 * 86_400_000,
       },
     }), 'utf8')
+    await seedPluginVaultAccount({ region: 'cn', uid: 'uid-1', uin: '100000000001', nickname: 'Alpha', accessToken: 'token-alpha', refreshToken: 'refresh-alpha', domain: 'www.codebuddy.cn' })
     const legacyId = (await import('../src/auth.ts')).workbuddyAccountId({
       uid: 'uid-1', uin: '100000000001', nickname: 'Alpha',
     })

@@ -13,7 +13,7 @@
 | 签到设置 | `autoCheckin`、`checkinHour`、`retryMinutes`、`minSpacingMs`、`includeAccountIds`、`excludeAccountIds`；两区共用同一份设置对象 |
 | Agent 工具 | `dsh_workbuddy_account`，`action=status|checkin`，可选 `region=cn|global`（默认 `global`）与 `accountId` |
 | CLI | `dsh-workbuddy-account checkin [--status] [--account <id>] [--region cn|global] [--json]`；`status` / `doctor` 同时输出凭据与设备诊断 |
-| 路由 | `/plugins/dsh-workbuddy-account/global-checkin/{health,state,checkin,refresh,settings}?region=cn|global`，复用插件既有 loopback/trustedHosts 门禁；`settings` 路由把一次补丁规范化后同时写入两区 |
+| 路由 | `/plugins/dsh-workbuddy-account/global-checkin/{health,state,checkin,refresh,settings}?region=cn|global`，复用插件既有 loopback/trustedHosts 门禁；`settings` 路由把一次补丁规范化后同时写入两区；POST `clear-history?region=cn|global|all` 清空对应区（或两区）落盘的 `history` 数组 |
 | 状态 | `$DSH_HOME/dsh-workbuddy-account/cn-checkin.json` 与 `global-checkin.json`；国际版首次运行自动迁移旧 `workbuddy-global-checkin/state.json`（不删旧文件） |
 | 定时器 | 复用插件既有 `scheduleAutoCheckin` / `stopAutoCheckin` 单一定时框架，每区一个逻辑槽、各自独立 tick，不另起常驻 `setInterval`；旧 CN 账号池 `autoCheckin` 定时器与 `checkinAllAccounts` 批量链路已移除 |
 
@@ -25,7 +25,7 @@
 
 - **国内版与国际版的账号池候选只取 `owner=plugin`**：两区的账号列表、签到、测试、兑换、点亮均只列出插件 OAuth 登录保存的凭据；`desktop` / `import` 凭据不进入候选、不执行任何写操作。
 - **设置页「立即签到」与「兑换/点亮/测试账号」共用同一引擎**：「立即签到」作用于当前区域全部 `owner=plugin` 账号；「兑换/点亮/测试账号」默认作用于账号池中已勾选的插件账号（路由支持显式 `scope=all` 覆盖全部）；共享同一状态文件与同一把运行锁，不会重复领取。
-- **CN 侧统计与聊天 shim 的桌面凭据读取保持不变**：统计、模型目录与请求路由仍按既有口径工作。
+- **桌面端 `owner=desktop` 凭据不写入金库、不进列表与导出**：金库中残留的 desktop 条目在扫描合并时清除；`scanAll`/`current()`/`resolve()` 不再把 desktop 凭据当作本插件账号使用，桌面 App 原始 auth 文件保持只读不动。导入导出回环保留 `plugin`/`import` owner，拒绝 `owner=desktop` 记录。
 
 **如何获得插件态账号（两区相同的三步引导）**
 

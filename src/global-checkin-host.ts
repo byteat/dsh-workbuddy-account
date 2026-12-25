@@ -74,6 +74,7 @@ export const GLOBAL_CHECKIN_ROUTES = Object.freeze({
   checkin: `${GLOBAL_CHECKIN_BASE_PATH}/checkin`,
   refresh: `${GLOBAL_CHECKIN_BASE_PATH}/refresh`,
   settings: `${GLOBAL_CHECKIN_BASE_PATH}/settings`,
+  clearHistory: `${GLOBAL_CHECKIN_BASE_PATH}/clear-history`,
 })
 
 const BODY_LIMIT = 64 * 1024
@@ -299,7 +300,7 @@ export function createGlobalCheckinTool(
   }
 }
 
-/** Register the five loopback-only settings routes for「WorkBuddy Ai签到」. */
+/** Register the six loopback-only settings routes for「WorkBuddy Ai签到」. */
 export function registerGlobalCheckinRoutes(
   webCtx: { webServer: { register(route: unknown): () => void }, effect(fn: () => () => void, label?: string): () => void },
   selector: EngineSelector,
@@ -421,5 +422,23 @@ export function registerGlobalCheckinRoutes(
       if (error instanceof GlobalCheckinError) return json(res, 400, { ok: false, error: error.message })
       throw error
     }
+  })
+  raw({ path: GLOBAL_CHECKIN_ROUTES.clearHistory, method: 'POST' }, async (req, res) => {
+    await readJsonBody(req)
+    // `region=all` clears both persistent history files in one click from the
+    // merged settings card; `region=cn|global` clears only that region's engine.
+    if (isAllRegions(req.url)) {
+      const targets = enginesOf(selector)
+      for (const target of targets) await target.clearHistory()
+      return json(res, 200, {
+        ok: true,
+        ...'runCheckin' in selector ? { state: await targets[0]!.getState() } : {
+          states: { cn: await selector.cn.getState(), global: await selector.global.getState() },
+        },
+      })
+    }
+    const engine = engineFor(req)
+    await engine.clearHistory()
+    json(res, 200, { ok: true, state: await engine.getState() })
   })
 }

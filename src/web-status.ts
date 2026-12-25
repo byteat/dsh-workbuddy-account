@@ -1714,10 +1714,10 @@ export async function workBuddyWebStatus(
   // current sign-in, even when that default is the same account as before.
   const selectionExplicit = store.hasExplicitSelection()
   if (authStatus.state !== 'signed-out' && accounts.length === 0) {
-    // Both `status()` and `accounts()` derive from the same scan, so this pair
-    // is only reachable when a sign-in landed between the two calls. A
-    // credential just appeared: there is nothing to diagnose, and a list of
-    // failed probe paths would contradict what the user is looking at.
+    // Both `status()` and `accounts()` derive from the same scan (which excludes
+    // `owner: 'desktop'`), so this pair is only reachable when a sign-in landed
+    // between the two calls. A credential just appeared: there is nothing to
+    // diagnose, and a list of failed probe paths would contradict the account.
     return {
       status: 'signed-out',
       accounts: [],

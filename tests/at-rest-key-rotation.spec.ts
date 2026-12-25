@@ -1,7 +1,11 @@
 /**
  * Issue #472: a long-running host must notice when the desktop app rotates its
  * build-time at-rest key. The retry is gated by the envelope key id so a corrupt
- * same-key file does not spawn the app on every scan (#77).
+ * same-key file does not spawn the app on every probe (#77).
+ *
+ * Desktop auth files are no longer scanned into `accounts()`; they are still
+ * probed by read-only diagnostics (`diagnose()` → `probeAuthFile`), which owns
+ * the same #472 key-rotation retry and is exercised here.
  */
 import { createCipheriv, createHash } from 'node:crypto'
 import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises'
@@ -79,11 +83,12 @@ describe('at-rest key rotation (#472)', () => {
       .mockResolvedValueOnce(createHash('sha256').update('secret-A', 'utf8').digest())
       .mockResolvedValueOnce(createHash('sha256').update('secret-B', 'utf8').digest())
     const store = storeWith(resolver)
-    const accounts = await store.accounts()
+    const { failures } = await store.diagnose()
     expect(resolver).toHaveBeenCalledTimes(2)
-    expect(accounts).toHaveLength(1)
-    expect(accounts[0]).toMatchObject({ source: 'desktop' })
-    expect((await store.current())?.accessToken).toBe('token-new')
+    // The rotated key opened the file: no encrypted/invalid failure remains.
+    expect(failures.filter(failure => failure.path.endsWith('workbuddy-desktop.info'))).toEqual([])
+    // And desktop files never become listed plugin accounts, key open or not.
+    expect(await store.accounts()).toEqual([])
   })
 
   it('does not refresh the key for a same-key corrupt envelope', async () => {
@@ -98,7 +103,8 @@ describe('at-rest key rotation (#472)', () => {
     document.auth.accessToken.envelope = Buffer.from(JSON.stringify(envelope)).toString('base64')
     await writeFile(path, JSON.stringify(document))
     const resolver = vi.fn(async () => createHash('sha256').update('secret-A', 'utf8').digest())
-    expect(await storeWith(resolver).accounts()).toEqual([])
+    const { failures } = await storeWith(resolver).diagnose()
+    expect(failures.some(failure => failure.path === path)).toBe(true)
     expect(resolver).toHaveBeenCalledTimes(1)
   })
 
@@ -107,15 +113,16 @@ describe('at-rest key rotation (#472)', () => {
     const resolver = vi.fn()
       .mockResolvedValueOnce(createHash('sha256').update('secret-A', 'utf8').digest())
       .mockResolvedValueOnce(createHash('sha256').update('secret-C', 'utf8').digest())
-    expect(await storeWith(resolver).accounts()).toEqual([])
+    const { failures } = await storeWith(resolver).diagnose()
+    expect(failures.some(failure => failure.path.endsWith('workbuddy-desktop.info'))).toBe(true)
     expect(resolver).toHaveBeenCalledTimes(2)
   })
 
   it('keeps the normal matching-key path at one lookup', async () => {
     await writeEncrypted('secret-A')
     const resolver = vi.fn(async () => createHash('sha256').update('secret-A', 'utf8').digest())
-    const accounts = await storeWith(resolver).accounts()
-    expect(accounts).toHaveLength(1)
+    const { failures } = await storeWith(resolver).diagnose()
+    expect(failures.filter(failure => failure.path.endsWith('workbuddy-desktop.info'))).toEqual([])
     expect(resolver).toHaveBeenCalledTimes(1)
   })
 })

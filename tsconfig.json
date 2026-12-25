@@ -84,6 +84,7 @@
     "tests/ledger-panel-url.spec.tsx",
     "tests/ledger-fetcher-stable.spec.tsx",
     "tests/unified-settings.spec.tsx",
-    "tests/transfer-full-ui.spec.tsx"
+    "tests/transfer-full-ui.spec.tsx",
+    "tests/pool-log-merge.spec.tsx"
   ]
 }

@@ -15,7 +15,8 @@
  *     the account card between the account tools and 「更多设置」.
  *
  * What stays PER REGION (selected with the region tabs):
- *   - the account list, check-in history and "check in all now" action.
+ *   - the account list and pool controls (check-in history itself is ONE merged
+ *     card below, combining both regions).
  *
  * Sign-in lives in the account pool's account tools (OAuthSignIn), which stay
  * available in both signed-in and signed-out states; sessions are saved with
@@ -35,7 +36,7 @@ import {
   formatNext, formatNumber, makeTranslator, pad2, primaryButton,
   secondaryButton, subStyle, triggerLabel,
 } from './GlobalCheckinPanel.tsx'
-import type { WorkBuddyWebRegion, WorkBuddyWebUsage } from '../status-paths.ts'
+import { WORKBUDDY_GITHUB_URL, type WorkBuddyWebRegion, type WorkBuddyWebUsage } from '../status-paths.ts'
 import { resolveRequestUrl } from './request-url.ts'
 
 export type UnifiedSettingsPanelProps = WorkBuddyCardInjected & {
@@ -164,7 +165,7 @@ export function UnifiedSettingsPanel(props: UnifiedSettingsPanelProps) {
   }, [loadCheckin])
 
   const runAction = useCallback(
-    async (kind: 'checkin' | 'refresh' | 'settings', payload: Record<string, unknown>, busyKey: string) => {
+    async (kind: 'checkin' | 'refresh' | 'settings' | 'clearHistory', payload: Record<string, unknown>, busyKey: string) => {
       if (busy) return
       setBusy(busyKey)
       setError('')
@@ -205,6 +206,15 @@ export function UnifiedSettingsPanel(props: UnifiedSettingsPanelProps) {
             failed: s.failed || 0,
             gained: formatNumber(s.creditsGained || 0),
           }))
+        } else if (kind === 'clearHistory') {
+          // Persistent clear on the Host for BOTH regions (`region=all`), then
+          // reload below so the 15s poll cannot resurrect stale history.
+          await request(withRegion(API.clearHistory, 'all'), {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: '{}',
+          })
+          setNotice(t('unified.notice.historyCleared'))
         } else {
           // Settings are shared: the host applies the patch to BOTH engines.
           await request(withRegion(API.settings, currentRegion), {
@@ -481,22 +491,33 @@ export function UnifiedSettingsPanel(props: UnifiedSettingsPanelProps) {
     loading,
   })
 
-  // One check-in history for BOTH regions, sorted newest first, each row
-  // tagged 国内版 / 国际版. The per-region account card is gone — account
-  // management lives in the account pool sub-tab.
+  // ONE check-in history card for BOTH regions, sorted newest first, each row
+  // tagged 国内版 / 国际版. Always rendered (even when empty) and scroll-bounded
+  // via `.dswba-unified-history-body` instead of growing without limit.
   const mergedHistory = [
     ...((cnState && cnState.history) || []).map((item: any) => ({ ...item, region: 'cn' as const })),
     ...((globalState && globalState.history) || []).map((item: any) => ({ ...item, region: 'global' as const })),
   ].sort((a: any, b: any) => Number(b.atMs || 0) - Number(a.atMs || 0))
 
+  const historyClearDisabled = Boolean(busy) || mergedHistory.length === 0
   const historyCard = h(
     'div',
     { className: 'dswba-unified-history', style: Object.assign({}, cardStyle, { padding: '10px 12px' }) },
-    h('div', { style: { fontSize: 14, fontWeight: 600, marginBottom: 6 } }, t('unified.history.title')),
+    h('div', { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 } },
+      h('span', { style: { fontSize: 14, fontWeight: 600 } }, t('unified.history.title')),
+      h('button', {
+        type: 'button',
+        className: 'dsm-btn dsm-btn-outline dsm-workbuddy-pool-log-clear',
+        disabled: historyClearDisabled,
+        onClick: () => { void runAction('clearHistory', {}, 'clearHistory') },
+      }, t('row.poolLogClear')),
+    ),
     mergedHistory.length === 0
       ? h('div', { style: subStyle }, ct('history.empty'))
-      : h('div', { style: { display: 'flex', flexDirection: 'column' } },
-          mergedHistory.slice(0, 12).map((item: any, index: number) => {
+      : h('div', { className: 'dswba-unified-history-body', style: { display: 'flex', flexDirection: 'column' } },
+          // `/state` already bounds each region to its newest 12 runs; render
+          // all of the merged pair inside the fixed-height scroll container.
+          mergedHistory.map((item: any, index: number) => {
             const s = item.summary || {}
             return h('div', {
               key: `${item.region}-${item.atMs || index}-${index}`,
@@ -531,6 +552,29 @@ export function UnifiedSettingsPanel(props: UnifiedSettingsPanelProps) {
     h('span', null, ct('footer.note')),
   )
 
+  // Single encouragement entry for the whole settings page, anchored at the
+  // bottom with the author on the right.
+  const cheerFooterCard = h(
+    'div',
+    {
+      className: 'dswba-unified-cheer-card',
+      style: Object.assign({}, cardStyle, {
+        padding: '10px 12px',
+        display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8,
+      }),
+    },
+    h('a', {
+      className: 'dsm-workbuddy-usage-cheer',
+      href: WORKBUDDY_GITHUB_URL,
+      target: '_blank',
+      rel: 'noopener noreferrer',
+    },
+      t('row.cheer'),
+      h('span', { className: 'dsm-workbuddy-usage-cheer-star', 'aria-hidden': 'true' }, '★'),
+    ),
+    h('span', { className: 'dswba-unified-author', style: { fontSize: 12, color: C.sub } }, t('unified.author')),
+  )
+
   return h(
     'div',
     {
@@ -557,7 +601,8 @@ export function UnifiedSettingsPanel(props: UnifiedSettingsPanelProps) {
         onRescanControl: setRescanControl,
       }),
     ),
-    mergedHistory.length > 0 ? historyCard : null,
+    historyCard,
     checkinState ? footer : null,
+    cheerFooterCard,
   )
 }

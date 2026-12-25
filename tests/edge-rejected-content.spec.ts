@@ -77,20 +77,19 @@ function oauthCredential(token: string): Omit<WorkBuddyCredential, 'source' | 'f
 }
 
 describe('edge-auth demotion is bound to the refused token content', () => {
-  it('picks up a desktop rewrite at the rejected path without a restart', async () => {
-    const path = await writeDesktop('old-live-token', Date.now() - 60_000)
+  it('picks up a vault credential rewrite at the rejected path without a restart', async () => {
     const store = storeOf()
-    expect((await store.current())?.accessToken).toBe('old-live-token')
+    const id = await store.addOAuthAccount(oauthCredential('old-oauth-token'))
+    const vaultPath = join(vaultDir, `${id}.json`)
+    expect((await store.current())?.accessToken).toBe('old-oauth-token')
 
-    store.demoteEdgeRejectedFile(path, 'old-live-token')
-    // Opening WorkBuddy signs in again and atomically rewrites the same file.
-    await writeDesktop('new-live-token', Date.now() + 1_000)
+    store.demoteEdgeRejectedFile(vaultPath, 'old-oauth-token')
+    // A fresh OAuth login replaces the token content at the same vault path.
+    await store.addOAuthAccount(oauthCredential('new-oauth-token'))
+    store.demoteEdgeRejectedFile(vaultPath, 'old-oauth-token')
 
-    const current = await store.current()
-    expect(current?.accessToken).toBe('new-live-token')
-    expect(current?.filePath).toBe(path)
-  })
-
+    expect((await store.current())?.accessToken).toBe('new-oauth-token')
+  });
   it('uses a renewed vault entry at the rejected path instead of a valid desktop fallback', async () => {
     await writeDesktop('desktop-token', Date.now() - 60_000)
     const store = storeOf()
@@ -110,9 +109,10 @@ describe('edge-auth demotion is bound to the refused token content', () => {
     expect((await store.current())?.accessToken).toBe('new-oauth-token')
   })
 
-  it('observer hands over the refused credential and its store recovers after the app renews it', async () => {
-    const path = await writeDesktop('old-live-token', Date.now() - 60_000)
+  it('observer hands over the refused vault credential and its store recovers when a new token lands', async () => {
     const store = storeOf()
+    const id = await store.addOAuthAccount(oauthCredential('old-oauth-token'))
+    const vaultPath = join(vaultDir, `${id}.json`)
     const observed: Array<{ filePath: string | undefined, accessToken: string }> = []
     const client = new WorkBuddyUpstreamClient(undefined, {}, {
       onGatewayAuth: (provenance, credential) => {
@@ -126,11 +126,10 @@ describe('edge-auth demotion is bound to the refused token content', () => {
     })))
 
     const refused = await store.current()
-    expect(refused?.accessToken).toBe('old-live-token')
+    expect(refused?.accessToken).toBe('old-oauth-token')
     await expect(client.fetchCredits(refused!)).rejects.toThrow('gateway auth rejection')
-    expect(observed).toEqual([{ filePath: path, accessToken: 'old-live-token' }])
+    expect(observed).toEqual([{ filePath: vaultPath, accessToken: 'old-oauth-token' }])
 
-    await writeDesktop('new-live-token', Date.now() + 1_000)
-    expect((await store.current())?.accessToken).toBe('new-live-token')
-  })
-})
+    await store.addOAuthAccount(oauthCredential('new-oauth-token'))
+    expect((await store.current())?.accessToken).toBe('new-oauth-token')
+  });})

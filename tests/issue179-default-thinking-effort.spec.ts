@@ -33,6 +33,7 @@ import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import * as WorkBuddy from '../src/index.ts'
 import { createWorkBuddyAdapter } from '../src/adapter.ts'
+import { seedPluginVaultAccount } from './plugin-vault-seed.ts'
 import { WorkBuddyCatalog } from '../src/catalog.ts'
 import { declaredEfforts, defaultEffortFor, selectableEfforts, WORKBUDDY_DEFAULT_EFFORT } from '../src/default-effort.ts'
 import { nextRegionModels, regionsMapOf } from '../src/status-paths.ts'
@@ -349,7 +350,9 @@ let context: Context | undefined
 let bodies: Record<string, unknown>[] = []
 let realFetch: typeof globalThis.fetch
 
+const originalDshHome = process.env.DSH_HOME
 afterEach(async () => {
+  if (originalDshHome === undefined) delete process.env.DSH_HOME; else process.env.DSH_HOME = originalDshHome
   globalThis.fetch = realFetch
   await context?.fiber.dispose()
   context = undefined
@@ -361,6 +364,7 @@ async function cnAuthFile(): Promise<string> {
   const root = await mkdtemp(join(tmpdir(), 'wb-effort179-'))
   const dir = join(root, 'auth')
   await mkdir(dir, { recursive: true })
+  process.env.DSH_HOME = root
   const file = join(dir, 'workbuddy-desktop.info')
   await writeFile(file, JSON.stringify({
     account: { uid: 'uid-1', uin: '100000000001', nickname: 'Alpha', enterpriseId: '' },
@@ -370,6 +374,7 @@ async function cnAuthFile(): Promise<string> {
       refreshExpiresAt: Date.now() + 7 * 86_400_000,
     },
   }), 'utf8')
+  await seedPluginVaultAccount({ region: 'cn', uid: 'uid-1', uin: '100000000001', nickname: 'Alpha', accessToken: 'token-alpha', refreshToken: 'refresh-alpha', domain: 'www.codebuddy.cn' })
   return file
 }
 

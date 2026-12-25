@@ -5,6 +5,7 @@ import { mkdtemp, mkdir, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import * as WorkBuddy from '../src/index.ts'
+import { seedPluginVaultAccount } from './plugin-vault-seed.ts'
 
 /**
  * The 0.1.7-shaped settings service, standing in for `SettingsForms`. The
@@ -51,6 +52,8 @@ async function cnOnlyRoot(): Promise<string> {
       refreshExpiresAt: Date.now() + 7 * 86_400_000,
     },
   }), 'utf8')
+  process.env.DSH_HOME = root
+  await seedPluginVaultAccount({ region: 'cn', uid: 'uid-1', uin: '100000000001', nickname: 'Alpha', accessToken: 'token-alpha', refreshToken: 'refresh-alpha', domain: 'www.codebuddy.cn' })
   return join(dir, 'workbuddy-desktop.info')
 }
 
@@ -125,6 +128,7 @@ describe('issue #12: a region with no account must not advertise models', () => 
         refreshExpiresAt: Date.now() + 7 * 86_400_000,
       },
     }), 'utf8')
+    await seedPluginVaultAccount({ region: 'global', uid: 'uid-2', uin: '100000000002', nickname: 'Gamma', accessToken: 'token-gamma', refreshToken: 'refresh-gamma', domain: 'www.workbuddy.ai' })
 
     // Any settings change re-runs the scan (the card's "detect accounts again"
     // also reports usability through its own route).

@@ -5,14 +5,10 @@
  *   — 桌面端 auth 文件只读、刷新结果写入 $DSH_HOME 自有副本、按需刷新与
  *     单飞去重、刷新失败但 token 未过期则继续沿用旧 token。这些机制已在
  *     该项目验证，此处沿用。原版「双凭据取到期更晚者」已被 owner 策略
- *     取代：显式 plugin/import 会话权威，桌面端文件只作为只读来源或可更新
- *     的 desktop 缓存。
- * 改动：原版只解析单个 `workbuddy-desktop.info`。WorkBuddy 桌面端在
- *   同一 auth 目录留下带时间戳的备份文件（`workbuddy-desktop.<stamp>.info`），
- *   实测这些文件各自持有不同账号的可用凭据（本机 6 个文件 → 2 个账号）。
- *   本实现改为扫描整个 auth 目录，按 uin 去重为多个可选账号。跟随 App
- *   当前登录（live 文件）仍是默认行为；用户显式选择的账号被严格绑定，
- *   不因积分多少而切换，失效时也不会静默改选其他账号。
+ *     取代：显式 plugin/import 会话权威，桌面端 `owner: 'desktop'` 凭据不再
+ *     写入插件金库、不进账号列表与导出，也不进入 `scanAll`/`current()`/
+ *     `resolve()` 的取 token 集合。桌面端 auth 文件只由 `diagnose()` 只读诊断，
+ *     原文件绝不修改或删除。
  *   另：store 可按区域（cn | global）限定可见账号 —— 国内版与国际版各持
  *   一个 store，账号、刷新、选择完全隔离；插件自有刷新副本也按区域分
  *   文件（`.workbuddy-auth.<region>.json`），双账号同时在线互不覆盖，
@@ -24,9 +20,8 @@
  *   「请重新登录一次」指向的是唯一无效的动作。判定只在失败路径上跑一次
  *   `diagnose()`，健康路径不付任何代价。
  *   另（issue #439）：凭据按 owner 决定能否续期。插件自己扫码持有（plugin）
- *   的会话可续期；桌面端、导入凭据，以及无法证明由插件签发的旧 vault 记录都只读。
- *   只有带 refreshedFrom 的旧记录才证明插件曾经签发过这对 token。显式 plugin/import
- *   的 vault 条目也不会被桌面扫描覆盖。
+ *   的会话可续期；导入凭据只读。无法证明由插件签发的旧 vault 记录迁移为
+ *   `desktop` owner，并在下次扫描合并时从金库中清除。
  *
  * @module dsh-workbuddy-account/auth
  */
@@ -465,8 +460,9 @@ const WORKBUDDY_OWN_PREFIX = '.workbuddy-auth'
 
 /**
  * Directory name (inside the Harness home) of the plugin's unified credential
- * vault: every account the plugin knows — scanned from the desktop app AND
- * added through OAuth sign-in — is persisted there, one file per account.
+ * vault: every plugin OAuth (`plugin`) or imported (`import`) session the plugin
+ * persists lives here, one file per account. Desktop `owner: 'desktop'` entries
+ * are never written and legacy ones are removed on scan.
  */
 export const WORKBUDDY_VAULT_DIRNAME = 'workbuddy-vault'
 
@@ -494,11 +490,10 @@ export function legacyWorkbuddyOwnAuthPath(): string {
 /**
  * The vault's directory for one region inside the Harness home.
  *
- * The vault is the plugin's UNIFIED credential store: every account the
- * plugin knows lives here, whether it was scanned from the desktop app's
- * auth directory or added through OAuth sign-in. One file per account,
- * named by the account's stable id — so two sources yielding the same
- * account converge on the same file instead of duplicating it.
+ * The vault holds the plugin's own sessions (OAuth sign-in and imports, plus
+ * refreshed plugin tokens). One file per account, named by the account's stable
+ * id — so re-signing in or importing the same account replaces its file instead
+ * of duplicating it. Never holds `owner: 'desktop'` cache files after a scan.
  */
 export function workbuddyVaultDir(region: WorkBuddyRegion): string {
   return join(resolveDshHome(), WORKBUDDY_VAULT_DIRNAME, region)
@@ -507,9 +502,9 @@ export function workbuddyVaultDir(region: WorkBuddyRegion): string {
 /**
  * Account ids whose vault document is a PLUGIN OAuth session (`owner: 'plugin'`).
  *
- * Both regions' pool UI and batch actions accept only these accounts; desktop
- * and import credentials stay readable for the chat shim but never become
- * selectable pool members. Read straight from the vault files so the answer
+ * Both regions' pool UI and batch actions accept only these accounts; import
+ * credentials stay selectable outside the pool and desktop credentials are only
+ * a chat-shim fallback, never pool members. Read straight from the vault files so the answer
  * cannot lag behind a scan-merge race or a desktop file for the same account.
  */
 export async function workbuddyPluginVaultAccountIds(region: WorkBuddyRegion): Promise<Set<string>> {
@@ -634,12 +629,9 @@ function parseVaultDocumentWithWriteTime(
 /**
  * File name of the vault's DISMISSAL list, stored beside the vault entries.
  *
- * It exists because deleting a vault entry is not the same as deleting an
- * account. `syncVault` writes every desktop sign-in it scans back into the
- * vault — that is how a desktop account becomes selectable — so removing the
- * vault file alone was undone by the very next scan: the row came back and the
- * button read as broken (measured: `removeAccount` returns true, `accounts()`
- * still lists it).
+ * It exists because deleting a vault entry is not the same as hiding an
+ * account from the plugin's own copies: a legacy per-region own copy or an
+ * in-flight read could otherwise re-list the account on the next scan.
  *
  * Dismissal means HIDDEN UNTIL THE USER SCANS AGAIN, not deleted forever. A
  * desktop sign-in is still there in the app, and the manual 「re-scan」 action is
@@ -1363,50 +1355,22 @@ function isENOENT(error: unknown): boolean {
 }
 
 /**
- * Whether a freshly scanned credential should REPLACE a vault entry of the
- * same account.
- *
- * Explicit `plugin` and `import` sessions are authoritative: this function
- * refuses to replace them at all. For the remaining cache entries (desktop and
- * unknown legacy records), two clocks decide, compared like against like:
- *
- * - The scan's clock is the DESKTOP document's `lastRefreshTime` (the
- *   upstream's own issuance time) — and the live file ranks above every
- *   backup regardless of time, per {@link fileRank}.
- * - The vault entry's clock is `refreshedAtMs`, the local write time of the
- *   plugin refresh (or OAuth login) that produced it. A wall clock is not
- *   comparable to an issuance time, so the two are NOT mixed: the entry is
- *   replaced only when the scan's read is the live sign-in AND either the
- *   entry predates the scan read's issuance, or the entry was written before
- *   the plugin refreshed into it — approximated by requiring the live file's
- *   issuance to be NEWER than the entry's write time.
- *
- * The rule's purpose is breaking the refresh loop: without it, a scan keeps
- * reinstating the (older, soon-to-expire) desktop token over the refreshed
- * vault copy, so every restart re-refreshes every account. With it, the
- * desktop token wins only while it is genuinely newer than what the plugin
- * last wrote — after that the refreshed copy is the operative credential,
- * exactly like the pre-vault per-region copies behaved.
+ * Delete ONE vault credential file under the same file lock every writer
+ * takes. `id` has already passed {@link isVaultCredentialFileName} via
+ * `readVaultEntries`, so `.dismissed.json` and atomic-write `.tmp` siblings
+ * can never be addressed here. Never touches desktop app auth files.
  */
-function shouldReplaceVaultEntry(
-  candidate: WorkBuddyCredential,
-  incumbent: VaultEntry,
-): boolean {
-  // Explicit plugin/import sessions are not a cache of the desktop file. A
-  // newer desktop token must not overwrite them: doing so would change the
-  // session owner and put the plugin's refresh token back on the shared path.
-  const incumbentOwner = credentialOwnerOf(incumbent.credential)
-  if (isAuthoritativeVaultOwner(incumbentOwner)) return false
-  if (fileRank(candidate.filePath) !== 0) return false
-  // A desktop-owned vault entry is only a cache of the desktop file. When the
-  // live file is available, refresh the cache from that source and keep the
-  // desktop session read-only.
-  if (incumbentOwner === 'desktop') return true
-  const writeMs = incumbent.refreshedAtMs
-  if (writeMs === undefined) return true
-  const issuanceMs = candidate.lastRefreshAtMs
-  if (issuanceMs === undefined) return candidate.expiresAtMs > incumbent.credential.expiresAtMs
-  return issuanceMs > writeMs
+async function removeVaultEntryFile(dir: string, id: string): Promise<void> {
+  const path = join(dir, `${id}.json`)
+  try {
+    await withFileLock(path, async () => {
+      await rm(path, { force: true })
+      await rm(`${path}.lock`, { force: true }).catch(() => {})
+    })
+  } catch {
+    // Best-effort cleanup: even if unlink fails on contention, the entry is
+    // still excluded from this round's merge by the caller.
+  }
 }
 
 /**
@@ -1649,18 +1613,6 @@ function isParseableJson(text: string): boolean {
   } catch {
     return false
   }
-}
-
-/**
- * Read one auth file, tolerating absence and unparsable content. Kept as the
- * credential-only view for callers that do not need the failure reason.
- */
-async function readAuthFile(
-  path: string,
-  resolveAtRestKey: () => Promise<Buffer | undefined>,
-): Promise<WorkBuddyCredential | undefined> {
-  const probe = await probeAuthFile(path, resolveAtRestKey)
-  return 'credential' in probe ? probe.credential : undefined
 }
 
 /**
@@ -1934,15 +1886,12 @@ export class WorkBuddyCredentialStore {
   }
 
   /**
-   * Read every local credential, deduplicated by account id. Files are
-   * probed newest-first, so the first entry for an account is its freshest.
+   * The account set (plugin/import only, deduplicated by account id), sharing
+   * one scan across concurrent and repeated reads.
    *
    * A region-scoped store sees only its own region's credentials: the other
    * region's accounts are invisible to selection, refresh, and status alike,
    * which is what keeps the two regions' providers from cross-billing.
-   */
-  /**
-   * The account list, sharing one scan across concurrent and repeated reads.
    *
    * See {@link scanInflight}: the whole performance fix lives in these lines.
    * Every caller keeps its OWN semantics (`current`, `accounts`, `status`,
@@ -1985,71 +1934,35 @@ export class WorkBuddyCredentialStore {
     this.scanFinishedAtMs = 0
   }
 
-  /** The one real scan: read every candidate file, then merge the vault. */
+  /**
+   * The one real scan: plugin-owned legacy copies merged with the plugin vault.
+   *
+   * `owner: 'desktop'` credentials are never part of this store's account set:
+   * they are excluded from `byId` here so `accounts()`, `current()`, `resolve()`,
+   * `status()` and `credentialFor()` all agree on the plugin/import accounts
+   * alone (no desktop row selected while a plugin row looks selected). Desktop
+   * auth files remain readable only to `diagnose()` diagnostics, untouched.
+   */
   private async scanAll(): Promise<readonly WorkBuddyCredential[]> {
-    const files = await this.candidateFiles()
-    // Dismissed accounts are filtered at BOTH ends of the merge. Here, before
-    // the desktop scan joins the map: without this the account is rebuilt into
-    // the vault by `syncVault` on every scan, so a removal never sticks (the
-    // reported "cannot delete a desktop-scanned account").
     const dismissed = await readDismissed(this.vaultDir())
     const byId = new Map<string, WorkBuddyCredential>()
-    const rejectedById = new Map<string, WorkBuddyCredential>()
-    for (const file of files) {
-      const raw = await readAuthFile(file, this.resolveAtRestKey)
-      if (raw === undefined || !this.matchesRegion(raw.domain)) continue
-      // Every credential read from the desktop auth directory belongs to the
-      // desktop session, whatever its on-disk shape (plaintext or envelope).
-      const credential: WorkBuddyCredential = { ...raw, owner: 'desktop' }
-      const id = workbuddyAccountId(credential)
-      if (dismissed.has(id)) continue
-      if (this.isEdgeRejected(credential)) {
-        // Keep it only as a last resort: the vault may hold a working credential
-        // for this same account, and a live file must not permanently shadow it.
-        rejectedById.set(id, credential)
-        continue
-      }
-      const existing = byId.get(id)
-      if (existing === undefined) {
-        byId.set(id, credential)
-        continue
-      }
-      // The live file outranks backups; between two backups the freshest
-      // issuance time wins (see {@link isFresher}).
-      //
-      // Display names are carried forward from whichever copy is discarded: the
-      // app does not always re-write `displayName` / `enterpriseUserName`, and
-      // dropping them here would silently fall back to the login alias — the
-      // exact symptom issue #124 reports, returning on its own.
-      if (isFresher(credential, existing)) byId.set(id, mergeCredentialDisplayNames(existing, credential))
-      else byId.set(id, mergeCredentialDisplayNames(credential, existing))
-    }
     for (const own of await this.readOwns()) {
       if (!this.matchesRegion(own.domain)) continue
       const id = workbuddyAccountId(own)
       if (dismissed.has(id)) continue
       const existing = byId.get(id)
-      // The plugin's refreshed copy carries no `lastRefreshTime` of its own, so
-      // it cannot be ranked by issuance time. It supersedes a desktop file only
-      // when it actually lives longer — and never displaces the live sign-in,
-      // which the app keeps up to date and which the upstream always accepts.
       if (existing === undefined) {
         byId.set(id, own)
-      } else if (fileRank(existing.filePath) !== 0 && own.expiresAtMs > existing.expiresAtMs) {
-        byId.set(id, own)
+      } else if (isFresher(own, existing)) {
+        byId.set(id, mergeCredentialDisplayNames(existing, own))
+      } else {
+        byId.set(id, mergeCredentialDisplayNames(own, existing))
       }
     }
-    // The unified vault: scanned sign-ins are merged INTO it (incremental,
-    // deduplicated, write-only-on-change), and its entries join the readable
-    // set — that is how an OAuth-added account (which no desktop scan will
-    // ever re-find) stays selectable across restarts.
+    // The unified vault holds plugin OAuth (`plugin`) and imported (`import`)
+    // sessions, which join the readable set here; legacy `desktop` entries in
+    // the vault are purged on disk and excluded from the merge.
     await this.syncVault(byId, dismissed)
-    // No vault/alternate credential was found for a demoted file. Restore it so
-    // a genuinely single dead credential still reports the useful edge 401,
-    // instead of making the account vanish from the card.
-    for (const [id, credential] of rejectedById) {
-      if (!byId.has(id)) byId.set(id, credential)
-    }
     // FROZEN because this exact array is now handed to several callers (see
     // {@link scanInflight}). They all treat it as read-only today — find, some,
     // map — but a future `sort()` or `splice()` on it would silently reorder
@@ -2059,13 +1972,12 @@ export class WorkBuddyCredentialStore {
   }
 
   /**
-   * Merge the scan's credentials into the vault and read the vault back.
+   * Merge the vault's plugin/import entries into the scan result and purge
+   * legacy `owner: 'desktop'` entries from the plugin vault directory.
    *
-   * Incremental by contract: a scan that finds nothing new writes nothing.
-   * Per account, the vault entry is written only when the scan's read is
-   * fresher by {@link isFresherVaultEntry} — so a steady-state scan is
-   * mtime-stable and every sync is O(accounts) reads with at most one write
-   * per CHANGED account.
+   * A scan never writes desktop files into the vault (and writes nothing at
+   * all: vault writes happen only through `addOAuthAccount` and `refreshNow`),
+   * so a steady-state scan leaves every surviving vault file's mtime unchanged.
    */
   private async syncVault(scan: Map<string, WorkBuddyCredential>, dismissed: ReadonlySet<string>): Promise<void> {
     const dir = this.vaultDir()
@@ -2078,96 +1990,31 @@ export class WorkBuddyCredentialStore {
       // broken directory cannot be made worse by this call.
       return
     }
-    let dirReady = false
     const rejectedVaultEntries = new Map<string, WorkBuddyCredential>()
-    for (const [id, credential] of scan) {
-      // The write-back half of the same filter: this loop is what recreated a
-      // deleted desktop account, so a dismissal must stop it here too.
-      if (dismissed.has(id)) continue
-      const incumbent = entries.get(id)
-      if (incumbent !== undefined && !shouldReplaceVaultEntry(credential, incumbent)) continue
-      if (!dirReady) {
-        try {
-          await mkdir(dir, { recursive: true })
-          dirReady = true
-        } catch {
-          // No writable vault: discovery still returns the scan's accounts.
-          return
-        }
-      }
-      const wrote = await this.writeVaultCredential(
-        dir,
-        id,
-        credential,
-        undefined,
-        incumbent === undefined || incumbent.credential.accessToken !== credential.accessToken,
-        existing => existing === undefined || shouldReplaceVaultEntry(credential, existing),
-      )
-      if (!wrote) continue
-      entries.set(id, { credential: { ...credential, source: 'dsh' }, refreshedAtMs: Date.now() })
+    // Purge legacy desktop-owned vault cache files. Only account-id-named
+    // credential files ever enter `entries`, so bookkeeping files such as
+    // `.dismissed.json` and `.tmp` siblings are never touched. Entries that
+    // cannot be unlinked right now are still excluded from the merge below.
+    for (const [id, entry] of [...entries]) {
+      if (credentialOwnerOf(entry.credential) !== 'desktop') continue
+      entries.delete(id)
+      await removeVaultEntryFile(dir, id)
     }
     for (const [id, entry] of entries) {
       if (!this.matchesRegion(entry.credential.domain)) continue
-      const existing = scan.get(id)
-      // A dismissed account must not re-enter through the vault loop either:
-      // its vault file is gone, but a stale entry can outlive the delete when
-      // the write and the delete interleave.
       if (dismissed.has(id)) continue
       if (this.isEdgeRejected(entry.credential)) {
-        // A demoted vault-only account used to vanish completely: unlike a
-        // desktop candidate, it had no last-resort fallback after this skip.
-        // Keep it visible unless the scan already found a working alternative.
+        // A demoted vault-only account must not vanish completely when no
+        // other copy of it is present: restore it as a last resort below.
         rejectedVaultEntries.set(id, entry.credential)
         continue
       }
-      // A vault entry the scan did not re-find is exactly the OAuth case (no
-      // desktop file backs it), so it joins unconditionally.
-      //
-      // Explicit plugin/import sessions are authoritative and win before any
-      // freshness comparison. For other vault entries the live desktop sign-in
-      // keeps priority per {@link fileRank}, with one exception — the entry
-      // records, in `refreshedFrom`, that the plugin itself refreshed THAT
-      // file. The plugin's token was issued in answer to it and is strictly
-      // newer than the copy the app last wrote, so serving the app's older
-      // token here would resurrect it on every restart and refresh again each
-      // time.
-      //
-      // ISSUE #316 (2026-11-27): a NON-live desktop file is a timestamped
-      // BACKUP, and the upstream has revoked those tokens even though their
-      // stored `expiresAt` still advertises a far-future date (2027 on the
-      // reported machine). Comparing expiry here made a dead 2027 snapshot beat
-      // a working vault copy — the account then got an HTML 401 until the
-      // snapshots were moved away. A backup's `expiresAt` is therefore not a
-      // trustworthy ordering signal against a vault entry: the vault is the
-      // plugin's own validated/refreshable copy, so it wins over ANY non-live
-      // desktop file regardless of advertised expiry. Live sign-ins are still
-      // untouched (the `fileRank !== 0` guard), so the normal "app is signed in
-      // and current" path keeps its priority.
+      // Vault plugin/import sessions are authoritative; an explicit session
+      // also supersedes a legacy own copy of the same account id.
+      const existing = scan.get(id)
       if (existing === undefined) {
         scan.set(id, entry.credential)
       } else if (isAuthoritativeVaultOwner(credentialOwnerOf(entry.credential))) {
-        // A plugin OAuth or imported session is authoritative for this account:
-        // never let a desktop scan (live or backup) take it over, even when the
-        // desktop file claims a newer issuance time. That takeover is what
-        // re-enabled the shared refresh-token path in #439.
-        scan.set(id, entry.credential)
-      } else if (credentialOwnerOf(entry.credential) === 'desktop' && fileRank(existing.filePath) === 0) {
-        // A desktop cache must never override the live desktop file. The live
-        // file remains the source of truth and is read-only in this plugin.
-        scan.set(id, existing)
-      } else if (entry.refreshedFrom !== undefined && entry.refreshedFrom === authFileName(existing.filePath)) {
-        scan.set(id, entry.credential)
-      } else if (entry.credential.lastRefreshAtMs !== undefined
-        && existing.lastRefreshAtMs !== undefined
-        && entry.credential.lastRefreshAtMs > existing.lastRefreshAtMs) {
-        // The live basename still outranks desktop backups, but it is not a
-        // promise that the file's CONTENTS are newer than a fresh OAuth login.
-        // When both sides carry the upstream issuance time, the newer vault
-        // credential must win; otherwise a stale live file can shadow it until
-        // the first edge 401 (#429).
-        scan.set(id, entry.credential)
-      } else if (fileRank(existing.filePath) !== 0) {
-        // The scan found only a backup; the vault's validated copy wins.
         scan.set(id, entry.credential)
       }
     }
@@ -2222,17 +2069,18 @@ export class WorkBuddyCredentialStore {
    * that case, and so does this.
    */
   async accounts(): Promise<WorkBuddyAccountChoice[]> {
-    const credentials = await this.readAll()
+    // Defense in depth on top of `scanAll`: `owner: 'desktop'` is never exposed
+    // to UI lists, status `accounts`, pool rows, or credential export.
+    const credentials = (await this.readAll()).filter(
+      credential => credentialOwnerOf(credential) !== 'desktop',
+    )
     if (credentials.length === 0) return []
     const hasExplicitSelection = this.accountId !== undefined
     const selectedExists = hasExplicitSelection
       && credentials.some(credential => workbuddyAccountId(credential) === this.accountId)
     const defaultSelected = this.preferred(credentials)
-    // The SAME precedence `current()` uses, resolved to an id once. Mirroring it
-    // here (rather than calling `current()`) keeps this list a single read of
-    // the credential directory; the fall-through rules are identical: a rotated
-    // id that names no local account is ignored, and an explicit choice that
-    // matches nothing marks nothing.
+    // The SAME precedence `current()` uses, resolved over the SAME credential
+    // set `current()` reads (both exclude `desktop` via `scanAll`).
     const rotatedId = this.rotatedAccountId !== undefined
       && credentials.some(credential => workbuddyAccountId(credential) === this.rotatedAccountId)
       ? this.rotatedAccountId
@@ -2422,6 +2270,9 @@ export class WorkBuddyCredentialStore {
     clearRejection = true,
     guard?: (existing: VaultEntry | undefined) => boolean,
   ): Promise<boolean> {
+    // Only explicit plugin/import sessions may live in the plugin vault; a
+    // desktop cache would be deleted by the next `syncVault` anyway.
+    if (!isAuthoritativeVaultOwner(credentialOwnerOf(credential))) return false
     const path = join(dir, `${accountId}.json`)
     const wrote = await writeVaultEntry(dir, accountId, credential, refreshedFrom, guard)
     if (wrote && clearRejection) this.edgeRejectedFiles.delete(path)
@@ -2499,29 +2350,16 @@ export class WorkBuddyCredentialStore {
    * Obtain a usable credential after an upstream session-dead response, used by
    * paths such as web search that may retry once.
    *
-   * Renewable owners go through the normal refresh and persistence path. A
-   * desktop credential is never refreshed here: re-scan the desktop source once
-   * in case the app already wrote a newer token, otherwise surface the
-   * read-only error. Imported credentials cannot be refreshed by design.
+   * Renewable owners go through the normal refresh and persistence path.
+   * Desktop credentials are no longer part of this store's account set, and
+   * imported credentials cannot be refreshed by design, so both surface the
+   * read-only error here.
    */
   async refreshAfterSessionDead(credential: WorkBuddyCredential): Promise<WorkBuddyCredential> {
     const owner = credentialOwnerOf(credential)
     if (isRenewableCredentialOwner(owner)) return await this.renewCredentialForUse(credential, 'session-dead')
-    if (owner === 'desktop') {
-      this.invalidateScan()
-      const latest = await this.credentialFor(workbuddyAccountId(credential))
-      if (latest !== undefined
-        && credentialOwnerOf(latest) === 'desktop'
-        && isLiveDesktopAuthFileName(authFileName(latest.filePath))
-        && latest.accessToken !== credential.accessToken
-        && !isCredentialExpired(latest)) {
-        return latest
-      }
-      this.auditRefresh(credential, 'blocked', 'session-dead')
-      throw new WorkBuddyReadOnlyCredentialError('desktop')
-    }
     this.auditRefresh(credential, 'blocked', 'session-dead')
-    throw new WorkBuddyReadOnlyCredentialError('import')
+    throw new WorkBuddyReadOnlyCredentialError(owner === 'desktop' ? 'desktop' : 'import')
   }
 
   /** The credential to send upstream: {@link current}, refreshed on demand. */
@@ -2708,16 +2546,15 @@ export class WorkBuddyCredentialStore {
    * Remove ONE account from this region's list, by id.
    *
    * The account is DISMISSED, not merely deleted. Deleting the vault entry alone
-   * was undone by the next scan: `syncVault` writes every desktop sign-in it
-   * finds back into the vault (that is how a desktop account becomes selectable)
-   * and `readAll` merges the vault in afterwards, so a removed desktop account
-   * returned on the very next read while `removeAccount` had reported `true`.
-   * Measured before the fix: remove → `true`, then `accounts()` still lists it.
+   * was undone by the next scan merging a legacy per-region own copy back in, so
+   * a removed account returned on the very next read while `removeAccount` had
+   * reported `true`. Measured before the fix: remove → `true`, then `accounts()`
+   * still lists it.
    *
    * The desktop app's auth files stay read-only: dismissing hides the account
-   * from this plugin without signing the app out, and that is exactly what the
-   * card says. Re-adding it (a fresh OAuth sign-in or an import) clears the
-   * dismissal, so the account is not lost to a future login.
+   * from this plugin without touching the app, and that is exactly what the card
+   * says. Re-adding it (a fresh OAuth sign-in or an import) clears the dismissal,
+   * so the account is not lost to a future login.
    *
    * Returns whether a stored vault entry was also removed, so the caller can
    * still tell "removed" from "only a desktop sign-in" — the dismissal happens

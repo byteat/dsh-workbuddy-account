@@ -8,6 +8,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { run } from '../src/bin.ts'
+import { seedPluginVaultAccount } from './plugin-vault-seed.ts'
 
 const DAY = 24 * 60 * 60 * 1000
 let root: string
@@ -32,7 +33,7 @@ afterEach(async () => {
   await rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 })
 })
 
-describe('CLI status does not early-refresh a valid desktop credential', () => {
+describe('CLI status does not early-refresh a valid plugin credential', () => {
   it('reports credits without calling the refresh endpoint', async () => {
     const authDir = join(root, 'auth')
     await mkdir(authDir, { recursive: true })
@@ -47,6 +48,7 @@ describe('CLI status does not early-refresh a valid desktop credential', () => {
       },
     }), 'utf8')
     process.env.WORKBUDDY_AUTH_FILE = authFile
+    await seedPluginVaultAccount({ region: 'cn', uid: 'uid-cli', uin: '100000000001', nickname: 'Fixture', accessToken: 'token-old', refreshToken: 'refresh-old', expiresAtMs: Date.now() + 10 * DAY, domain: 'www.codebuddy.cn' })
 
     let refreshCalls = 0
     let creditCalls = 0
@@ -81,7 +83,7 @@ describe('CLI status does not early-refresh a valid desktop credential', () => {
     }
 
     expect(exit).toBe(0)
-    expect(refreshCalls, 'diagnostics must not rotate a still-valid desktop session').toBe(0)
+    expect(refreshCalls, 'status read must not rotate a still-valid plugin session').toBe(0)
     expect(creditCalls).toBe(1)
     expect(chunks.join('')).toContain('"status":"signed-in"')
   })

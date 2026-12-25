@@ -282,6 +282,7 @@ describe('global check-in host wiring', () => {
     expect(GLOBAL_CHECKIN_ROUTES.checkin).toBe('/plugins/dsh-workbuddy-account/global-checkin/checkin')
     expect(GLOBAL_CHECKIN_ROUTES.refresh).toBe('/plugins/dsh-workbuddy-account/global-checkin/refresh')
     expect(GLOBAL_CHECKIN_ROUTES.settings).toBe('/plugins/dsh-workbuddy-account/global-checkin/settings')
+    expect(GLOBAL_CHECKIN_ROUTES.clearHistory).toBe('/plugins/dsh-workbuddy-account/global-checkin/clear-history')
     expect(GLOBAL_CHECKIN_TOOL_NAME).toBe('dsh_workbuddy_account')
   })
 
@@ -314,7 +315,7 @@ function collectRoutes() {
 
 async function invokeRoute(
   handler: (req: any, res: any) => Promise<void>,
-  init: { method: 'GET' | 'POST', url: string, body?: unknown },
+  init: { method: 'GET' | 'POST', url: string, body?: unknown, host?: string },
 ): Promise<{ status: number, body: Record<string, unknown> }> {
   let statusCode = 0
   let payload = ''
@@ -326,11 +327,58 @@ async function invokeRoute(
   }
   const req = Object.assign(
     Readable.from(init.body === undefined ? [] : [Buffer.from(JSON.stringify(init.body))]),
-    { method: init.method, url: init.url, headers: { host: '127.0.0.1:62283' }, socket: { localAddress: '127.0.0.1' } },
+    { method: init.method, url: init.url, headers: { host: init.host ?? '127.0.0.1:62283' }, socket: { localAddress: '127.0.0.1' } },
   )
   await handler(req, res)
   return { status: statusCode, body: JSON.parse(payload || '{}') as Record<string, unknown> }
 }
+
+describe('clear-history route clears persisted check-in history, not just memory', () => {
+  it('POST clears state files on disk for one region or region=all, and rejects non-POST and untrusted host', async () => {
+    const root = await tempRoot()
+    const cn = harness({ stateDir: join(root, 'state'), region: 'cn' })
+    const global = harness({ stateDir: join(root, 'state'), region: 'global' })
+    await cn.engine.runCheckin({ trigger: 'manual' })
+    await global.engine.runCheckin({ trigger: 'manual' })
+    const cnFile = join(root, 'state', 'cn-checkin.json')
+    const globalFile = join(root, 'state', 'global-checkin.json')
+    expect(JSON.parse(await readFile(cnFile, 'utf8')).history).toHaveLength(1)
+    expect(JSON.parse(await readFile(globalFile, 'utf8')).history).toHaveLength(1)
+
+    const { handlers, webCtx } = collectRoutes()
+    registerGlobalCheckinRoutes(webCtx as never, { cn: cn.engine, global: global.engine }, () => [])
+    const route = handlers.get(GLOBAL_CHECKIN_ROUTES.clearHistory)!
+    expect(route).toBeDefined()
+
+    // GET is refused with 405 and leaves disk history intact.
+    const getAttempt = await invokeRoute(route, { method: 'GET', url: `${GLOBAL_CHECKIN_ROUTES.clearHistory}?region=all` })
+    expect(getAttempt.status).toBe(405)
+    expect(JSON.parse(await readFile(cnFile, 'utf8')).history).toHaveLength(1)
+
+    // Untrusted Host header is refused by requireLoopback (403) before touching state.
+    const foreignHost = await invokeRoute(route, { method: 'POST', url: `${GLOBAL_CHECKIN_ROUTES.clearHistory}?region=all`, host: 'evil.example.com' })
+    expect(foreignHost.status).toBe(403)
+    expect(JSON.parse(await readFile(cnFile, 'utf8')).history).toHaveLength(1)
+
+    // Single-region clear: only CN history is emptied on disk; global still has 1.
+    const cnClear = await invokeRoute(route, { method: 'POST', url: `${GLOBAL_CHECKIN_ROUTES.clearHistory}?region=cn`, body: {} })
+    expect(cnClear.status).toBe(200)
+    expect(JSON.parse(await readFile(cnFile, 'utf8')).history).toEqual([])
+    expect(JSON.parse(await readFile(globalFile, 'utf8')).history).toHaveLength(1)
+
+    // Re-populate CN and clear BOTH via region=all; a fresh engine instance (or
+    // reloaded state) must read back empty history from the persisted JSON files.
+    await cn.engine.runCheckin({ trigger: 'manual' })
+    expect(JSON.parse(await readFile(cnFile, 'utf8')).history.length).toBeGreaterThan(0)
+    const allClear = await invokeRoute(route, { method: 'POST', url: `${GLOBAL_CHECKIN_ROUTES.clearHistory}?region=all`, body: {} })
+    expect(allClear.status).toBe(200)
+    expect(JSON.parse(await readFile(cnFile, 'utf8')).history).toEqual([])
+    expect(JSON.parse(await readFile(globalFile, 'utf8')).history).toEqual([])
+    const stateGet = handlers.get(GLOBAL_CHECKIN_ROUTES.state)!
+    expect((await invokeRoute(stateGet, { method: 'GET', url: `${GLOBAL_CHECKIN_ROUTES.state}?region=cn` })).body['history']).toEqual([])
+    expect((await invokeRoute(stateGet, { method: 'GET', url: `${GLOBAL_CHECKIN_ROUTES.state}?region=global` })).body['history']).toEqual([])
+  })
+})
 
 describe('domestic and international share one check-in policy', () => {
   it('CN engine lists only plugin accounts and claims them (desktop/import stay read-only)', async () => {

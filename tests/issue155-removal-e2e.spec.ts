@@ -43,6 +43,7 @@ import { Context, Service } from '@deepseek-ai/cordis'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import * as WorkBuddy from '../src/index.ts'
 import { WORKBUDDY_POOL_PATH, WORKBUDDY_USAGE_PATH } from '../src/status-paths.ts'
+import { seedPluginVaultAccount } from './plugin-vault-seed.ts'
 
 /** An id in the shape the route's `isVaultAccountId` accepts (24 hex), absent locally. */
 const DEAD = 'cd0f1a2b3c4d5e6f7a8b9c0d'
@@ -143,6 +144,7 @@ async function writeAuthFixture(root: string): Promise<string> {
       refreshExpiresAt: Date.now() + 7 * 86_400_000,
     },
   }), 'utf8')
+  await seedPluginVaultAccount({ region: 'cn', uid: 'uid-1', uin: '100000000001', nickname: 'Alpha', accessToken: 'token-alpha', refreshToken: 'refresh-alpha', domain: 'www.codebuddy.cn' })
   return join(dir, 'workbuddy-desktop.info')
 }
 
@@ -232,10 +234,13 @@ const persistedAccounts = (): Record<string, unknown> => liveConfig['accounts'] 
 const accountWrites = (): string[] => mutations.filter(field => field === 'accounts')
 
 let root: string
+const originalDshHome = process.env.DSH_HOME
 beforeEach(async () => {
   root = await mkdtemp(join(tmpdir(), 'wb-issue155-'))
+  process.env.DSH_HOME = root
 })
 afterEach(async () => {
+  if (originalDshHome === undefined) delete process.env.DSH_HOME; else process.env.DSH_HOME = originalDshHome
   await context?.fiber.dispose()
   context = undefined
   liveConfig = {}

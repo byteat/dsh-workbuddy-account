@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { jwtIdentityOf, oauthPoll, oauthStart, regionOfOAuthAccount } from '../src/oauth.ts'
 import { WorkBuddyCredentialStore, workbuddyAccountId } from '../src/auth.ts'
-import { mkdtemp, mkdir, rm, writeFile, readdir } from 'node:fs/promises'
+import { mkdtemp, mkdir, readFile, rm, writeFile, readdir } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -436,14 +436,11 @@ describe('OAuth account lands in the vault and is discovered', () => {
     expect(workbuddyAccountId((await store.current())!)).toBe(accounts[0]?.id)
   })
 
-  it('a desktop scan still updates a desktop-owned vault cache when the live file is fresher', async () => {
-    // Two desktop documents for one account: the vault first cached the older
-    // scan, then the app re-issued the live file. Desktop-owned caches remain
-    // replaceable by a newer desktop read, while explicit plugin/import
-    // sessions stay authoritative.
+  it('never caches desktop scans into the vault and never lists them as accounts', async () => {
     const authDir = join(root, 'auth')
     await mkdir(authDir, { recursive: true })
-    await writeFile(join(authDir, 'workbuddy-desktop.info'), JSON.stringify({
+    const desktopPath = join(authDir, 'workbuddy-desktop.info')
+    await writeFile(desktopPath, JSON.stringify({
       account: { uid: 'uid-y', uin: '100600', nickname: 'Tau' },
       auth: {
         accessToken: 'desktop-v1', refreshToken: 'r', domain: 'www.codebuddy.cn',
@@ -452,16 +449,13 @@ describe('OAuth account lands in the vault and is discovered', () => {
     }), 'utf8')
     const vaultDir = join(root, 'vault')
     const first = new WorkBuddyCredentialStore({
-      region: 'cn',
-      authDirs: [authDir],
-      vaultDir,
+      region: 'cn', authDirs: [authDir], vaultDir,
       refresh: async () => ({ accessToken: 'never' }),
     })
-    const firstAccounts = await first.accounts()
-    expect(firstAccounts).toHaveLength(1)
-    expect((await first.current())?.accessToken).toBe('desktop-v1')
+    expect(await first.accounts()).toEqual([])
+    expect(await first.current()).toBeUndefined()
 
-    await writeFile(join(authDir, 'workbuddy-desktop.info'), JSON.stringify({
+    await writeFile(desktopPath, JSON.stringify({
       account: { uid: 'uid-y', uin: '100600', nickname: 'Tau' },
       auth: {
         accessToken: 'desktop-v2', refreshToken: 'r', domain: 'www.codebuddy.cn',
@@ -469,19 +463,14 @@ describe('OAuth account lands in the vault and is discovered', () => {
       },
     }), 'utf8')
     const second = new WorkBuddyCredentialStore({
-      region: 'cn',
-      authDirs: [authDir],
-      vaultDir,
+      region: 'cn', authDirs: [authDir], vaultDir,
       refresh: async () => ({ accessToken: 'never' }),
     })
-    const accounts = await second.accounts()
-    expect(accounts).toHaveLength(1)
-    expect((await second.current())?.accessToken).toBe('desktop-v2')
-    const entry = JSON.parse(await (await import('node:fs/promises')).readFile(join(vaultDir, accounts[0]!.id + '.json'), 'utf8'))
-    expect(entry.owner).toBe('desktop')
-    expect(entry.auth.accessToken).toBe('desktop-v2')
-  })
-
+    expect(await second.accounts()).toEqual([])
+    const vaultFiles = await readdir(vaultDir).catch(() => [] as string[])
+    expect(vaultFiles.filter(name => name.endsWith('.json'))).toEqual([])
+    expect(JSON.parse(await readFile(desktopPath, 'utf8')).auth.accessToken).toBe('desktop-v2')
+  });
   it('logout clears the region vault directory', async () => {
     const vaultDir = join(root, 'vault')
     const store = new WorkBuddyCredentialStore({

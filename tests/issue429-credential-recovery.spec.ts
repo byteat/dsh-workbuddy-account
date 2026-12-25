@@ -127,27 +127,26 @@ describe('issue #429: demoted vault credentials remain recoverable', () => {
     expect((await store.current())?.accessToken).toBe('refreshed-token')
   })
 
-  it('does not clear a demotion when syncVault merely rewrites the same token', async () => {
+  it('does not clear a demotion merely because an account scan runs', async () => {
     const store = storeOf()
     const id = await store.addOAuthAccount(oauthCredential('same-token'))
-    const vaultPath = join(vaultDir, `${id}.json`)
+    const vaultPath = join(vaultDir, id + '.json')
     store.demoteEdgeRejectedFile(vaultPath)
     await writeDesktop('same-token', Date.now() + 60_000)
 
     await store.accounts()
     const rejected = (store as unknown as { edgeRejectedFiles: Map<string, string | null> }).edgeRejectedFiles
     expect(rejected.get(vaultPath)).toBeNull()
-  })
-
-  it('does not let a demoted vault fallback override a valid same-account desktop credential', async () => {
+    expect((await store.accounts()).map(a => a.id)).toEqual([id])
+  });
+  it('never lets a desktop file replace a plugin vault session (even when demoted)', async () => {
     const store = storeOf()
     const id = await store.addOAuthAccount(oauthCredential('vault-token'))
-    store.demoteEdgeRejectedFile(join(vaultDir, `${id}.json`))
+    store.demoteEdgeRejectedFile(join(vaultDir, id + '.json'))
     await writeDesktop('valid-desktop-token', Date.now() + 60_000)
 
-    expect((await store.current())?.accessToken).toBe('valid-desktop-token')
-  })
-})
+    expect((await store.current())?.accessToken).toBe('vault-token')
+  });})
 
 describe('issue #429: chat edge-auth failures notify the demotion observer', () => {
   const credential: WorkBuddyCredential = {

@@ -10,7 +10,8 @@
  * @module dsh-workbuddy-account/tests/pool-e2e
  */
 
-import { mkdtemp, mkdir, writeFile } from 'node:fs/promises'
+import { readdir, readFile, mkdtemp, mkdir, writeFile } from 'node:fs/promises'
+import { seedPluginVaultAccount } from './plugin-vault-seed.ts'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Readable } from 'node:stream'
@@ -21,6 +22,7 @@ import { WORKBUDDY_POOL_PATH, WORKBUDDY_USAGE_PATH } from '../src/status-paths.t
 import { WorkBuddyUpstreamClient } from '../src/upstream.ts'
 import { readPoolProbes, writePoolProbes } from '../src/account-pool-store.ts'
 import { exclusionOf } from '../src/account-pool.ts'
+import { resolveGlobalCheckinStateDir } from '../src/global-checkin.ts'
 import * as Shim from '../src/shim.ts'
 
 /** Mounted context; disposed after each test. */
@@ -91,6 +93,14 @@ async function writeSecondAuthFixture(root: string): Promise<string> {
       refreshExpiresAt: Date.now() + 7 * 86_400_000,
     },
   }), 'utf8')
+  await seedPluginVaultAccount({
+    region: 'cn',
+    uid: 'uid-2', uin: '100000000002', nickname: 'Beta',
+    
+    accessToken: 'token-beta', refreshToken: 'refresh-token-beta',
+    expiresAtMs: Date.now() + 10 * 86_400_000,
+    domain: 'www.codebuddy.cn',
+  })
   return path
 }
 
@@ -119,6 +129,14 @@ async function writeEnterpriseAuthFixture(dir: string): Promise<string> {
       refreshExpiresAt: Date.now() + 7 * 86_400_000,
     },
   }), 'utf8')
+  await seedPluginVaultAccount({
+    region: 'cn',
+    uid: 'uid-ent', uin: '100000000003', nickname: 'Gamma',
+    enterpriseId: 'ent-1',
+    accessToken: 'token-gamma', refreshToken: 'refresh-token-gamma',
+    expiresAtMs: Date.now() + 10 * 86_400_000,
+    domain: 'www.codebuddy.cn',
+  })
   return path
 }
 
@@ -138,6 +156,14 @@ async function writeAuthFixture(root: string): Promise<string> {
       refreshExpiresAt: Date.now() + 7 * 86_400_000,
     },
   }), 'utf8')
+  await seedPluginVaultAccount({
+    region: 'cn',
+    uid: 'uid-1', uin: '100000000001', nickname: 'Alpha',
+    
+    accessToken: 'token-alpha', refreshToken: 'refresh-token-alpha',
+    expiresAtMs: Date.now() + 10 * 86_400_000,
+    domain: 'www.codebuddy.cn',
+  })
   return path
 }
 
@@ -168,19 +194,31 @@ async function promoteFixtureToPlugin(
   if (home === undefined) throw new Error('DSH_HOME is required for the plugin-vault fixture')
   const vaultDir = join(home, 'workbuddy-vault', 'cn')
   await mkdir(vaultDir, { recursive: true })
+  const path = join(vaultDir, `${accountId}.json`)
+  // The fixture writer already seeded an owner=plugin document whose filename
+  // matches its own identity hash; only ensure ownership here (never write a
+  // fixed uin into another account's filename, which readVaultEntries rejects).
+  try {
+    const doc = JSON.parse(await readFile(path, 'utf8'))
+    doc.owner = 'plugin'
+    await writeFile(path, JSON.stringify(doc), 'utf8')
+    return
+  } catch {
+    // Fallback below writes a fresh document under its OWN derived id.
+  }
+  const realId = WorkBuddy.workbuddyAccountId({ uid, uin })
   const now = Date.now()
-  await writeFile(join(vaultDir, `${accountId}.json`), JSON.stringify({
+  await writeFile(join(vaultDir, `${realId}.json`), JSON.stringify({
     version: 1,
-    accountId,
-    refreshedAtMs: now - 1000,
+    accountId: realId,
+    refreshedAtMs: now,
     owner: 'plugin',
     auth: {
       accessToken: token,
       refreshToken: `${token}-refresh`,
       domain: 'www.codebuddy.cn',
-      expiresAt: Math.floor((now + 2 * 86_400_000) / 1000),
-      refreshExpiresAt: Math.floor((now + 7 * 86_400_000) / 1000),
-      lastRefreshTime: Math.floor((now - 8 * 86_400_000) / 1000),
+      expiresAt: Math.floor((now + 10 * 86_400_000) / 1000),
+      refreshExpiresAt: Math.floor((now + 20 * 86_400_000) / 1000),
     },
     account: { uid, uin, nickname, enterpriseId },
   }), 'utf8')
@@ -473,37 +511,43 @@ describe('the mounted plugin: promises the UI makes', () => {
     }
   })
 
-  it('lists only plugin OAuth accounts in the pool: desktop/import credentials stay read-only', async () => {
+  it('lists only plugin OAuth accounts in the pool: import credentials and desktop files stay out', async () => {
     const authFile = await writeAuthFixture(root)
     await writeSecondAuthFixture(root)
     const ids = await discoverAccountIds(authFile)
     expect(ids).toHaveLength(2)
-    const [pluginId, desktopId] = ids as [string, string]
-    // Only the first account has a plugin-owned vault session.
-    await promoteFirstFixtureToPlugin(pluginId)
+    const home = process.env.DSH_HOME!
+    let pluginId = ''
+    let importId = ''
+    for (const id of ids) {
+      const file = join(home, 'workbuddy-vault', 'cn', id + '.json')
+      const doc = JSON.parse(await readFile(file, 'utf8'))
+      if (doc.account.nickname === 'Alpha') pluginId = id
+      else {
+        importId = id
+        doc.owner = 'import'
+        await writeFile(file, JSON.stringify(doc), 'utf8')
+      }
+    }
     const credits = vi.spyOn(WorkBuddyUpstreamClient.prototype, 'fetchCredits')
       .mockResolvedValue({ total: 500, expiringSoon: 0, packages: [] })
     const fetch = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => Response.json({ code: 0, data: {} }))
     try {
       await mount({ authFile, regions: { cn: { enabled: true, pool: { enabled: true, memberAccountIds: ids } } } })
-      const usage = await call(WORKBUDDY_USAGE_PATH, { url: `${WORKBUDDY_USAGE_PATH}?region=cn` })
+      const usage = await call(WORKBUDDY_USAGE_PATH, { url: WORKBUDDY_USAGE_PATH + '?region=cn' })
       expect(usage.status).toBe(200)
       const pool = usage.body['pool'] as {
         accounts: { accountId: string }[]
         otherAccounts?: { id: string }[]
       }
-      // The desktop-only account is neither a member row nor an addable candidate.
       expect(pool.accounts.map(row => row.accountId)).toEqual([pluginId])
-      expect((pool.otherAccounts ?? []).map(row => row.id)).not.toContain(desktopId)
-      expect(pool.accounts.map(row => row.accountId)).not.toContain(desktopId)
-      // Chat shim still sees the desktop credential for serving (not disabled).
-      expect(credits).toBeDefined()
+      expect((pool.otherAccounts ?? []).map(row => row.id)).not.toContain(importId)
+      expect(pool.accounts.map(row => row.accountId)).not.toContain(importId)
     } finally {
       fetch.mockRestore()
       credits.mockRestore()
     }
-  })
-
+  });
   it('does not report an enterprise quota reset as lapsing credit (issues #344, #346)', async () => {
     // ISOLATE `DSH_HOME` FOR THIS CASE. That is not tidiness — it is required.
     // The credential vault lives under `DSH_HOME` and persists every credential
@@ -744,8 +788,17 @@ describe('the mounted plugin: defects found by driving the real code (now fixed)
     expect(body).toContain('quotaRefreshOf(')
   })
 
-  it('skips single-model chat and speed probes for desktop credentials without any upstream request', async () => {
+  it('skips single-model chat and speed probes for non-plugin (import) credentials without any upstream request', async () => {
     const authFile = await writeAuthFixture(root)
+    const home = process.env.DSH_HOME!
+    const vaultDir = join(home, 'workbuddy-vault', 'cn')
+    for (const name of await readdir(vaultDir)) {
+      if (!name.endsWith('.json')) continue
+      const file = join(vaultDir, name)
+      const doc = JSON.parse(await readFile(file, 'utf8'))
+      doc.owner = 'import'
+      await writeFile(file, JSON.stringify(doc), 'utf8')
+    }
     await mount({ authFile, regions: { cn: { enabled: true } } })
     const fetcher = vi.spyOn(globalThis, 'fetch')
     try {
@@ -768,8 +821,7 @@ describe('the mounted plugin: defects found by driving the real code (now fixed)
     } finally {
       fetcher.mockRestore()
     }
-  })
-
+  });
   it('sends the probe size the user chose, measured on the real outgoing body', async () => {
     // The setting's whole purpose: a test must ask a question the size of the
     // user's REAL conversations, because the upstream's 6004 limit fires on
@@ -1274,10 +1326,21 @@ describe('the refresh interval is a real, validated setting', () => {
   })
 })
 
+/** Pin the unified check-in window to an already-passed hour so tests never depend on wall-clock time of day. */
+async function pinCheckinWindowDue(): Promise<void> {
+  const dir = resolveGlobalCheckinStateDir()
+  await mkdir(dir, { recursive: true })
+  const settings = { autoCheckin: true, checkinHour: (new Date().getHours() + 23) % 24, retryMinutes: 30, minSpacingMs: 600, includeAccountIds: [], excludeAccountIds: [] }
+  for (const name of ['cn-checkin.json', 'global-checkin.json']) {
+    await writeFile(join(dir, name), JSON.stringify({ version: 2, settings, cache: {}, history: [], lastRun: null, dailyTarget: null }), 'utf8')
+  }
+}
+
 describe('the automatic check-in: the poll finds an unchecked account and claims it (#191/#232)', () => {
   it('clears depleted state as soon as automatic check-in replenishes credits without a status poll or model test', async () => {
     const previousDshHome = process.env['DSH_HOME']
     process.env['DSH_HOME'] = await mkdtemp(join(tmpdir(), 'wb-checkin-recovery-'))
+    await pinCheckinWindowDue()
     const authFile = await writeAuthFixture(root)
     const accountId = await discoverAccountId(authFile)
     await promoteFirstFixtureToPlugin(accountId)
@@ -1326,6 +1389,7 @@ describe('the automatic check-in: the poll finds an unchecked account and claims
    * happen is discovering the gap and doing nothing.
    */
   it('claims an account the status read reports as not checked in', async () => {
+    await pinCheckinWindowDue()
     const authFile = await writeAuthFixture(root)
     const accountId = await discoverAccountId(authFile)
     await promoteFirstFixtureToPlugin(accountId)
@@ -1378,6 +1442,7 @@ describe('the automatic check-in: the poll finds an unchecked account and claims
   })
 
   it('does NOT claim when the status read says the account is already checked in', async () => {
+    await pinCheckinWindowDue()
     // The other half of the same rule, and the one that must survive any change
     // to the poll: "found unchecked" is what authorises the write. An account
     // already done today must be reported, never re-claimed.
@@ -1429,6 +1494,7 @@ describe('the automatic check-in: the poll finds an unchecked account and claims
 
 describe('the automatic check-in status line does not survive midnight (#232)', () => {
   it('stops reporting yesterday\'s completion as today\'s', async () => {
+    await pinCheckinWindowDue()
     // THE REPORT: at 00:08 the card read 「今日：4 个全部已签」 while every row
     // underneath read 未签到. The state had not been rewritten yet — the next
     // idle tick was up to 30 minutes away — so the header asserted a completed

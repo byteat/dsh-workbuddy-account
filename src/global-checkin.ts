@@ -566,6 +566,8 @@ export interface GlobalCheckinEngineDeps {
 export interface GlobalCheckinEngine {
   getState(): Promise<GlobalCheckinSnapshot>
   updateSettings(patch: unknown): Promise<GlobalCheckinSettings>
+  /** Clear persisted run history (`state.history = []` on disk), without touching cache/settings. */
+  clearHistory(): Promise<{ ok: true }>
   runCheckin(input?: { accountId?: string | undefined, accountIds?: readonly string[] | undefined, trigger?: string }): Promise<{ ok: boolean, busy?: boolean, code?: string, error?: string, run?: GlobalCheckinRun }>
   refreshStatuses(input?: { accountId?: string | undefined }): Promise<{ ok: boolean, busy?: boolean, code?: string, error?: string, run?: GlobalCheckinRun }>
   tick(): Promise<SchedulerDecision | null>
@@ -988,6 +990,13 @@ export function createGlobalCheckinEngine(deps: GlobalCheckinEngineDeps): Global
     }
   }
 
+  const clearHistory = async (): Promise<{ ok: true }> => {
+    await ensureLoaded()
+    state.history = []
+    await persist()
+    return { ok: true }
+  }
+
   const runCheckin = async (input: { accountId?: string | undefined, accountIds?: readonly string[] | undefined, trigger?: string } = {}) => {
     await ensureLoaded()
     const trigger = typeof input.trigger === 'string' && input.trigger !== '' ? input.trigger : 'manual'
@@ -1128,7 +1137,7 @@ export function createGlobalCheckinEngine(deps: GlobalCheckinEngineDeps): Global
   }
 
   return {
-    getState, updateSettings, runCheckin, refreshStatuses, tick,
+    getState, updateSettings, clearHistory, runCheckin, refreshStatuses, tick,
     startScheduler, stopScheduler, doctor,
     shouldSchedule: async () => {
       await ensureLoaded()

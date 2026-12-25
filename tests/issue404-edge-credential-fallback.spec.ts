@@ -33,31 +33,34 @@ async function liveFile(token: string): Promise<{ dir: string, path: string }> {
 }
 
 describe('edge-auth credential fallback (#404)', () => {
-  it('uses the same-account vault credential after the live file is demoted', async () => {
-    const { dir, path } = await liveFile('vault-token')
+  it('serves a plugin vault credential and never falls back to a desktop auth file', async () => {
+    const { dir, path } = await liveFile('desktop-token')
+    const store = new WorkBuddyCredentialStore({
+      authDirs: [dir], vaultDir: join(root, 'vault'),
+      refresh: async () => ({ accessToken: 'never' }),
+    })
+    await store.addOAuthAccount({
+      accessToken: 'vault-token', refreshToken: 'vault-refresh', expiresAtMs: Date.now() + 10 * 86_400_000,
+      domain: 'www.codebuddy.cn', uid: 'uid-1', uin: '100000000001', nickname: 'Fixture',
+    })
+    expect((await store.resolve())?.accessToken).toBe('vault-token')
+    store.demoteEdgeRejectedFile(path)
+    expect((await store.resolve())?.accessToken).toBe('vault-token')
+  });
+  it('keeps a sole demoted vault credential visible so the 401 remains diagnosable', async () => {
+    const { dir } = await liveFile('only-token')
     const vaultDir = join(root, 'vault')
     const store = new WorkBuddyCredentialStore({
       authDirs: [dir], vaultDir,
       refresh: async () => ({ accessToken: 'never' }),
     })
-    expect((await store.resolve())?.accessToken).toBe('vault-token')
-
-    // The desktop app rewrites the live file with a token the edge rejects.
-    await writeFile(path, JSON.stringify(doc('revoked-live-token')), 'utf8')
-    store.demoteEdgeRejectedFile(path)
-    expect((await store.resolve())?.accessToken).toBe('vault-token')
-  })
-
-  it('keeps a sole demoted credential visible so the 401 remains diagnosable', async () => {
-    const { dir, path } = await liveFile('only-token')
-    const store = new WorkBuddyCredentialStore({
-      authDirs: [dir], vaultDir: join(root, 'empty-vault'),
-      refresh: async () => ({ accessToken: 'never' }),
+    const id = await store.addOAuthAccount({
+      accessToken: 'only-token', refreshToken: 'r', expiresAtMs: Date.now() + 10 * 86_400_000,
+      domain: 'www.codebuddy.cn', uid: 'uid-1', uin: '100000000001',
     })
-    store.demoteEdgeRejectedFile(path)
+    store.demoteEdgeRejectedFile(join(vaultDir, `${id}.json`))
     expect((await store.resolve())?.accessToken).toBe('only-token')
-  })
-
+  });
   it('reports the rejected file to the host observer without calling it revoked', async () => {
     const credential: WorkBuddyCredential = {
       accessToken: 'at', refreshToken: 'rt', expiresAtMs: Date.now() + 86_400_000,

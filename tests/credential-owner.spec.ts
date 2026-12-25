@@ -7,7 +7,7 @@
  * as desktop-owned and read-only; `refreshedFrom` is written only by the
  * plugin's refresh path, so its presence proves the token pair is plugin-issued.
  */
-import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdtemp, mkdir, readFile, rm, writeFile , readdir} from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -114,14 +114,15 @@ describe('credential owner metadata', () => {
     expect(accounts.find(account => account.id === importId)?.credentialOwner).toBe('import')
   })
 
-  it('reads a legacy vault document with no owner as read-only desktop', async () => {
+  it('purges a legacy vault document with no owner from the vault and never lists it', async () => {
     const authDir = join(root, 'auth-empty')
     await mkdir(authDir, { recursive: true })
     const vaultDir = join(root, 'vault')
     await mkdir(vaultDir, { recursive: true })
     const credential = oauthCredential()
     const id = workbuddyAccountId(credential)
-    await writeFile(join(vaultDir, `${id}.json`), JSON.stringify({
+    const legacyPath = join(vaultDir, `${id}.json`)
+    await writeFile(legacyPath, JSON.stringify({
       version: 1,
       accountId: id,
       refreshedAtMs: Date.now() - DAY,
@@ -133,12 +134,15 @@ describe('credential owner metadata', () => {
       },
       account: { uid: credential.uid, uin: credential.uin, nickname: credential.nickname },
     }), 'utf8')
+    const dismissedPath = join(vaultDir, '.dismissed.json')
+    await writeFile(dismissedPath, JSON.stringify({ version: 1, accountIds: [] }), 'utf8')
     const store = makeStore(authDir, vaultDir)
-    const [account] = await store.accounts()
-    expect(account?.credentialOwner).toBe('desktop')
-  })
-
-  it('never refreshes an expired legacy credential with no proof of plugin ownership', async () => {
+    expect(await store.accounts()).toEqual([])
+    await expect(readFile(legacyPath, 'utf8')).rejects.toThrow()
+    // Bookkeeping files in the vault are never touched by the cleanup.
+    expect(JSON.parse(await readFile(dismissedPath, 'utf8')).version).toBe(1)
+  });
+  it('never refreshes or serves an expired legacy credential with no proof of plugin ownership', async () => {
     const authDir = join(root, 'auth-empty')
     await mkdir(authDir, { recursive: true })
     const vaultDir = join(root, 'vault')
@@ -161,16 +165,10 @@ describe('credential owner metadata', () => {
     const store = new WorkBuddyCredentialStore({
       region: 'cn', authDirs: [authDir], vaultDir, earlyRefreshEnabled: () => false, refresh,
     })
-    const [before] = await store.accounts()
-    expect(before?.credentialOwner).toBe('desktop')
-
-    await expect(store.resolve()).rejects.toBeInstanceOf(WorkBuddyReadOnlyCredentialError)
+    expect(await store.accounts()).toEqual([])
+    await expect(store.resolve()).rejects.toThrow()
     expect(refresh).not.toHaveBeenCalled()
-    const doc = JSON.parse(await readFile(join(vaultDir, `${id}.json`), 'utf8'))
-    expect(doc.owner).toBeUndefined()
-    expect(doc.auth.accessToken).toBe(credential.accessToken)
-  })
-
+  });
   it('classifies legacy entries with refreshedFrom as plugin-issued for both source suffixes', async () => {
     const authDir = join(root, 'auth-empty-refreshed-from')
     await mkdir(authDir, { recursive: true })
@@ -201,7 +199,7 @@ describe('credential owner metadata', () => {
     }
   })
 
-  it('classifies a desktop-scanned credential as desktop when it reaches the vault', async () => {
+  it('never writes a desktop-scanned credential into the vault or into accounts()', async () => {
     const authDir = join(root, 'auth-desktop')
     await mkdir(authDir, { recursive: true })
     const now = Date.now()
@@ -216,13 +214,13 @@ describe('credential owner metadata', () => {
       },
     }), 'utf8')
     const store = makeStore(authDir)
-    const [account] = await store.accounts()
-    expect(account?.source).toBe('desktop')
-    expect(account?.credentialOwner).toBe('desktop')
-    const doc = JSON.parse(await readFile(join(root, 'vault', `${account!.id}.json`), 'utf8'))
-    expect(doc.owner).toBe('desktop')
-  })
-
+    expect(await store.accounts()).toEqual([])
+    expect(await store.current()).toBeUndefined()
+    expect(await store.resolve().then(() => undefined, () => undefined)).toBeUndefined()
+    // Vault directory either does not exist or holds zero credential json files.
+    const files = await readdir(join(root, 'vault')).catch(() => [] as string[])
+    expect(files.filter(name => name.endsWith('.json') && !name.startsWith('.'))).toEqual([])
+  });
   it('keeps the plugin OAuth session when a fresher live desktop sign-in appears', async () => {
     const authDir = join(root, 'auth-both')
     await mkdir(authDir, { recursive: true })
@@ -293,42 +291,43 @@ describe('credential owner refresh gate', () => {
     return { store, calls: () => calls }
   }
 
-  it('hands out a still-valid desktop credential inside the early window without refreshing it', async () => {
+  it('never hands out a desktop-scanned credential via accounts/resolve/credentialForUse nor refreshes it', async () => {
     const authDir = join(root, 'auth-desktop-valid')
     await writeDesktop(authDir, 'desktop-access', {
       expiresAtMs: Date.now() + 3 * DAY,
       issuedAtMs: Date.now() - 25 * DAY,
     })
     const { store, calls } = countingStore(authDir)
-    const [account] = await store.accounts()
-    expect(account?.credentialOwner).toBe('desktop')
-    expect((await store.resolve()).accessToken).toBe('desktop-access')
-    expect((await store.credentialForUse(account!.id))?.accessToken).toBe('desktop-access')
+    expect(await store.accounts()).toEqual([])
+    await expect(store.resolve()).rejects.toThrow()
+    expect(await store.credentialForUse(workbuddyAccountId({ uin: '100000000001', uid: 'uid-owner' }))).toBeUndefined()
     expect(calls(), 'desktop sessions are never renewed by the plugin').toBe(0)
-  })
-
-  it('refuses to renew an expired desktop credential and keeps its vault entry desktop-owned', async () => {
+  });
+  it('removes an existing desktop-owned vault entry and still refuses to renew desktop credentials', async () => {
     const authDir = join(root, 'auth-desktop-expired')
     await writeDesktop(authDir, 'desktop-expired-access', {
       expiresAtMs: Date.now() - 60_000,
       issuedAtMs: Date.now() - 29 * DAY,
     })
     const { store, calls } = countingStore(authDir)
-    const [account] = await store.accounts()
-    const error = await store.resolve().then(() => undefined, (e: unknown) => e)
-    expect(error).toBeInstanceOf(WorkBuddyReadOnlyCredentialError)
-    expect(isReadOnlyCredentialError(error)).toBe(true)
-    expect((error as WorkBuddyReadOnlyCredentialError).owner).toBe('desktop')
-    await expect(store.credentialForUse(account!.id)).rejects.toBeInstanceOf(WorkBuddyReadOnlyCredentialError)
-    const desktopCredential = await store.credentialFor(account!.id)
-    await expect(store.renewCredentialForUse(desktopCredential!)).rejects.toBeInstanceOf(WorkBuddyReadOnlyCredentialError)
+    const id = workbuddyAccountId({ uin: '100000000001', uid: 'uid-owner' })
+    const vaultFile = join(root, 'vault', `${id}.json`)
+    await mkdir(join(root, 'vault'), { recursive: true })
+    await writeFile(vaultFile, JSON.stringify({
+      version: 1, accountId: id, owner: 'desktop',
+      auth: { accessToken: 'cached-desktop', refreshToken: 'r', expiresAt: Math.floor((Date.now() - 60_000) / 1000), domain: 'www.codebuddy.cn' },
+      account: { uid: 'uid-owner', uin: '100000000001' },
+    }), 'utf8')
+    expect(await store.accounts()).toEqual([])
+    expect(await store.credentialFor(id)).toBeUndefined()
+    await expect(readFile(vaultFile, 'utf8')).rejects.toThrow()
+    await expect(store.renewCredentialForUse({
+      accessToken: 'desktop-expired-access', refreshToken: 'r', expiresAtMs: Date.now() - 60_000,
+      domain: 'www.codebuddy.cn', uid: 'uid-owner', source: 'dsh', owner: 'desktop', filePath: vaultFile,
+    })).rejects.toBeInstanceOf(WorkBuddyReadOnlyCredentialError)
     expect(calls()).toBe(0)
-    const doc = JSON.parse(await readFile(join(root, 'vault', `${account!.id}.json`), 'utf8'))
-    expect(doc.owner).toBe('desktop')
-    expect(doc.auth.accessToken).toBe('desktop-expired-access')
-  })
-
-  it('prefers a usable plugin credential over an expired desktop credential for default selection', async () => {
+  });
+  it('lists only a usable plugin credential when an expired desktop credential is also on disk', async () => {
     const authDir = join(root, 'auth-desktop-expired-plus-plugin')
     await writeDesktop(authDir, 'desktop-expired-access', {
       expiresAtMs: Date.now() - 60_000,
@@ -344,54 +343,50 @@ describe('credential owner refresh gate', () => {
       expiresAtMs: Date.now() + 20 * DAY,
     }))
     const accounts = await store.accounts()
-    expect(accounts).toHaveLength(2)
+    expect(accounts).toHaveLength(1)
     expect(accounts.find(account => account.selected)?.credentialOwner).toBe('plugin')
     expect((await store.resolve()).accessToken).toBe('plugin-valid-access')
-  })
-
-  it('migrates a legacy unknown vault entry to read-only desktop when a newer live desktop file exists', async () => {
+  });
+  it('purges a legacy unknown vault entry (unproven plugin ownership) instead of serving or refreshing it', async () => {
     const authDir = join(root, 'auth-migrate-normal')
     await writeDesktop(authDir, 'desktop-live-access', {
       expiresAtMs: Date.now() + 20 * DAY,
       issuedAtMs: Date.now() - DAY,
     })
-    await writeLegacyUnknownVault(join(root, 'vault'), oauthCredential({
+    const legacyCredential = oauthCredential({
       accessToken: 'legacy-unknown-access',
       expiresAtMs: Date.now() + 6 * 60 * 60 * 1000,
       lastRefreshAtMs: Date.now() - 2 * DAY,
-    }))
+    })
+    await writeLegacyUnknownVault(join(root, 'vault'), legacyCredential)
     const { store, calls } = countingStore(authDir)
-    const [account] = await store.accounts()
-    expect(account?.credentialOwner).toBe('desktop')
-    expect(account?.source).toBe('desktop')
-    expect((await store.resolve()).accessToken).toBe('desktop-live-access')
+    expect(await store.accounts()).toEqual([])
+    expect(await store.current()).toBeUndefined()
     expect(calls()).toBe(0)
-    const doc = JSON.parse(await readFile(join(root, 'vault', `${account!.id}.json`), 'utf8'))
-    expect(doc.owner).toBe('desktop')
-    expect(doc.auth.accessToken).toBe('desktop-live-access')
-  })
-
-  it('migrates a legacy unknown entry whose issuance is newer than the live desktop file without refreshing it', async () => {
+    const id = workbuddyAccountId(legacyCredential)
+    await expect(readFile(join(root, 'vault', `${id}.json`), 'utf8')).rejects.toThrow()
+  });
+  it('never serves a legacy unknown entry over a plugin session even with newer issuance', async () => {
     const authDir = join(root, 'auth-migrate-edge')
     await writeDesktop(authDir, 'desktop-live-access', {
       expiresAtMs: Date.now() + 20 * DAY,
       issuedAtMs: Date.now() - 5 * DAY,
     })
-    await writeLegacyUnknownVault(join(root, 'vault'), oauthCredential({
-      accessToken: 'legacy-unknown-newer-issuance',
-      expiresAtMs: Date.now() + 6 * 60 * 60 * 1000,
-      lastRefreshAtMs: Date.now(),
-    }))
-    const { store, calls } = countingStore(authDir)
-    const [account] = await store.accounts()
-    expect(account?.credentialOwner).toBe('desktop')
-    expect((await store.resolve()).accessToken).toBe('desktop-live-access')
-    expect(calls(), 'legacy unknown cache must not override and refresh the live desktop session').toBe(0)
-    const doc = JSON.parse(await readFile(join(root, 'vault', `${account!.id}.json`), 'utf8'))
-    expect(doc.owner).toBe('desktop')
-    expect(doc.auth.accessToken).toBe('desktop-live-access')
-  })
-
+    const store = countingStore(authDir).store
+    const pluginId = await store.addOAuthAccount(oauthCredential({ accessToken: 'plugin-access' }))
+    // A second legacy unknown entry under another uin is purged and never listed.
+    const legacyCredential = oauthCredential({
+      uid: 'uid-legacy-2', uin: '100000000006', accessToken: 'legacy-unknown-newer-issuance',
+      expiresAtMs: Date.now() + 6 * 60 * 60 * 1000, lastRefreshAtMs: Date.now(),
+    })
+    await writeLegacyUnknownVault(join(root, 'vault'), legacyCredential)
+    const { store: reread, calls } = countingStore(authDir)
+    const accounts = await reread.accounts()
+    expect(accounts.map(a => a.id)).toEqual([pluginId])
+    expect((await reread.resolve()).accessToken).toBe('plugin-access')
+    expect(calls()).toBe(0)
+    await expect(readFile(join(root, 'vault', `${workbuddyAccountId(legacyCredential)}.json`), 'utf8')).rejects.toThrow()
+  });
   it('refuses to renew an expired imported credential', async () => {
     const authDir = join(root, 'auth-empty-import')
     await mkdir(authDir, { recursive: true })
@@ -441,26 +436,18 @@ describe('credential owner refresh gate', () => {
     expect(doc.auth.accessToken).toBe('refreshed-access')
   })
 
-  it('re-reads a newer desktop credential after session-dead without rotating it', async () => {
+  it('rejects a session-dead retry for a desktop credential without rotating it', async () => {
     const authDir = join(root, 'auth-desktop-reread')
-    await writeDesktop(authDir, 'desktop-old-access', {
-      expiresAtMs: Date.now() + 10 * DAY,
-      issuedAtMs: Date.now() - 10 * DAY,
-    })
     const { store, calls } = countingStore(authDir)
-    const [account] = await store.accounts()
-    const oldCredential = await store.credentialFor(account!.id)
-    expect(oldCredential?.accessToken).toBe('desktop-old-access')
-
-    await writeDesktop(authDir, 'desktop-new-access', {
-      expiresAtMs: Date.now() + 20 * DAY,
-      issuedAtMs: Date.now() + 60_000,
+    const desktopCred: WorkBuddyCredential = {
+      accessToken: 'desktop-old-access', refreshToken: 'r', expiresAtMs: Date.now() + DAY,
+      domain: 'www.codebuddy.cn', uid: 'uid-owner', source: 'desktop', owner: 'desktop', filePath: join(authDir, 'workbuddy-desktop.info'),
+    }
+    await expect(store.refreshAfterSessionDead(desktopCred)).rejects.toMatchObject({
+      code: 'WORKBUDDY_READ_ONLY_CREDENTIAL', owner: 'desktop',
     })
-    const retryCredential = await store.refreshAfterSessionDead(oldCredential!)
-    expect(retryCredential.accessToken).toBe('desktop-new-access')
-    expect(calls(), 'desktop source is re-read, never refreshed by the plugin').toBe(0)
-  })
-
+    expect(calls()).toBe(0)
+  });
   it('rejects a session-dead retry for an import without rotating it', async () => {
     const authDir = join(root, 'auth-empty-import-session-dead')
     await mkdir(authDir, { recursive: true })
@@ -573,30 +560,22 @@ describe('credential owner refresh gate', () => {
     expect((await store.current())?.accessToken).toBe('fresh-qr-access')
   })
 
-  it('still updates a desktop-owned vault cache when the live desktop file is newer', async () => {
+  it('never updates or keeps a desktop-owned vault cache when the live desktop file changes', async () => {
     const authDir = join(root, 'auth-desktop-update')
     await writeDesktop(authDir, 'desktop-old', {
       expiresAtMs: Date.now() + 10 * DAY,
       issuedAtMs: Date.now() - 10 * DAY,
     })
-    const first = countingStore(authDir).store
-    const [initial] = await first.accounts()
-    expect(initial?.credentialOwner).toBe('desktop')
-    expect((await first.current())?.accessToken).toBe('desktop-old')
+    expect(await countingStore(authDir).store.accounts()).toEqual([])
 
     await writeDesktop(authDir, 'desktop-new', {
       expiresAtMs: Date.now() + 20 * DAY,
       issuedAtMs: Date.now() + 60_000,
     })
     const second = countingStore(authDir).store
-    const [updated] = await second.accounts()
-    expect(updated?.credentialOwner).toBe('desktop')
-    expect((await second.current())?.accessToken).toBe('desktop-new')
-    const doc = JSON.parse(await readFile(join(root, 'vault', `${updated!.id}.json`), 'utf8'))
-    expect(doc.owner).toBe('desktop')
-    expect(doc.auth.accessToken).toBe('desktop-new')
-  })
-
+    expect(await second.accounts()).toEqual([])
+    expect(await second.current()).toBeUndefined()
+  });
   it('keeps an imported credential when a fresher desktop sign-in appears', async () => {
     const authDir = join(root, 'auth-import-priority')
     await mkdir(authDir, { recursive: true })

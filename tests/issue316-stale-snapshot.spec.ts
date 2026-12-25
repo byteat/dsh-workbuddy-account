@@ -68,6 +68,7 @@ async function writeVault(account: typeof ACCOUNT_A, opts: {
   await writeFile(join(dir, `${id}.json`), JSON.stringify({
     version: 1,
     accountId: id,
+    owner: 'plugin',
     refreshedAtMs: opts.refreshedAtMs ?? Date.now(),
     auth: {
       accessToken: opts.token,
@@ -116,8 +117,7 @@ describe('issue #316: stale timestamped snapshot must not displace a working vau
     expect(credential?.accessToken).toBe('token-a-vault')
   })
 
-  it('still serves the LIVE desktop sign-in over a vault copy (no regression)', async () => {
-    // The live file must keep winning — only non-live backups may be displaced.
+  it('serves the plugin vault copy and never the desktop live sign-in', async () => {
     await writeDesktop(LIVE, ACCOUNT_A, {
       token: 'token-a-live', domain: 'www.workbuddy.cn', expiresAtMs: Date.now() + 2 * 86_400_000,
       lastRefreshTime: Date.now(),
@@ -128,12 +128,10 @@ describe('issue #316: stale timestamped snapshot must not displace a working vau
     })
 
     const s = store()
-    s.selectAccount(workbuddyAccountId(ACCOUNT_A))
-    expect((await s.current())?.accessToken).toBe('token-a-live')
-  })
-
-  it('falls back to the freshest desktop backup when there is no vault copy', async () => {
-    // Existing behaviour (#331-style): among backups alone, newest issuance wins.
+    expect((await s.accounts()).map(a => a.credentialOwner)).toEqual(['plugin'])
+    expect((await s.current())?.accessToken).toBe('token-a-vault')
+  });
+  it('never serves desktop backups when there is no plugin vault copy', async () => {
     await writeDesktop('workbuddy-desktop.2026-07-01T00-00-00-000Z.info', ACCOUNT_A, {
       token: 'token-old', domain: 'www.workbuddy.cn',
       expiresAtMs: Date.now() + 86_400_000, lastRefreshTime: Date.parse('2026-07-01T00:00:00Z'),
@@ -144,7 +142,6 @@ describe('issue #316: stale timestamped snapshot must not displace a working vau
     })
 
     const s = store()
-    s.selectAccount(workbuddyAccountId(ACCOUNT_A))
-    expect((await s.current())?.accessToken).toBe('token-new')
-  })
-})
+    expect(await s.accounts()).toEqual([])
+    expect(await s.current()).toBeUndefined()
+  });})

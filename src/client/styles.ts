@@ -704,6 +704,8 @@ export const WORKBUDDY_CARD_CSS = `
    fourth button safe; without it the header would need a scroll. */
 .dsm-workbuddy-models-head-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end}
 .dsm-workbuddy-models-head-actions .dsm-btn{white-space:nowrap}
+.dsm-workbuddy-models-head-error{padding:4px 0 0;font-size:12px}
+.dswba-unified-cheer-card .dswba-unified-author{font-variant-numeric:tabular-nums}
 /* The sweep buttons keep the outline weight of the refresh button beside them, so
    the header reads as one group of equal actions. */
 .dsm-workbuddy-models-sweep{white-space:nowrap}
@@ -1376,7 +1378,7 @@ export const WORKBUDDY_CARD_CSS = `
  * edit real used to sit at its very bottom — off-screen at the moment the user
  * finished editing, and invisible entirely in a screenshot. Opaque, because
  * content scrolls under it. */
-.dsm-workbuddy-pool-save-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;border-top:1px solid var(--dsw-alias-border-l2,#36373b);padding-top:12px;position:sticky;bottom:0;z-index:2;padding-bottom:8px;background:var(--dsw-alias-bg-layer-3,#2a2c33)}
+.dsm-workbuddy-pool-save-bar{display:flex;align-items:center;justify-content:flex-end;gap:12px;flex-wrap:wrap;border-top:1px solid var(--dsw-alias-border-l2,#36373b);padding-top:12px;position:sticky;bottom:0;z-index:2;padding-bottom:8px;background:var(--dsw-alias-bg-layer-3,#2a2c33)}
 .dsm-workbuddy-pool-save-buttons{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex:none}
 .dsm-workbuddy-pool-conflict{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:11px 13px;border-radius:10px;background:rgba(245,158,11,.08);border:1px solid var(--dsw-alias-state-warn-primary,#f59e0b)}
 .dsm-workbuddy-pool-pending{flex:none;align-self:center;font-size:12px;line-height:17px;color:var(--dsw-alias-state-warn-primary,#f59e0b)}
@@ -1387,8 +1389,10 @@ export const WORKBUDDY_CARD_CSS = `
 .dsm-workbuddy-pool-log-head{display:flex;align-items:center;justify-content:space-between;padding:9px 14px;background:var(--dsw-alias-bg-layer-3,#2a2c33);border-bottom:1px solid var(--dsw-alias-border-l1,#2c2d31);font-size:12px;font-weight:600;color:var(--dsw-alias-label-secondary,#c6c9d0)}
 .dsm-workbuddy-pool-log-clear{padding:2px 10px;font-size:12px}
 .dsm-workbuddy-pool-log-body{max-height:186px;overflow-y:auto}
+.dswba-unified-history-body{max-height:186px;overflow-y:auto}
 .dsm-workbuddy-pool-log-row{display:flex;gap:10px;padding:7px 14px;border-top:1px solid var(--dsw-alias-border-l1,#2c2d31);font-size:12px;line-height:18px}
 .dsm-workbuddy-pool-log-row:first-child{border-top:0}
+.dsm-workbuddy-pool-log-region{flex:none;align-self:center;font-size:11px;font-weight:600;border-radius:999px;padding:1px 7px;color:var(--dsw-alias-label-primary,#e6e8eb);background:rgba(128,128,128,.14)}
 .dsm-workbuddy-pool-log-time{flex:none;color:var(--dsw-alias-label-tertiary,#999);font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
 .dsm-workbuddy-pool-log-text{min-width:0;overflow-wrap:anywhere}
 .dsm-workbuddy-pool-log-ok{color:var(--dsw-alias-state-success-primary,#22a06b)}

@@ -4858,7 +4858,8 @@ export function apply(ctx: Context, config: Config): void {
     transfer: {
       async exportAccounts(region, accountIds, options): Promise<WorkBuddyTransferExportAnswer> {
         const all = options?.all === true
-        // Legacy single-region export: unchanged shape and region gate.
+        // Single-region export: same region gate, with additive region/owner
+        // tags so every exported record carries its origin region.
         if (!all) {
           const store = stacks[region].store
           const wanted = new Set(accountIds)
@@ -4866,8 +4867,9 @@ export function apply(ctx: Context, config: Config): void {
           for (const account of await store.accounts().catch(() => [])) {
             if (!wanted.has(account.id)) continue
             const credential = await store.credentialForUse(account.id).catch(() => undefined)
+              ?? await store.credentialFor(account.id).catch(() => undefined)
             if (credential === undefined) continue
-            records.push(transferRecordOf(credential, {
+            records.push(fullTransferRecordOf(credential, {
               auth: {
                 accessToken: credential.accessToken,
                 refreshToken: credential.refreshToken,
@@ -4882,13 +4884,13 @@ export function apply(ctx: Context, config: Config): void {
                 ...credential.nickname === undefined ? {} : { nickname: credential.nickname },
                 ...credential.uin === undefined ? {} : { uin: credential.uin },
               },
-            }))
+            }, region))
           }
           return { accounts: records }
         }
-        // Full export: EVERY account in BOTH regions, tagged with its region,
-        // plus every persistable setting. Tokens stay in the HTTP response only
-        // (generated when the user clicks export, never logged or cached).
+        // Full export: every plugin/import account in BOTH regions (desktop
+        // accounts are excluded by `store.accounts()`), tagged with its region,
+        // plus every persistable setting.
         const records: WorkBuddyTransferRecord[] = []
         const wanted = options?.accountIdsProvided === true ? new Set(accountIds) : undefined
         const exportedIds = new Set<string>()
@@ -4898,6 +4900,7 @@ export function apply(ctx: Context, config: Config): void {
             if (wanted !== undefined && !wanted.has(account.id)) continue
             if (exportedIds.has(account.id)) continue
             const credential = await store.credentialForUse(account.id).catch(() => undefined)
+              ?? await store.credentialFor(account.id).catch(() => undefined)
             if (credential === undefined) continue
             exportedIds.add(account.id)
             records.push(fullTransferRecordOf(credential, {
@@ -4948,12 +4951,16 @@ export function apply(ctx: Context, config: Config): void {
         const { records, settings, settingsErrors: parseSettingsErrors } = parseTransferDocument(text)
         // Group the selected records by their own region mark; records without
         // one fall back to the addressed region (legacy sibling files).
-        const byRegion = new Map<'cn' | 'global', Map<string, Omit<WorkBuddyCredential, 'source' | 'filePath'>>>()
+        const byRegion = new Map<'cn' | 'global', Map<string, { credential: Omit<WorkBuddyCredential, 'source' | 'filePath'>, owner: 'plugin' | 'import' }>>()
         let imported = 0
         let skipped = 0
         for (const index of indexes) {
           const record = records[index]
           if (record === undefined) { skipped += 1; continue }
+          // Never re-admit desktop credentials from old export files, and keep
+          // `plugin` owner on round-trip so pool/check-in/refresh eligibility
+          // survives export → import instead of being downgraded to read-only.
+          if (record['owner'] === 'desktop') { skipped += 1; continue }
           const credential = credentialOfTransferRecord(record)
           if (credential === undefined) { skipped += 1; continue }
           const declared = record['region']
@@ -4966,14 +4973,14 @@ export function apply(ctx: Context, config: Config): void {
           const id = workbuddyAccountId(credential)
           let bucket = byRegion.get(target)
           if (bucket === undefined) { bucket = new Map(); byRegion.set(target, bucket) }
-          bucket.set(id, credential)
+          bucket.set(id, { credential, owner: record['owner'] === 'plugin' ? 'plugin' : 'import' })
           imported += 1
         }
         const accountErrors: string[] = []
         for (const [target, bucket] of byRegion) {
           const store = stacks[target].store
-          for (const [id, credential] of bucket) {
-            await store.addOAuthAccount(credential, 'import').catch(error => {
+          for (const [id, { credential, owner }] of bucket) {
+            await store.addOAuthAccount(credential, owner).catch(error => {
               accountErrors.push(
                 'imported account ' + id + ' could not be stored: '
                 + (error instanceof Error ? error.message : String(error)),

@@ -305,273 +305,145 @@ describe('defaultDesktopAuthDirs', () => {
 })
 
 describe('WorkBuddyCredentialStore multi-account discovery', () => {
-  it('scans the auth directory and deduplicates by account', async () => {
+  it('never lists desktop auth files and deduplicates plugin accounts by account id', async () => {
     await writeAuth(LIVE, accountDoc({}))
-    await writeAuth('workbuddy-desktop.2026-08-01T00-00-00-000Z.info', accountDoc({
-      account: { uid: 'uid-1', uin: '100000000001', nickname: 'Alpha' },
-      auth: { accessToken: 'token-alpha-old', refreshToken: 'refresh', expiresAt: Date.now() + 3_600_000 },
-    }))
     await writeAuth('workbuddy-desktop.2026-07-01T00-00-00-000Z.info', accountDoc({
       account: { uid: 'uid-2', uin: '100000000002', nickname: 'Beta' },
-      auth: { accessToken: 'token-beta', refreshToken: 'refresh', expiresAt: Date.now() + 86_400_000 },
+      auth: { accessToken: 'token-beta', refreshToken: 'refresh', domain: 'www.codebuddy.cn', expiresAt: Date.now() + 86_400_000 },
     }))
 
     const store = new WorkBuddyCredentialStore({
       authDirs: [join(root, AUTH_DIR)],
       refresh: async () => ({ accessToken: 'never' }),
+    })
+    // Desktop files alone yield NO plugin accounts, though diagnostics still probe them.
+    expect(await store.accounts()).toEqual([])
+    expect((await store.diagnose()).tried.length).toBeGreaterThan(0)
+
+    await addPluginAccount(store, { lastRefreshAtMs: Date.now(), expiresAtMs: Date.now() + 10 * 86_400_000 })
+    await store.addOAuthAccount({
+      accessToken: 'token-beta', refreshToken: 'r', expiresAtMs: Date.now() + 86_400_000,
+      domain: 'www.codebuddy.cn', uid: 'uid-2', uin: '100000000002', nickname: 'Beta',
     })
     const accounts = await store.accounts()
     expect(accounts).toHaveLength(2)
-    const names = accounts.map(account => account.accountName).sort()
-    expect(names).toEqual(['Alpha', 'Beta'])
-    // Exactly one account is selected even when several files describe it.
+    expect(accounts.map(account => account.accountName).sort()).toEqual(['Alpha', 'Beta'])
+    expect(accounts.every(account => account.credentialOwner === 'plugin')).toBe(true)
     expect(accounts.filter(account => account.selected)).toHaveLength(1)
+    // Desktop files on disk remain untouched.
+    expect(await readFile(join(root, AUTH_DIR, LIVE), 'utf8')).toContain('token-alpha')
   })
 
-  it('keeps the freshest file for one account', async () => {
-    await writeAuth(LIVE, accountDoc({
-      auth: { accessToken: 'token-new', refreshToken: 'r', expiresAt: Date.now() + 86_400_000 },
-    }))
-    await writeAuth('workbuddy-desktop.2026-07-01T00-00-00-000Z.info', accountDoc({
-      auth: { accessToken: 'token-old', refreshToken: 'r', expiresAt: Date.now() + 3_600_000 },
-    }))
+  it('ranks default plugin candidates by issuance time rather than far-future expiry', async () => {
     const store = new WorkBuddyCredentialStore({
       authDirs: [join(root, AUTH_DIR)],
       refresh: async () => ({ accessToken: 'never' }),
     })
-    const credential = await store.current()
-    expect(credential?.accessToken).toBe('token-new')
+    const now = Date.now()
+    await store.addOAuthAccount({
+      accessToken: 'token-current', refreshToken: 'r', expiresAtMs: now + 60 * 86_400_000,
+      lastRefreshAtMs: now - 60_000, domain: 'www.codebuddy.cn',
+      uid: 'uid-2', uin: '100000000002', nickname: 'Beta',
+    })
+    await store.addOAuthAccount({
+      accessToken: 'token-stale-long-expiry', refreshToken: 'r', expiresAtMs: now + 400 * 86_400_000,
+      lastRefreshAtMs: now - 20 * 86_400_000, domain: 'www.codebuddy.cn',
+      uid: 'uid-1', uin: '100000000001', nickname: 'Alpha',
+    })
+    expect((await store.current())?.accessToken).toBe('token-current')
   })
 
-  it('prefers the live file even when a backup claims a later expiry', async () => {
-    // Observed on a real machine: backups advertise a 2027 expiry while only
-    // the live file's token is still accepted upstream. Selecting by expiry
-    // alone would hand the caller a revoked token.
-    await writeAuth(LIVE, accountDoc({
-      auth: { accessToken: 'token-live', refreshToken: 'r', expiresAt: Date.now() + 86_400_000 },
-    }))
-    await writeAuth('workbuddy-desktop.2026-07-01T00-00-00-000Z.info', accountDoc({
-      auth: { accessToken: 'token-backup', refreshToken: 'r', expiresAt: Date.now() + 365 * 86_400_000 },
-    }))
+  it('exposes every plugin account for explicit switching', async () => {
     const store = new WorkBuddyCredentialStore({
       authDirs: [join(root, AUTH_DIR)],
       refresh: async () => ({ accessToken: 'never' }),
     })
-    const credential = await store.current()
-    expect(credential?.accessToken).toBe('token-live')
-    expect(credential?.filePath.endsWith(LIVE)).toBe(true)
-  })
-
-  it('picks the newest BACKUP by issuance time, not by stored expiry', async () => {
-    // Regression for a real machine: both accounts looked "valid" by expiry,
-    // yet 老丁 and LaoDing both resolved to long-dead 2026-06/07 backups whose
-    // stored `expiresAt` (2027) outranked the working files, so every billing
-    // call came back an openresty HTML 401. `lastRefreshTime` is the upstream's
-    // own issuance time and is the only trustworthy freshness signal.
-    const A = { uid: 'uid-1', uin: '100000000001', nickname: 'Alpha' }
-    // A revoked July backup that advertises the FARTHEST expiry.
-    await writeAuth('workbuddy-desktop.2026-07-08T05-24-13-686Z.info', accountDoc({
-      account: A,
-      auth: {
-        accessToken: 'token-revoked', refreshToken: 'r',
-        expiresAt: Date.now() + 400 * 86_400_000,
-        lastRefreshTime: Date.parse('2026-07-08T05:10:00Z'),
-      },
-    }))
-    // The genuinely current backup: later issuance, SHORTER advertised life.
-    await writeAuth('workbuddy-desktop.2026-09-15T20-14-41-180Z.info', accountDoc({
-      account: A,
-      auth: {
-        accessToken: 'token-current', refreshToken: 'r',
-        expiresAt: Date.now() + 60 * 86_400_000,
-        lastRefreshTime: Date.parse('2026-09-15T20:14:41Z'),
-      },
-    }))
-
-    const store = new WorkBuddyCredentialStore({
-      authDirs: [join(root, AUTH_DIR)],
-      refresh: async () => ({ accessToken: 'never' }),
-    })
-    const credential = await store.current()
-    expect(credential?.accessToken).toBe('token-current')
-  })
-
-  it('falls back to expiry when a document omits lastRefreshTime', async () => {
-    // Older/foreign documents may lack the field; ranking must stay total.
-    const A = { uid: 'uid-1', uin: '100000000001', nickname: 'Alpha' }
-    await writeAuth('workbuddy-desktop.2026-07-01T00-00-00-000Z.info', accountDoc({
-      account: A,
-      auth: { accessToken: 'token-short', refreshToken: 'r', expiresAt: Date.now() + 3_600_000 },
-    }))
-    await writeAuth('workbuddy-desktop.2026-08-01T00-00-00-000Z.info', accountDoc({
-      account: A,
-      auth: { accessToken: 'token-long', refreshToken: 'r', expiresAt: Date.now() + 86_400_000 },
-    }))
-    const store = new WorkBuddyCredentialStore({
-      authDirs: [join(root, AUTH_DIR)],
-      refresh: async () => ({ accessToken: 'never' }),
-    })
-    expect((await store.current())?.accessToken).toBe('token-long')
-  })
-
-  it('still exposes backup-only accounts for explicit switching', async () => {
-    await writeAuth(LIVE, accountDoc({
-      account: { uid: 'uid-1', uin: '100000000001', nickname: 'Alpha' },
-      auth: { accessToken: 'token-live', refreshToken: 'r', expiresAt: Date.now() + 86_400_000 },
-    }))
-    await writeAuth('workbuddy-desktop.2026-07-01T00-00-00-000Z.info', accountDoc({
-      account: { uid: 'uid-2', uin: '100000000002', nickname: 'Beta' },
-      auth: { accessToken: 'token-beta', refreshToken: 'r', expiresAt: Date.now() + 86_400_000 },
-    }))
-    const store = new WorkBuddyCredentialStore({
-      authDirs: [join(root, AUTH_DIR)],
-      refresh: async () => ({ accessToken: 'never' }),
+    await addPluginAccount(store, { lastRefreshAtMs: Date.now(), expiresAtMs: Date.now() + 10 * 86_400_000 })
+    await store.addOAuthAccount({
+      accessToken: 'token-beta', refreshToken: 'r', expiresAtMs: Date.now() + 86_400_000,
+      lastRefreshAtMs: Date.now() - 3_600_000, domain: 'www.codebuddy.cn',
+      uid: 'uid-2', uin: '100000000002', nickname: 'Beta',
     })
     const accounts = await store.accounts()
     expect(accounts.map(a => a.accountName).sort()).toEqual(['Alpha', 'Beta'])
-    // Default follows the live sign-in...
     expect((await store.current())?.nickname).toBe('Alpha')
-    // ...but the other account remains explicitly selectable.
     const beta = accounts.find(a => a.accountName === 'Beta')
     store.selectAccount(beta?.id)
     expect((await store.current())?.nickname).toBe('Beta')
   })
 
-  it('defaults to the live sign-in, not credit-seeking, when nothing is selected', async () => {
-    await writeAuth(LIVE, accountDoc({
-      account: { uid: 'uid-1', uin: '100000000001', nickname: 'Alpha' },
-      auth: { accessToken: 'token-alpha', refreshToken: 'r', expiresAt: Date.now() + 86_400_000 },
-    }))
-    await writeAuth('workbuddy-desktop.2026-07-01T00-00-00-000Z.info', accountDoc({
-      account: { uid: 'uid-2', uin: '100000000002', nickname: 'Beta' },
-      auth: { accessToken: 'token-beta', refreshToken: 'r', expiresAt: Date.now() + 86_400_000 },
-    }))
-    const store = new WorkBuddyCredentialStore({
-      authDirs: [join(root, AUTH_DIR)],
-      refresh: async () => ({ accessToken: 'never' }),
-    })
-    // No explicit selection: the LIVE sign-in (Alpha) wins. The plugin must
-    // NOT hunt for the account with remaining credit (Beta).
-    const credential = await store.current()
-    expect(credential?.nickname).toBe('Alpha')
-  })
-
   it('does not fall back when an explicit selection disappears', async () => {
-    await writeAuth(LIVE, accountDoc({
-      account: { uid: 'uid-1', uin: '100000000001', nickname: 'Alpha' },
-      auth: { accessToken: 'token-alpha', refreshToken: 'r', expiresAt: Date.now() + 86_400_000 },
-    }))
     const store = new WorkBuddyCredentialStore({
       authDirs: [join(root, AUTH_DIR)],
       refresh: async () => ({ accessToken: 'never' }),
     })
+    await addPluginAccount(store, { lastRefreshAtMs: Date.now(), expiresAtMs: Date.now() + 10 * 86_400_000 })
     store.selectAccount('does-not-exist')
-    // The selected account is gone. The plugin must NOT silently switch to the
-    // remaining account; it surfaces undefined so the user can re-select.
-    const credential = await store.current()
-    expect(credential).toBeUndefined()
+    expect(await store.current()).toBeUndefined()
   })
 
   it('marks NO account selected when the explicit selection is gone', async () => {
-    // Regression for the "healthy account, blank dropdown" report: accounts()
-    // used to fall back to an object-identity comparison, so it kept reporting
-    // a row as selected while current() refused to use any account. The card
-    // renders this list next to a status line driven by current(), so the two
-    // disagreeing is what produced a self-contradictory panel: a row that
-    // looked chosen, with every request failing.
-    await writeAuth(LIVE, accountDoc({
-      account: { uid: 'uid-1', uin: '100000000001', nickname: 'Alpha' },
-      auth: { accessToken: 'token-alpha', refreshToken: 'r', expiresAt: Date.now() + 86_400_000 },
-    }))
     const store = new WorkBuddyCredentialStore({
       authDirs: [join(root, AUTH_DIR)],
       refresh: async () => ({ accessToken: 'never' }),
     })
+    await addPluginAccount(store, { lastRefreshAtMs: Date.now(), expiresAtMs: Date.now() + 10 * 86_400_000 })
     store.selectAccount('a-saved-id-that-no-longer-exists')
     const accounts = await store.accounts()
-    // Nothing is in effect — do not claim otherwise.
     expect(accounts.filter(account => account.selected)).toHaveLength(0)
     expect(await store.current()).toBeUndefined()
-    // The account is still offered: it is the way out of the state.
     expect(accounts.map(account => account.accountName)).toEqual(['Alpha'])
   })
 
   it('still marks the implicit default when nothing was ever chosen', async () => {
-    // The other half of the contract: with no explicit selection the card must
-    // show which account the plugin actually follows (the live sign-in).
-    await writeAuth(LIVE, accountDoc({
-      account: { uid: 'uid-1', uin: '100000000001', nickname: 'Alpha' },
-      auth: { accessToken: 'token-alpha', refreshToken: 'r', expiresAt: Date.now() + 86_400_000 },
-    }))
-    await writeAuth('workbuddy-desktop.2026-07-01T00-00-00-000Z.info', accountDoc({
-      account: { uid: 'uid-2', uin: '100000000002', nickname: 'Beta' },
-      auth: { accessToken: 'token-beta', refreshToken: 'r', expiresAt: Date.now() + 86_400_000 },
-    }))
     const store = new WorkBuddyCredentialStore({
       authDirs: [join(root, AUTH_DIR)],
       refresh: async () => ({ accessToken: 'never' }),
+    })
+    await addPluginAccount(store, { lastRefreshAtMs: Date.now(), expiresAtMs: Date.now() + 10 * 86_400_000 })
+    await store.addOAuthAccount({
+      accessToken: 'token-beta', refreshToken: 'r', expiresAtMs: Date.now() + 86_400_000,
+      lastRefreshAtMs: Date.now() - 3_600_000, domain: 'www.codebuddy.cn',
+      uid: 'uid-2', uin: '100000000002', nickname: 'Beta',
     })
     const accounts = await store.accounts()
     const selected = accounts.filter(account => account.selected)
     expect(selected).toHaveLength(1)
     expect(selected[0]?.accountName).toBe('Alpha')
-    // And accounts() agrees with what actually resolves.
     expect((await store.current())?.nickname).toBe('Alpha')
   })
 
   it('keeps the selection visible when a valid choice merely fails to resolve', async () => {
-    // Distinct from the orphaned case: the saved id IS a local account, but its
-    // token is expired and cannot refresh, so resolve() throws. The card
-    // derives the dropdown value from this list, and the user's own choice must
-    // still be named — deriving it from the signed-in document instead blanked
-    // the control here too, making an intact selection look like it vanished.
-    await writeAuth(LIVE, accountDoc({
-      account: { uid: 'uid-1', uin: '100000000001', nickname: 'Alpha' },
-      auth: {
-        accessToken: 'token-alpha',
-        refreshToken: '',
-        domain: 'www.codebuddy.cn',
-        expiresAt: Date.now() - 60_000,
-        refreshExpiresAt: Date.now() - 60_000,
-      },
-    }))
     const store = new WorkBuddyCredentialStore({
       authDirs: [join(root, AUTH_DIR)],
       refresh: async () => ({ accessToken: 'never' }),
     })
-    const alphaId = (await store.accounts())[0]?.id
+    const alphaId = await store.addOAuthAccount({
+      accessToken: 'token-alpha', refreshToken: 'refresh-alpha', expiresAtMs: Date.now() - 60_000,
+      domain: 'www.codebuddy.cn', uid: 'uid-1', uin: '100000000001', nickname: 'Alpha',
+    }, 'import')
     store.selectAccount(alphaId)
     const accounts = await store.accounts()
-    // The choice is intact and reported as selected, so the card can name it...
     expect(accounts.filter(account => account.selected)).toHaveLength(1)
     expect(accounts.find(account => account.selected)?.id).toBe(alphaId)
-    // ...and it is NOT the "selection lost" state — the id still matches.
     expect(await store.selectionLost()).toBe(false)
   })
 
   it('reports selectionLost only when the saved id is orphaned and others exist', async () => {
-    await writeAuth(LIVE, accountDoc({
-      account: { uid: 'uid-1', uin: '100000000001', nickname: 'Alpha' },
-      auth: { accessToken: 'token-alpha', refreshToken: 'r', expiresAt: Date.now() + 86_400_000 },
-    }))
     const store = new WorkBuddyCredentialStore({
       authDirs: [join(root, AUTH_DIR)],
       refresh: async () => ({ accessToken: 'never' }),
     })
-    // No explicit selection: nothing is "lost", the default is in effect.
+    await addPluginAccount(store, { lastRefreshAtMs: Date.now(), expiresAtMs: Date.now() + 10 * 86_400_000 })
     expect(await store.selectionLost()).toBe(false)
-    // A valid selection is not lost either.
     const alpha = (await store.accounts())[0]?.id
     store.selectAccount(alpha)
     expect(await store.selectionLost()).toBe(false)
-    // An orphaned id with a usable sign-in available IS the lost case.
     store.selectAccount('orphaned-id')
     expect(await store.selectionLost()).toBe(true)
   })
 
   it('does not claim selectionLost when there is no local sign-in at all', async () => {
-    // With nothing to choose from, the "sign in again" hint is accurate, so the
-    // orphaned-selection message must not preempt it.
     const store = new WorkBuddyCredentialStore({
       authDirs: [join(root, 'missing')],
       refresh: async () => ({ accessToken: 'never' }),
@@ -581,21 +453,14 @@ describe('WorkBuddyCredentialStore multi-account discovery', () => {
   })
 
   it('treats the empty-string sentinel as "no explicit selection"', async () => {
-    // The card's Clear action writes '' (the settings-level sentinel for
-    // "follow the app"), which must restore the documented default rather than
-    // remaining a permanently dead id like any other non-matching string.
-    await writeAuth(LIVE, accountDoc({
-      account: { uid: 'uid-1', uin: '100000000001', nickname: 'Alpha' },
-      auth: { accessToken: 'token-alpha', refreshToken: 'r', expiresAt: Date.now() + 86_400_000 },
-    }))
     const store = new WorkBuddyCredentialStore({
       authDirs: [join(root, AUTH_DIR)],
       refresh: async () => ({ accessToken: 'never' }),
     })
+    await addPluginAccount(store, { lastRefreshAtMs: Date.now(), expiresAtMs: Date.now() + 10 * 86_400_000 })
     store.selectAccount('orphaned-id')
     expect(await store.current()).toBeUndefined()
 
-    // Clearing restores the default: follow the app's current sign-in.
     store.selectAccount('')
     expect(store.selectedAccountId()).toBeUndefined()
     expect((await store.current())?.nickname).toBe('Alpha')
@@ -604,29 +469,20 @@ describe('WorkBuddyCredentialStore multi-account discovery', () => {
   })
 
   it('reports whether a saved choice is in effect, distinct from the default (issue #11)', async () => {
-    // The card needs this to show that clearing did something. It cannot be
-    // read off the account list: the restored default is usually the very
-    // account that was saved, so "saved" and "following" look identical there.
-    await writeAuth(LIVE, accountDoc({
-      account: { uid: 'uid-1', uin: '100000000001', nickname: 'Alpha' },
-      auth: { accessToken: 'token-alpha', refreshToken: 'r', expiresAt: Date.now() + 86_400_000 },
-    }))
     const store = new WorkBuddyCredentialStore({
       authDirs: [join(root, AUTH_DIR)],
       refresh: async () => ({ accessToken: 'never' }),
     })
-    // Untouched: following the app, no saved choice.
+    await addPluginAccount(store, { lastRefreshAtMs: Date.now(), expiresAtMs: Date.now() + 10 * 86_400_000 })
     expect(store.hasExplicitSelection()).toBe(false)
     expect((await store.accounts()).filter(account => account.selected)).toHaveLength(1)
 
-    // A pick is explicit, in effect, and still explicit when orphaned.
     const alpha = (await store.accounts())[0]?.id
     store.selectAccount(alpha)
     expect(store.hasExplicitSelection()).toBe(true)
     store.selectAccount('orphaned-id')
     expect(store.hasExplicitSelection()).toBe(true)
 
-    // The empty-string sentinel is a clear, not a dead id: back to following.
     store.selectAccount('')
     expect(store.hasExplicitSelection()).toBe(false)
     expect(store.selectedAccountId()).toBeUndefined()
@@ -634,16 +490,6 @@ describe('WorkBuddyCredentialStore multi-account discovery', () => {
   })
 
   it('a vanished selected account keeps every region honest (no cross-region fallback)', async () => {
-    // The same state must not leak across the region split: each region's
-    // selection is its own, and an orphaned id in one leaves the other alone.
-    await writeAuth(LIVE, accountDoc({
-      account: { uid: 'uid-1', uin: '100000000001', nickname: 'Alpha' },
-      auth: { accessToken: 'token-alpha', refreshToken: 'r', domain: 'www.codebuddy.cn', expiresAt: Date.now() + 86_400_000 },
-    }))
-    await writeAuth('workbuddy-desktop-ai.info', accountDoc({
-      account: { uid: 'uid-2', uin: '100000000002', nickname: 'Gamma' },
-      auth: { accessToken: 'token-gamma', refreshToken: 'r', domain: 'www.workbuddy.ai', expiresAt: Date.now() + 86_400_000 },
-    }))
     const mk = (region: 'cn' | 'global') => new WorkBuddyCredentialStore({
       region,
       authDirs: [join(root, AUTH_DIR)],
@@ -653,29 +499,32 @@ describe('WorkBuddyCredentialStore multi-account discovery', () => {
     })
     const cn = mk('cn')
     const global = mk('global')
+    await cn.addOAuthAccount({
+      accessToken: 'token-alpha', refreshToken: 'r', expiresAtMs: Date.now() + 86_400_000,
+      domain: 'www.codebuddy.cn', uid: 'uid-1', uin: '100000000001', nickname: 'Alpha',
+    })
+    await global.addOAuthAccount({
+      accessToken: 'token-gamma', refreshToken: 'r', expiresAtMs: Date.now() + 86_400_000,
+      domain: 'www.workbuddy.ai', uid: 'uid-2', uin: '100000000002', nickname: 'Gamma',
+    })
     cn.selectAccount('orphaned-cn-id')
     expect((await cn.accounts()).filter(account => account.selected)).toHaveLength(0)
     expect(await cn.selectionLost()).toBe(true)
-    // The other region is untouched: its own sign-in still resolves.
     expect((await global.accounts()).filter(account => account.selected)).toHaveLength(1)
     expect((await global.current())?.nickname).toBe('Gamma')
     expect(await global.selectionLost()).toBe(false)
   })
 
-  it('skips corrupt files instead of hiding the other accounts', async () => {
-    await writeAuth('workbuddy-desktop.2026-07-01T00-00-00-000Z.info', accountDoc({
-      account: { uid: 'uid-2', uin: '100000000002', nickname: 'Beta' },
-      auth: { accessToken: 'token-beta', refreshToken: 'r', expiresAt: Date.now() + 86_400_000 },
-    }))
-    const dir = join(root, AUTH_DIR)
-    await mkdir(dirname(join(dir, LIVE)), { recursive: true })
-    await writeFile(join(dir, LIVE), '{ this is not json', 'utf8')
+  it('skips corrupt desktop files instead of hiding plugin accounts', async () => {
     const store = new WorkBuddyCredentialStore({
-      authDirs: [dir],
+      authDirs: [join(root, AUTH_DIR)],
       refresh: async () => ({ accessToken: 'never' }),
     })
+    await addPluginAccount(store, { lastRefreshAtMs: Date.now(), expiresAtMs: Date.now() + 10 * 86_400_000 })
+    await mkdir(join(root, AUTH_DIR), { recursive: true })
+    await writeFile(join(root, AUTH_DIR, LIVE), '{ this is not json', 'utf8')
     const accounts = await store.accounts()
-    expect(accounts.map(account => account.accountName)).toEqual(['Beta'])
+    expect(accounts.map(account => account.accountName)).toEqual(['Alpha'])
   })
 
   it('reports signed-out with an empty account list when nothing exists', async () => {
@@ -869,15 +718,29 @@ describe('WorkBuddyCredentialStore refresh', () => {
 })
 
 describe('WorkBuddyCredentialStore region scoping', () => {
-  /** One CN account (live) and one international account (backup). */
+  /** One CN plugin account and one global plugin account, plus a CN desktop file that must be ignored. */
   async function writeMixedRegions(): Promise<void> {
     await writeAuth(LIVE, accountDoc({
-      account: { uid: 'uid-cn', uin: '100000000001', nickname: 'Alpha-CN' },
-      auth: { accessToken: 'token-cn', refreshToken: 'r', expiresAt: Date.now() + 86_400_000, domain: 'www.codebuddy.cn' },
+      account: { uid: 'uid-cn', uin: '100000000001', nickname: 'Desktop-CN' },
+      auth: { accessToken: 'token-cn-desktop', refreshToken: 'r', expiresAt: Date.now() + 86_400_000, domain: 'www.codebuddy.cn' },
     }))
-    await writeAuth('workbuddy-desktop.2026-07-01T00-00-00-000Z.info', {
-      account: { uid: 'uid-global', uin: '100000000009', nickname: 'Gamma-Global' },
-      auth: { accessToken: 'token-global', refreshToken: 'r', expiresAt: Date.now() + 86_400_000, domain: 'www.workbuddy.ai' },
+    const cn = new WorkBuddyCredentialStore({
+      region: 'cn', authDirs: [join(root, AUTH_DIR)],
+      ownPath: join(root, 'own-cn.json'), legacyOwnPath: join(root, 'legacy.json'),
+      refresh: async () => ({ accessToken: 'never' }),
+    })
+    const global = new WorkBuddyCredentialStore({
+      region: 'global', authDirs: [join(root, AUTH_DIR)],
+      ownPath: join(root, 'own-global.json'), legacyOwnPath: join(root, 'legacy.json'),
+      refresh: async () => ({ accessToken: 'never' }),
+    })
+    await cn.addOAuthAccount({
+      accessToken: 'token-cn', refreshToken: 'r', expiresAtMs: Date.now() + 86_400_000,
+      domain: 'www.codebuddy.cn', uid: 'uid-cn', uin: '100000000001', nickname: 'Alpha-CN',
+    })
+    await global.addOAuthAccount({
+      accessToken: 'token-global', refreshToken: 'r', expiresAtMs: Date.now() + 86_400_000,
+      domain: 'www.workbuddy.ai', uid: 'uid-global', uin: '100000000009', nickname: 'Gamma-Global',
     })
   }
 
@@ -1027,48 +890,44 @@ describe('WorkBuddyCredentialStore region scoping', () => {
  * nickname had not loaded, so the card fell back to a bare number.
  */
 describe('account names are names, not identifiers', () => {
-  it('uses the nickname when the desktop app recorded one', async () => {
-    await writeAuth(LIVE, accountDoc({}))
+  it('uses the nickname when the plugin session recorded one', async () => {
     const store = new WorkBuddyCredentialStore({
       authDirs: [join(root, AUTH_DIR)],
       refresh: async () => ({ accessToken: 'never' }),
     })
+    await addPluginAccount(store, { lastRefreshAtMs: Date.now(), expiresAtMs: Date.now() + 10 * 86_400_000 })
     expect((await store.accounts())[0]?.accountName).toBe('Alpha')
   })
 
   it('reports an empty name — NOT the uin or uid — when no nickname exists', async () => {
-    await writeAuth(LIVE, accountDoc({ account: { uid: 'uid-1', uin: '100000000001', enterpriseId: '' } }))
     const store = new WorkBuddyCredentialStore({
       authDirs: [join(root, AUTH_DIR)],
       refresh: async () => ({ accessToken: 'never' }),
     })
+    await store.addOAuthAccount({ accessToken: 'token-alpha', refreshToken: 'r', expiresAtMs: Date.now() + 10 * 86_400_000, domain: 'www.codebuddy.cn', uid: 'uid-1', uin: '100000000001' })
     const account = (await store.accounts())[0]
     expect(account?.accountName).toBe('')
-    // The identifier must not leak into the displayed name by any route.
     expect(account?.accountName).not.toContain('100000000001')
     expect(account?.accountName).not.toContain('uid-1')
-    // The account is still fully usable: only its LABEL is unknown.
     expect(account?.id).toBeTruthy()
     expect((await store.resolve()).accessToken).toBe('token-alpha')
   })
 
   it('treats an empty nickname the same as a missing one', async () => {
-    await writeAuth(LIVE, accountDoc({ account: { uid: 'uid-1', uin: '100000000001', nickname: '', enterpriseId: '' } }))
     const store = new WorkBuddyCredentialStore({
       authDirs: [join(root, AUTH_DIR)],
       refresh: async () => ({ accessToken: 'never' }),
     })
+    await addPluginAccount(store, { nickname: '' })
     expect((await store.accounts())[0]?.accountName).toBe('')
   })
 
   it('keeps uin on the credential itself, where the plugin still needs it', async () => {
-    // Dropping uin from the DISPLAY must not drop it from the model: it is the
-    // stable identity account ids are derived from.
-    await writeAuth(LIVE, accountDoc({}))
     const store = new WorkBuddyCredentialStore({
       authDirs: [join(root, AUTH_DIR)],
       refresh: async () => ({ accessToken: 'never' }),
     })
+    await addPluginAccount(store, { lastRefreshAtMs: Date.now(), expiresAtMs: Date.now() + 10 * 86_400_000 })
     const credential = await store.resolve()
     expect(credential.uin).toBe('100000000001')
     expect((await store.accounts())[0]?.id).toBe(workbuddyAccountId(credential))
@@ -1128,11 +987,11 @@ describe('resolve() distinguishes an unreadable credential from being signed out
   it('stays on the generic message when the key IS available and the file opens', async () => {
     // A readable credential means resolve() succeeds; this pins that the new
     // failure branch cannot fire on the healthy path.
-    await writeAuth(LIVE, accountDoc({}))
     const store = new WorkBuddyCredentialStore({
       authDirs: [join(root, AUTH_DIR)],
       refresh: async () => ({ accessToken: 'never' }),
     })
+    await addPluginAccount(store, { accessToken: 'token-alpha', expiresAtMs: Date.now() + 10 * 86_400_000 })
     expect((await store.resolve()).accessToken).toBe('token-alpha')
   })
 
@@ -1195,20 +1054,20 @@ describe('resolve() distinguishes an unreadable credential from being signed out
  * rotation off restores exactly what the user picked.
  */
 describe('WorkBuddyCredentialStore rotation override', () => {
-  /** Two local accounts: the live sign-in (Alpha) and a backup (Beta). */
+  /** Two plugin accounts: default (Alpha, newer issuance) and Beta. */
   async function twoAccounts(): Promise<WorkBuddyCredentialStore> {
-    await writeAuth(LIVE, accountDoc({
-      account: { uid: 'uid-1', uin: '100000000001', nickname: 'Alpha' },
-      auth: { accessToken: 'token-alpha', refreshToken: 'r', expiresAt: Date.now() + 86_400_000 },
-    }))
-    await writeAuth('workbuddy-desktop.2026-07-01T00-00-00-000Z.info', accountDoc({
-      account: { uid: 'uid-2', uin: '100000000002', nickname: 'Beta' },
-      auth: { accessToken: 'token-beta', refreshToken: 'r2', expiresAt: Date.now() + 86_400_000 },
-    }))
-    return new WorkBuddyCredentialStore({
+    const store = new WorkBuddyCredentialStore({
       authDirs: [join(root, AUTH_DIR)],
       refresh: async () => ({ accessToken: 'never' }),
     })
+    const now = Date.now()
+    await addPluginAccount(store, { accessToken: 'token-alpha', lastRefreshAtMs: now, expiresAtMs: now + 10 * 86_400_000 })
+    await store.addOAuthAccount({
+      accessToken: 'token-beta', refreshToken: 'r2', expiresAtMs: now + 10 * 86_400_000,
+      lastRefreshAtMs: now - 3_600_000, domain: 'www.codebuddy.cn',
+      uid: 'uid-2', uin: '100000000002', nickname: 'Beta',
+    })
+    return store
   }
 
   it('bills the rotated account while an override is set', async () => {

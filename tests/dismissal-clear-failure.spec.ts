@@ -138,14 +138,20 @@ beforeEach(async () => {
   authDir = join(root, 'auth')
   vaultDir = join(root, 'vault')
   await mkdir(authDir, { recursive: true })
-  await writeFile(join(authDir, 'workbuddy-desktop.info'), JSON.stringify({
-    auth: {
+  await mkdir(vaultDir, { recursive: true })
+  // Seed a legacy plugin-owned copy (`ownPath`) rather than a desktop file:
+  // `removeAccount` dismisses it without deleting this copy, and clearing
+  // dismissals brings it back — exactly the rescan contract under test.
+  await writeFile(join(root, 'own.json'), JSON.stringify({
+    version: 1,
+    credential: {
       accessToken: 'tok',
       refreshToken: 'ref',
       expiresAt: Date.now() + 3_600_000,
+      expiresAtMs: Date.now() + 3_600_000,
       domain: 'www.codebuddy.cn',
+      uid: 'W1', uin: '9001', nickname: 'WindowsAccount',
     },
-    account: { uid: 'W1', uin: '9001', nickname: 'WindowsAccount' },
   }), 'utf8')
 })
 afterEach(async () => { refusal = 'none'; await rm(root, { recursive: true, force: true }) })
@@ -155,6 +161,7 @@ function makeStore(): InstanceType<typeof WorkBuddyCredentialStore> {
     region: 'cn',
     authDirs: [authDir],
     vaultDir,
+    ownPath: join(root, 'own.json'),
     refresh: async (credential: unknown) => credential,
   } as never)
 }
@@ -173,7 +180,7 @@ describe('a manual rescan with the dismissal file locked', () => {
     refusal = 'unlink-only'
     const cleared = await makeStore().clearDismissals()
     expect(cleared).toBe(true)
-    expect((await makeStore().accounts()).map(a => a.accountName)).toEqual(['WindowsAccount'])
+    expect((await makeStore().accounts()).map(a => a.id)).toEqual([account!.id])
   })
 
   /**
@@ -200,11 +207,11 @@ describe('a manual rescan with the dismissal file locked', () => {
 
     refusal = 'both'
     const cleared = await makeStore().clearDismissals()
-    const visible = (await makeStore().accounts()).map(a => a.accountName)
+    const visible = (await makeStore().accounts()).map(a => a.id)
     // Whatever it reports, it must AGREE with what the user is shown. Pinning
     // the pair, not one of them, is the point.
     expect(cleared).toBe(visible.length > 0)
-    expect(visible).toEqual(['WindowsAccount'])
+    expect(visible).toEqual([account!.id])
   })
 
   it('reports false when the rewrite cannot land but the old list still reads', async () => {
@@ -234,7 +241,7 @@ describe('a manual rescan with the dismissal file locked', () => {
     const [account] = await first.accounts()
     await first.removeAccount(account!.id)
     expect(await makeStore().clearDismissals()).toBe(true)
-    expect((await makeStore().accounts()).map(a => a.accountName)).toEqual(['WindowsAccount'])
+    expect((await makeStore().accounts()).map(a => a.id)).toEqual([account!.id])
   })
 })
 

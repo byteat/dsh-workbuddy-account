@@ -5,6 +5,7 @@ import { mkdtemp, mkdir, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import * as WorkBuddy from '../src/index.ts'
+import { seedPluginVaultAccount } from './plugin-vault-seed.ts'
 
 /**
  * Issue #34, end to end through the real DSH seam.
@@ -34,11 +35,13 @@ class MemorySettings extends Service {
 
 let liveConfig: Record<string, unknown> = {}
 let context: Context | undefined
-afterEach(async () => { await context?.fiber.dispose(); context = undefined; liveConfig = {} })
+const originalDshHome = process.env.DSH_HOME
+afterEach(async () => { await context?.fiber.dispose(); context = undefined; liveConfig = {}; if (originalDshHome === undefined) delete process.env.DSH_HOME; else process.env.DSH_HOME = originalDshHome })
 
 /** A CN desktop sign-in, which is all the harness needs to serve a catalog. */
 async function cnAuthFile(): Promise<string> {
   const root = await mkdtemp(join(tmpdir(), 'wb-off34-'))
+  process.env.DSH_HOME = root
   const dir = join(root, 'auth')
   await mkdir(dir, { recursive: true })
   await writeFile(join(dir, 'workbuddy-desktop.info'), JSON.stringify({
@@ -49,6 +52,7 @@ async function cnAuthFile(): Promise<string> {
       refreshExpiresAt: Date.now() + 7 * 86_400_000,
     },
   }), 'utf8')
+  await seedPluginVaultAccount({ region: 'cn', uid: 'uid-1', uin: '100000000001', nickname: 'Alpha', accessToken: 'token-alpha', refreshToken: 'refresh-alpha', domain: 'www.codebuddy.cn' })
   return join(dir, 'workbuddy-desktop.info')
 }
 

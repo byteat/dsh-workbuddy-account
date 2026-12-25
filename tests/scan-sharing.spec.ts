@@ -47,6 +47,7 @@ vi.mock('node:fs/promises', async (importOriginal) => {
   }
 })
 
+import { seedPluginVaultAccount } from './plugin-vault-seed.ts'
 const { WorkBuddyCredentialStore } = await import('../src/auth.ts')
 const { workBuddyAccountCredits, workBuddyWebStatus } = await import('../src/web-status.ts')
 
@@ -61,15 +62,13 @@ describe('account discovery is shared within one page open', () => {
     // Ten accounts: enough that the per-account `credentialFor` path dominates,
     // which is what made the slowdown scale with the account count.
     for (let i = 0; i < 10; i += 1) {
-      await writeFile(join(authDir, `workbuddy-desktop.${i}.info`), JSON.stringify({
-        auth: {
-          accessToken: `tok-${i}`,
-          refreshToken: `ref-${i}`,
-          expiresAt: Date.now() + 3_600_000,
-          domain: 'www.codebuddy.cn',
-        },
-        account: { uid: `uid-${i}`, uin: `100${i}`, nickname: `Name${i}` },
-      }))
+      await seedPluginVaultAccount({
+        region: 'cn', vaultDir: join(root, 'vault'),
+        accessToken: `tok-${i}`, refreshToken: `ref-${i}`,
+        expiresAtMs: Date.now() + 10 * 86_400_000,
+        domain: 'www.codebuddy.cn',
+        uid: `uid-${i}`, uin: `1000000000${i}`, nickname: `Name${i}`,
+      })
     }
     store = new WorkBuddyCredentialStore({
       refresh: async (credential: unknown) => credential,
@@ -105,7 +104,7 @@ describe('account discovery is shared within one page open', () => {
     counters.readFile = 0
     await workBuddyWebStatus(deps() as never, 'cn')
     await workBuddyAccountCredits(deps() as never, 'cn')
-    // 2 readdir (the auth dir + the vault) and 14 readFile is ONE scan from
+    // ONE shared scan of the vault is ONE filesystem pass (not 6 scans);
     // cold (ten auth files, plus the four files of the candidate scan; the vault
     // is still empty on a cold start, which is why it is not 24). Before the fix
     // this same work cost 6 readdir and 72 readFile — pinned as exact counts so

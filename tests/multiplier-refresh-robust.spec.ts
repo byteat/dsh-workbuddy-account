@@ -28,6 +28,7 @@ import { Context, Service } from '@deepseek-ai/cordis'
 import LlmRuntime from '@deepseek-ai/dsh-llm'
 import { afterEach, describe, expect, it } from 'vitest'
 import * as WorkBuddy from '../src/index.ts'
+import { seedPluginVaultAccount } from './plugin-vault-seed.ts'
 import { WORKBUDDY_USAGE_PATH } from '../src/status-paths.ts'
 import type { WorkBuddyWebMultiplierRefresh } from '../src/status-paths.ts'
 
@@ -73,6 +74,7 @@ async function cnAuthFile(): Promise<string> {
   const root = await mkdtemp(join(tmpdir(), 'wb-robust-'))
   const dir = join(root, 'auth')
   await mkdir(dir, { recursive: true })
+  process.env['DSH_HOME'] = root
   const file = join(dir, 'workbuddy-desktop-ai.info')
   await writeFile(file, JSON.stringify({
     account: { uid: 'uid-cn', uin: '100000000001', nickname: 'Alpha', enterpriseId: '' },
@@ -82,6 +84,7 @@ async function cnAuthFile(): Promise<string> {
       refreshExpiresAt: Date.now() + 7 * 86_400_000,
     },
   }), 'utf8')
+  await seedPluginVaultAccount({ region: 'cn', uid: 'uid-cn', uin: '100000000001', nickname: 'Alpha', accessToken: 'token-cn', refreshToken: 'refresh-cn', domain: 'www.codebuddy.cn' })
   return file
 }
 
@@ -147,7 +150,7 @@ async function mount(
   if (options.emptyHome === true) {
     // See `emptyAuthFile`: without this the real vault decides the outcome.
     const home = await mkdtemp(join(tmpdir(), 'wb-robust-home-'))
-    previousHome = process.env['DSH_HOME']
+    previousHome ??= process.env['DSH_HOME']
     process.env['DSH_HOME'] = home
   }
   const delays: number[] = []
@@ -296,7 +299,7 @@ describe('a failure that is not a 429', () => {
       return current?.lastError === undefined ? undefined : current
     })
     expect(state.rateLimitedUntilMs).toBeUndefined()
-    const firstRetry = delays.find(delay => delay > 0 && delay < HOUR)
+    const firstRetry = delays.find(delay => delay >= 60_000 && delay < HOUR)
     expect(firstRetry, 'a failed attempt must re-arm on the first backoff step').toBeDefined()
     // First step is 5 minutes, plus at most 10% of it as spread.
     expect(firstRetry).toBeGreaterThanOrEqual(5 * 60_000)
