@@ -89,14 +89,14 @@ export const WORKBUDDY_CARD_CSS = `
  * point: the box then follows the reader's OS and theme, which is what makes
  * it read as a checkbox rather than as a painted square. */
 .dsm-workbuddy-tabs{display:flex;gap:8px;align-items:stretch}
-.dsm-workbuddy-tab-cell{display:flex;flex-direction:column;align-items:stretch;gap:4px;flex:1;min-width:0;padding:8px 12px;border:1px solid var(--dsw-alias-border-l2,#3a3d45);border-radius:10px;background:var(--dsw-alias-bg-layer-3,#2a2c33);transition:border-color .15s,background .15s}
-.dsm-workbuddy-tab-row{display:flex;align-items:center;gap:4px;min-width:0}
-/* 区域 tab 里的「当前使用」徽标与 series-layout 的池内徽标共用类名，
-   这里覆盖其 margin-left:auto 与换行，改为左对齐 + 长账号名省略号。 */
-.dsm-workbuddy-tab-cell .dsm-workbuddy-tab-row~span[class~="dsm-workbuddy-pool-current-badge"]{margin-left:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;overflow-wrap:normal;max-width:100%}
+.dsm-workbuddy-tab-cell{display:flex;align-items:center;gap:4px;flex:1;min-width:0;padding:8px 12px;border:1px solid var(--dsw-alias-border-l2,#3a3d45);border-radius:10px;background:var(--dsw-alias-bg-layer-3,#2a2c33);transition:border-color .15s,background .15s}
+/* 区域名、当前使用徽标与开关共处一行：开关 margin-left:auto 靠右，
+   徽标 min-width:0 + 省略号吸收长账号名，不换行、不越界、不压开关。 */
+.dsm-workbuddy-tab-row{display:flex;align-items:center;gap:4px;min-width:0;width:100%}
+.dsm-workbuddy-tab-row span[class~="dsm-workbuddy-pool-current-badge"]{flex:1 1 auto;min-width:0;margin-left:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;overflow-wrap:normal;max-width:100%}
 .dsm-workbuddy-tab-cell:hover{border-color:var(--dsw-alias-label-dimmed,#777)}
 .dsm-workbuddy-tab-cell:has(.dsm-workbuddy-tab-active){border-color:var(--dsw-alias-brand-primary,#5686fe);background:var(--dsw-alias-bg-layer-2,#232529)}
-.dsm-workbuddy-tab{appearance:none;font:inherit;cursor:pointer;flex:1;min-width:0;border:0;border-radius:7px;padding:0;color:var(--dsw-alias-label-tertiary,#999);font-size:13px;font-weight:600;line-height:20px;text-align:left;background:transparent;transition:color .15s;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dsm-workbuddy-tab{appearance:none;font:inherit;cursor:pointer;flex:0 0 auto;min-width:0;border:0;border-radius:7px;padding:0;color:var(--dsw-alias-label-tertiary,#999);font-size:13px;font-weight:600;line-height:20px;text-align:left;background:transparent;transition:color .15s;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .dsm-workbuddy-tab:hover:not(:disabled):not(.dsm-workbuddy-tab-active){color:var(--dsw-alias-label-primary,#e6e6e6)}
 .dsm-workbuddy-tab:focus-visible{outline:2px solid var(--dsw-alias-brand-primary,#5686fe);outline-offset:1px}
 .dsm-workbuddy-tab-active{color:var(--dsw-alias-label-primary,#e6e6e6)}
@@ -1774,7 +1774,7 @@ export const WORKBUDDY_CARD_CSS = `
 /* 「通用设置」与「分区设置」两张独立卡片：同样的底色、边框、圆角与内边距，
    卡片内每一行也用同样的底色与圆角；行距紧凑，不留大片空白。 */
 .dswba-unified-settings-cards{display:flex;flex-direction:column;gap:6px}
-.dswba-unified-settings-card{display:flex;flex-direction:column;gap:6px;border:1px solid var(--dswba-border);border-radius:12px;background:var(--dswba-card);padding:8px 10px;min-width:0}
+.dswba-unified-settings-card{display:flex;flex-direction:column;gap:6px;border:1px solid var(--dswba-border);border-radius:12px;background:var(--dswba-card);padding:8px 10px;min-width:0;container-type:inline-size}
 .dswba-unified-settings-card-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
 .dswba-unified-settings-card-title{font-size:14px;font-weight:650}
 .dswba-unified-settings-card-sub{font-size:12px;color:var(--dswba-sub);line-height:1.45}
@@ -1893,6 +1893,33 @@ export const WORKBUDDY_CARD_CSS = `
 .dswba-unified-workbuddy .dsm-workbuddy-pool-tools{border-color:var(--dswba-border);border-radius:12px;background:var(--dswba-card)}
 .dswba-unified-workbuddy .dsm-workbuddy-pool-log{border-color:var(--dswba-border);border-radius:12px;background:var(--dswba-card)}
 .dswba-unified-workbuddy .dsm-workbuddy-pool-log-head{background:var(--dswba-card-strong);border-bottom-color:var(--dswba-border-soft)}
+/* 两张设置卡片内的所有交互控件统一 28px 高、同一字号/内边距/圆角/边框，
+   不再由内联 selectStyle 与各组件自带按钮尺寸各自决定高度。 */
+.dswba-unified-workbuddy .dswba-unified-settings-card :is(select,input[type=number],input[type=url],.dsm-btn,.dsm-icon-choices button){
+  box-sizing:border-box;height:28px;min-height:28px;line-height:24px;padding:2px 8px;
+  font-size:12px;border:1px solid var(--dswba-border);border-radius:8px;
+  background:var(--dswba-card-strong);color:inherit;max-width:100%;
+}
+.dswba-unified-workbuddy .dswba-unified-settings-card .dsm-icon-choices button{border-radius:999px;padding:2px 10px}
+.dswba-unified-workbuddy .dswba-unified-settings-card .sw{display:inline-flex;align-items:center}
+/* 共用开关两列等高 28px：长标签省略号截断，完整说明由 HoverCard 提供。 */
+.dswba-unified-workbuddy .dswba-unified-settings-card [data-setting=sharedSwitches] .dswba-unified-general-toggle{height:28px;padding:0;flex-wrap:nowrap;min-width:0;max-width:100%}
+.dswba-unified-workbuddy .dswba-unified-settings-card [data-setting=sharedSwitches] .dswba-unified-general-toggle-label{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* 共用偏好开关严格两列对齐；窄栏降为一列。 */
+.dswba-unified-workbuddy .dswba-unified-settings-card [data-setting=sharedSwitches]>.dswba-unified-general-controls{
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 12px;align-items:center;width:100%;
+}
+/* 分区设置每一行都用两列承载「国内版」「国际版」控件，跨行横向落点一致。 */
+.dswba-unified-workbuddy .dswba-unified-regional .dswba-unified-general-row.dswba-unified-card-row-inline{
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 12px;align-items:center;
+}
+.dswba-unified-workbuddy .dswba-unified-regional .dswba-unified-general-row.dswba-unified-card-row-inline>.dswba-unified-card-row-copy{grid-column:1 / -1;flex:none}
+.dswba-unified-workbuddy .dswba-unified-regional .dswba-unified-general-row.dswba-unified-card-row-inline>.dswba-unified-general-controls{display:contents}
+.dswba-unified-workbuddy .dswba-unified-regional .dswba-unified-general-row.dswba-unified-card-row-inline>.dswba-unified-general-controls>.dswba-unified-general-region{min-width:0;max-width:100%}
+@container (max-width: 430px){
+  .dswba-unified-workbuddy .dswba-unified-settings-card [data-setting=sharedSwitches]>.dswba-unified-general-controls,
+  .dswba-unified-workbuddy .dswba-unified-regional .dswba-unified-general-row.dswba-unified-card-row-inline{grid-template-columns:minmax(0,1fr)}
+}
 .dswba-unified-workbuddy .dsm-workbuddy-pool-conflict{border-color:var(--dswba-amber);border-radius:12px;background:rgba(217,119,6,.08)}
 .dswba-unified-workbuddy .dsm-workbuddy-pool-save-bar{margin-top:8px;padding:8px 10px;border:1px solid var(--dswba-border);border-radius:10px;background:var(--dswba-card-strong)}
 /* 模型子页：目录卡片、倍率 badge、保存栏 */

@@ -32,7 +32,6 @@ import {
   sessionTitleOf,
 } from './account-selection.ts'
 import type { WorkBuddyAccountScope } from './account-selection.ts'
-import { selectStyle, subStyle } from './GlobalCheckinPanel.tsx'
 import { WORKBUDDY_POLL_INTERVALS_MS } from '../status-paths.ts'
 import { settingsRow, settingsToggle } from './settings-ui.tsx'
 import type { SettingsCatalogModel } from './settings-ui.tsx'
@@ -75,7 +74,6 @@ export function GeneralSettings(props: GeneralSettingsProps) {
         value: settings.checkinHour,
         disabled,
         onChange: (event: { currentTarget: { value: string } }) => onCheckinSettings({ checkinHour: Number(event.currentTarget.value) }),
-        style: selectStyle,
         'aria-label': ct('settings.hour'),
       }, Array.from({ length: 24 }, (_, hour) => h('option', { key: hour, value: hour }, `${String(hour).padStart(2, '0')}:00`))),
     ], ct('settings.hourHint'), false, true),
@@ -85,7 +83,6 @@ export function GeneralSettings(props: GeneralSettingsProps) {
         value: settings.retryMinutes,
         disabled,
         onChange: (event: { currentTarget: { value: string } }) => onCheckinSettings({ retryMinutes: Number(event.currentTarget.value) }),
-        style: selectStyle,
         'aria-label': ct('settings.retry'),
       }, [10, 30, 60, 120].map(minutes => h('option', { key: minutes, value: minutes }, ct('settings.minutes', { n: minutes })))),
     ], ct('settings.retryHint'), false, true),
@@ -111,7 +108,6 @@ export function GeneralSettings(props: GeneralSettingsProps) {
         key: 'pollInterval',
         value: String(pollIntervalMsOf(config)),
         disabled,
-        style: selectStyle,
         'aria-label': t('row.pollIntervalLabel'),
         onChange: (event: { currentTarget: { value: string } }) => void commit(() => writePollIntervalMs(settingsScope!, Number(event.currentTarget.value))),
       }, WORKBUDDY_POLL_INTERVALS_MS.map(ms => h('option', { key: ms, value: ms }, `${Math.round(ms / 60_000)} min`))),

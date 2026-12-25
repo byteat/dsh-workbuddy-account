@@ -627,7 +627,7 @@ describe('the redesigned single settings page', () => {
     const css = WORKBUDDY_CARD_CSS
     expect(css).toContain('.dswba-unified-general .dswba-unified-general-shared{display:grid;')
     expect(css).toContain('.dswba-unified-general-regions{display:flex;flex-direction:column;gap:6px}')
-    expect(css).toContain('.dswba-unified-settings-card{display:flex;flex-direction:column;gap:6px;border:1px solid var(--dswba-border);border-radius:12px;background:var(--dswba-card);padding:8px 10px;min-width:0}')
+    expect(css).toContain('.dswba-unified-settings-card{display:flex;flex-direction:column;gap:6px;border:1px solid var(--dswba-border);border-radius:12px;background:var(--dswba-card);padding:8px 10px;min-width:0;container-type:inline-size}')
   })
 
   it('drops unused OAuth guide and duplicate provider locale keys', () => {

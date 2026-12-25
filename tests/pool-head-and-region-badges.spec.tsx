@@ -75,7 +75,9 @@ describe('pool heading notes and both-region current badges', () => {
     try {
       const cells = Array.from(m.container.querySelectorAll('.dsm-workbuddy-tab-cell'))
       expect(cells).toHaveLength(2)
-      const badges = cells.map(cell => cell.querySelector('.dsm-workbuddy-pool-current-badge'))
+      // Same line as the region label, inside .dsm-workbuddy-tab-row.
+      const badges = cells.map(cell => cell.querySelector('.dsm-workbuddy-tab-row .dsm-workbuddy-pool-current-badge'))
+      expect(cells[0]?.querySelectorAll('.dsm-workbuddy-tab-row').length).toBe(1)
       expect(badges[0]).not.toBeNull()
       expect(badges[1]).not.toBeNull()
       expect(badges[0]?.textContent).toBe('row.poolCurrentHeader|account=国内账号A')

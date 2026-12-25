@@ -4132,6 +4132,14 @@ function WorkBuddyCardBody({
                             : <span aria-hidden="true" className="dsm-workbuddy-tab-dot" style={dotStyle(regionStatus.status)} />}
                           {region === 'cn' ? t('row.tabCn') : t('row.tabGlobal')}
                         </button>
+                        {currentName === undefined
+                          ? null
+                          : <span
+                              className="dsm-workbuddy-pool-current-badge"
+                              title={t('row.poolCurrentHeader', { account: currentName })}
+                            >
+                              {t('row.poolCurrentHeader', { account: currentName })}
+                            </span>}
                         <label className="dsm-workbuddy-tab-switch" title={t('row.tabSwitchHint')}>
                           <input
                             type="checkbox"
@@ -4149,14 +4157,6 @@ function WorkBuddyCardBody({
                           />
                         </label>
                       </div>
-                      {currentName === undefined
-                        ? null
-                        : <span
-                            className="dsm-workbuddy-pool-current-badge"
-                            title={t('row.poolCurrentHeader', { account: currentName })}
-                          >
-                            {t('row.poolCurrentHeader', { account: currentName })}
-                          </span>}
                     </div>
                   )
                 })}

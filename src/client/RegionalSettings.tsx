@@ -60,7 +60,6 @@ import {
 import type { WorkBuddyCreditPosition, WorkBuddyWebMediaModel } from '../status-paths.ts'
 import { resolveRequestUrl } from './request-url.ts'
 import { IMAGE_MODEL_NO_WATERMARK } from '../image-gen.ts'
-import { selectStyle } from './GlobalCheckinPanel.tsx'
 import {
   REGIONS, regionCell, regionPoolPrefs, regionSlot, regionToggle,
   settingsRow, settingsToggle,
@@ -218,7 +217,6 @@ export function RegionalSettings(props: RegionalSettingsProps) {
         ? base : [...base, { id: current, name: current }]
       return regionCell(region, t, region, h('select', {
         disabled,
-        style: selectStyle,
         'aria-label': `${region} ${t('row.poolTargetLabel')}`,
         value: current,
         onChange: (event: { currentTarget: { value: string } }) => void patchPool(region, { targetModelId: event.currentTarget.value }),
@@ -236,7 +234,6 @@ export function RegionalSettings(props: RegionalSettingsProps) {
     settingsRow('probeSize', t('row.poolProbeSizeLabel'), '', REGIONS.map(region =>
       regionCell(region, t, region, h('select', {
         disabled,
-        style: selectStyle,
         'aria-label': `${region} ${t('row.poolProbeSizeLabel')}`,
         value: String(regionPoolPrefs(config, region).probeInputTokens),
         onChange: (event: { currentTarget: { value: string } }) => void patchPool(region, { probeInputTokens: Number.parseInt(event.currentTarget.value, 10) || 0 }),

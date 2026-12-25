@@ -1,0 +1,116 @@
+// @vitest-environment jsdom
+/**
+ * Visual alignment contracts from the user's screenshot review:
+ *
+ *  1. 「当前使用」 sits on the SAME line as 「国内版 / 国际版」 inside
+ *     `.dsm-workbuddy-tab-row`, with the switch aligned to the right.
+ *  2. The 8 shared preference switches use a two-column grid, not free
+ *     `flex-wrap`, so wraps never stagger columns.
+ *  3. Every select / number / url input / button in both settings cards is
+ *     governed by ONE 28px height rule, with no conflicting inline
+ *     `selectStyle` override, and region rows use a two-column grid so
+ *     「国内版 / 国际版」 controls land on the same x positions on every row.
+ */
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { UnifiedSettingsPanel } from '../src/client/UnifiedSettingsPanel.tsx'
+import { WORKBUDDY_CARD_CSS } from '../src/client/styles.ts'
+import { fakeScope, mount, stubFetch, t } from './pool-render-helpers.tsx'
+
+afterEach(() => { vi.unstubAllGlobals() })
+
+function usageOf(region: 'cn' | 'global') {
+  return {
+    status: 'signed-in', region, domain: region === 'cn' ? 'www.workbuddy.cn' : 'www.workbuddy.ai',
+    accountId: `${region}-acc`, accountName: region === 'cn' ? '国内账号A' : '国际账号A',
+    tokenExpiresAtMs: Date.now() + 86_400_000, selectionExplicit: true,
+    accounts: [{ accountId: `${region}-acc`, accountName: region === 'cn' ? '国内账号A' : '国际账号A' }],
+    models: [{ id: 'glm-5.3', name: 'GLM-5.3', creditMultiplier: 0.79 }],
+    enabledModelIds: ['glm-5.3'], imageModelIds: [], contextBudgets: {},
+    credits: { total: 100, expiringSoon: 0, packages: [] },
+    pool: {
+      enabled: true, autoCheckin: true, checkinSupported: true, targetModelSource: 'free',
+      targetModelId: 'glm-5.3', memberAccountIds: [`${region}-acc`], effectiveMemberAccountIds: [`${region}-acc`],
+      catalog: [{ id: 'glm-5.3', name: 'GLM-5.3', creditMultiplier: 0.79 }],
+      accounts: [{ accountId: `${region}-acc`, accountName: region === 'cn' ? '国内账号A' : '国际账号A', credits: 100, checkedInToday: false, member: true, current: true }],
+    },
+  }
+}
+
+async function render() {
+  stubFetch(url => ({
+    body: String(url).includes('global-checkin/state')
+      ? { region: String(url).includes('region=cn') ? 'cn' : 'global', plugin: 'dsh-workbuddy-account',
+          summary: { total: 1, checkedIn: 1, pending: 0, failed: 0, todayCredits: 25, availableCredits: 702, availableCreditsKnown: 1 },
+          settings: { autoCheckin: true, checkinHour: 8, retryMinutes: 30 },
+          accounts: [], history: [], serverNowMs: Date.now() }
+      : usageOf(String(url).includes('region=global') ? 'global' : 'cn'),
+  }))
+  return mount(UnifiedSettingsPanel as never, {
+    t, checkinT: t,
+    settingsScope: fakeScope({ regions: { cn: { enabled: true }, global: { enabled: true } } }),
+    surface: 'settings',
+  })
+}
+
+describe('settings visual alignment', () => {
+  it('places the 当前使用 badge on the same row as the region label', async () => {
+    const m = await render()
+    try {
+      const rows = Array.from(m.container.querySelectorAll('.dsm-workbuddy-tab-row'))
+      expect(rows).toHaveLength(2)
+      const badges = rows.map(row => row.querySelector('.dsm-workbuddy-pool-current-badge'))
+      expect(badges[0]?.textContent).toBe('row.poolCurrentHeader|account=国内账号A')
+      expect(badges[1]?.textContent).toBe('row.poolCurrentHeader|account=国际账号A')
+      expect(m.container.querySelector('.dsm-workbuddy-tab-cell>.dsm-workbuddy-pool-current-badge')).toBeNull()
+    } finally {
+      await m.unmount()
+    }
+  })
+
+  it('aligns the shared switches in a two-column grid', async () => {
+    const m = await render()
+    try {
+      const controls = m.container.querySelector('[data-setting=sharedSwitches]>.dswba-unified-general-controls')!
+      expect(controls).not.toBeNull()
+      expect(controls.querySelectorAll('.dswba-unified-general-toggle')).toHaveLength(8)
+      const css = WORKBUDDY_CARD_CSS
+      expect(css).toContain('[data-setting=sharedSwitches]>.dswba-unified-general-controls{')
+      const at = css.indexOf('[data-setting=sharedSwitches]>.dswba-unified-general-controls{')
+      expect(css.slice(at, css.indexOf('}', at))).toContain('display:grid')
+      expect(css.slice(at, css.indexOf('}', at))).toContain('repeat(2,minmax(0,1fr))')
+    } finally {
+      await m.unmount()
+    }
+  })
+
+  it('uses one 28px height rule for controls and no inline selectStyle override', async () => {
+    const m = await render()
+    try {
+      const cards = m.container.querySelectorAll('.dswba-unified-settings-card')
+      expect(cards).toHaveLength(2)
+      const controls = Array.from(m.container.querySelectorAll('.dswba-unified-settings-card select, .dswba-unified-settings-card input[type=number], .dswba-unified-settings-card input[type=url], .dswba-unified-settings-card .dsm-btn'))
+      expect(controls.length).toBeGreaterThan(5)
+      for (const control of controls) {
+        expect((control as HTMLElement).style.height, 'control height must come from CSS, not inline style').toBe('')
+        expect((control as HTMLElement).style.padding, 'control padding must come from CSS, not inline style').toBe('')
+      }
+      const css = WORKBUDDY_CARD_CSS
+      expect(css).toContain('.dswba-unified-workbuddy .dswba-unified-settings-card :is(select,input[type=number],input[type=url],.dsm-btn,.dsm-icon-choices button){')
+      expect(css).toContain('height:28px;min-height:28px')
+      for (const file of ['src/client/GeneralSettings.tsx', 'src/client/RegionalSettings.tsx']) {
+        expect(readFileSync(resolve(process.cwd(), file), 'utf8')).not.toContain('selectStyle')
+      }
+    } finally {
+      await m.unmount()
+    }
+  })
+
+  it('aligns the two region columns across every regional row', () => {
+    const css = WORKBUDDY_CARD_CSS
+    expect(css).toContain('.dswba-unified-regional .dswba-unified-general-row.dswba-unified-card-row-inline{')
+    expect(css).toContain('grid-template-columns:repeat(2,minmax(0,1fr))')
+    expect(css).toContain('>.dswba-unified-general-controls{display:contents}')
+  })
+})
