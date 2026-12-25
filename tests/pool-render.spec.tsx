@@ -15,11 +15,22 @@
  * guard strategy.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { AccountPool } from '../src/client/AccountPool.tsx'
+import { createElement as h } from 'react'
+import { AccountPool, renderLog, usePoolLog } from '../src/client/AccountPool.tsx'
 import { en, zh } from '../src/client/locales.ts'
 import { accountOf, fakeScope, mount, poolOf, stubFetch, t } from './pool-render-helpers.tsx'
 
 afterEach(() => { vi.unstubAllGlobals() })
+
+/** Mirrors the unified page: AccountPool owns actions, the standalone card owns the log. */
+function PoolWithLog(props: Record<string, unknown>) {
+  const { log, clearLog } = usePoolLog()
+  return h('div', null,
+    h(AccountPool, props as never),
+    h('div', { className: 'dswba-unified-activity-log' },
+      renderLog({ t, log, busy: false, onClear: clearLog })),
+  )
+}
 
 const GENUINE_ACCOUNT = accountOf({ accountId: 'real-1', accountName: 'Real One', current: true })
 const GENUINE_ID = 'real-1'
@@ -53,7 +64,7 @@ describe('save keeps the draft unless the write AND the re-read both verify (A-8
     const onSaved = vi.fn(async () => true)
     const scope = fakeScope({})
     const props = baseProps({ settingsScope: scope, onSaved })
-    const m = await mount(AccountPool, props)
+    const m = await mount(PoolWithLog, props)
     await makeDirty(m) // dirty: members [real-1] → []
     expect(m.button('row.poolSaved').disabled, 'the edit is still pending — Save must be enabled').toBe(false)
     await m.click(m.button('row.poolSaved')) // "Save"
@@ -78,7 +89,7 @@ describe('save keeps the draft unless the write AND the re-read both verify (A-8
     const onSaved = vi.fn(() => new Promise<boolean>(resolve => {
       release = () => resolve(true)
     }))
-    const m = await mount(AccountPool, baseProps({ settingsScope: fakeScope({}), onSaved }))
+    const m = await mount(PoolWithLog, baseProps({ settingsScope: fakeScope({}), onSaved }))
     await makeDirty(m)
     await m.click(m.button('row.poolSaved'))
     await m.settle()
@@ -97,7 +108,7 @@ describe('save keeps the draft unless the write AND the re-read both verify (A-8
   it('explains a stale refresh after the write has committed the draft', async () => {
     const onSaved = vi.fn(async () => false)
     const scope = fakeScope({})
-    const m = await mount(AccountPool, baseProps({ settingsScope: scope, onSaved }))
+    const m = await mount(PoolWithLog, baseProps({ settingsScope: scope, onSaved }))
     await makeDirty(m)
     await m.click(m.button('row.poolSaved'))
     // The write already committed the draft; the stale-refresh notice is only
@@ -119,7 +130,7 @@ describe('save keeps the draft unless the write AND the re-read both verify (A-8
     // false, so `writePoolPreferences` must throw.
     const scope = fakeScope({}, true)
     const posts = stubFetch(() => ({ status: 500, body: { error: 'boom' } }))
-    const m = await mount(AccountPool, baseProps({ settingsScope: scope, onSaved }))
+    const m = await mount(PoolWithLog, baseProps({ settingsScope: scope, onSaved }))
     await makeDirty(m)
     await m.click(m.button('row.poolSaved'))
     expect(posts.length).toBe(1)
@@ -144,7 +155,7 @@ describe('save keeps the draft unless the write AND the re-read both verify (A-8
       status: 500,
       body: { errorName: 'Error', error: "EPERM: operation not permitted, rename 'C:\\u\\.dsh\\p\\cordis.patch.yml.79498ff8fb27.tmp' -> 'C:\\u\\.dsh\\p\\cordis.patch.yml'" },
     }))
-    const m = await mount(AccountPool, baseProps({ settingsScope: scope, onSaved }))
+    const m = await mount(PoolWithLog, baseProps({ settingsScope: scope, onSaved }))
     await makeDirty(m)
     await m.click(m.button('row.poolSaved'))
     // The remedy is shown...
@@ -161,7 +172,7 @@ describe('save keeps the draft unless the write AND the re-read both verify (A-8
     // refusal would send them chasing a cause that is not present.
     const scope = fakeScope({}, true)
     stubFetch(() => ({ status: 500, body: { errorName: 'Error', error: 'value must be an integer' } }))
-    const m = await mount(AccountPool, baseProps({ settingsScope: scope, onSaved: vi.fn(async () => true) }))
+    const m = await mount(PoolWithLog, baseProps({ settingsScope: scope, onSaved: vi.fn(async () => true) }))
     await makeDirty(m)
     await m.click(m.button('row.poolSaved'))
     expect(m.text()).toContain('value must be an integer')
@@ -176,7 +187,7 @@ describe('a batch refreshes the card exactly once, only on success (M-4)', () =>
     const posts = stubFetch(() => ({
       body: { action: 'checkin', rows: [{ accountId: GENUINE_ID, accountName: 'Real One', status: 'already' }] },
     }))
-    const m = await mount(AccountPool, baseProps({
+    const m = await mount(PoolWithLog, baseProps({
       onRefresh,
       pool: poolOf({
         memberAccountIds: [GENUINE_ID], effectiveMemberAccountIds: [GENUINE_ID], accounts: [PENDING_ACCOUNT],
@@ -194,7 +205,7 @@ describe('a batch refreshes the card exactly once, only on success (M-4)', () =>
   it('does NOT fire onRefresh when the batch fails (M-M4-finally mutant)', async () => {
     const onRefresh = vi.fn()
     stubFetch(() => ({ status: 503, body: { reason: 'pool-unavailable', error: 'no' } }))
-    const m = await mount(AccountPool, baseProps({
+    const m = await mount(PoolWithLog, baseProps({
       onRefresh,
       pool: poolOf({
         memberAccountIds: [GENUINE_ID], effectiveMemberAccountIds: [GENUINE_ID], accounts: [PENDING_ACCOUNT],
@@ -210,7 +221,7 @@ describe('a batch refreshes the card exactly once, only on success (M-4)', () =>
     const posts = stubFetch(() => ({
       body: { action: 'checkin', rows: [{ accountId: GENUINE_ID, accountName: 'Real One', status: 'claimed' }] },
     }))
-    const m = await mount(AccountPool, baseProps({
+    const m = await mount(PoolWithLog, baseProps({
       pool: poolOf({
         memberAccountIds: [GENUINE_ID, 'ghost-1'],
         effectiveMemberAccountIds: [GENUINE_ID],
@@ -232,7 +243,7 @@ describe('callbacks survive a prop change (D5 — the stale-closure class)', () 
     let answer: { status: number, body: unknown } = { status: 200, body: { action: 'checkin', rows: [] } }
     const posts = stubFetch(() => answer)
     const props = baseProps()
-    const m = await mount(AccountPool, props)
+    const m = await mount(PoolWithLog, props)
     // The poll delivers a DIFFERENT pool: the ghost resolved (a new sign-in).
     const refreshedPool = poolOf({
       memberAccountIds: [GENUINE_ID, 'ghost-1'],
@@ -255,7 +266,7 @@ describe('callbacks survive a prop change (D5 — the stale-closure class)', () 
       accounts: [GENUINE_ACCOUNT, accountOf({ accountId: 'second-1', accountName: 'Second' })],
     })
     const props = baseProps({ pool: v1 })
-    const m = await mount(AccountPool, props)
+    const m = await mount(PoolWithLog, props)
     // The poll delivers v2: second was unchecked elsewhere, genuine remains.
     const secondRow = accountOf({ accountId: 'second-1', accountName: 'Second', member: false, checkedInToday: false })
     const v2 = poolOf({
@@ -296,7 +307,7 @@ describe('callbacks survive a prop change (D5 — the stale-closure class)', () 
       accounts: [PENDING_ACCOUNT, accountOf({ accountId: 'second-1', accountName: 'Second', member: false, checkedInToday: false })],
     })
     const props = baseProps({ pool: v1 })
-    const m = await mount(AccountPool, props)
+    const m = await mount(PoolWithLog, props)
     expect(m.text()).toContain('row.poolSelectedCount|count=1|total=2')
     // Edit 1: uncheck the only saved member. The draft is now dirty with ZERO
     // members — the pool prop has NOT changed, so `runAction` is not recreated.
@@ -358,7 +369,7 @@ describe('callbacks survive a prop change (D5 — the stale-closure class)', () 
       accounts: [GENUINE_ACCOUNT],
     })
     const props = baseProps({ pool: v1 })
-    const m = await mount(AccountPool, props)
+    const m = await mount(PoolWithLog, props)
     expect(m.text()).toContain('row.poolSelectedCount|count=0|total=1')
     // A sign-in appears while the card is open; the poll delivers it.
     const v2 = poolOf({
@@ -379,7 +390,7 @@ describe('callbacks survive a prop change (D5 — the stale-closure class)', () 
 
 describe('the pool section renders its guards (H-5 exits, on the render path)', () => {
   it('disables both batch buttons for a ghost-only pool', async () => {
-    const m = await mount(AccountPool, baseProps({
+    const m = await mount(PoolWithLog, baseProps({
       pool: poolOf({
         memberAccountIds: ['ghost-1'],
         effectiveMemberAccountIds: [],
@@ -413,7 +424,7 @@ describe('every timestamp is a 24-hour clock (no AM/PM)', () => {
     const today = new Date()
     const testedAt = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1, 13, 23).getTime()  // yesterday 13:23 (1:23 PM)
     const retryAt = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1, 5, 20).getTime()    // tomorrow 05:20 (5:20 AM)
-    const m = await mount(AccountPool, baseProps({
+    const m = await mount(PoolWithLog, baseProps({
       pool: poolOf({
         memberAccountIds: [GENUINE_ID, 'limited-1'],
         effectiveMemberAccountIds: [GENUINE_ID, 'limited-1'],
@@ -447,7 +458,7 @@ describe('the account in use is marked in words, not only by a tint', () => {
     // The pool decides who is billed, so "who is it right now" is the first
     // question a reader has — and once failover exists it is not a rhetorical
     // one. A 7%-opacity row wash answers it only for someone already looking.
-    const m = await mount(AccountPool, baseProps({
+    const m = await mount(PoolWithLog, baseProps({
       pool: poolOf({
         memberAccountIds: [GENUINE_ID, 'second-1'],
         effectiveMemberAccountIds: [GENUINE_ID, 'second-1'],
@@ -478,7 +489,7 @@ describe('the account in use is marked in words, not only by a tint', () => {
   it('says nothing about a current account when none is in effect', async () => {
     // A signed-in machine with no selectable account is a real state (an
     // orphaned saved id). Inventing a name would be worse than staying quiet.
-    const m = await mount(AccountPool, baseProps({
+    const m = await mount(PoolWithLog, baseProps({
       pool: poolOf({ accounts: [accountOf({ accountId: GENUINE_ID, accountName: 'Real One', current: false })] }),
     }))
     expect(m.container.querySelector('.dsm-workbuddy-pool-head .dsm-workbuddy-pool-current-badge')).toBeNull()
@@ -504,7 +515,7 @@ describe('the switch controls AUTOMATIC routing, not manual actions', () => {
     // refused the request too, so there was no way to check in at all without
     // turning automatic routing back on. The switch answers "does the plugin
     // decide by itself", not "may the user act".
-    const m = await mount(AccountPool, baseProps({ pool: poolSwitchedOff() }))
+    const m = await mount(PoolWithLog, baseProps({ pool: poolSwitchedOff() }))
     const checkin = m.button('row.poolCheckinAll')
     const test = m.button('row.poolTestAll')
     expect(checkin.disabled, 'check-in must stay available with the pool off').toBe(false)
@@ -522,7 +533,7 @@ describe('the switch controls AUTOMATIC routing, not manual actions', () => {
     // Selector excludes `pool-account-select` on purpose: the manual-mode account
     // picker shares the `pool-select` class, so the bare selector matched
     // whichever rendered first rather than the model picker this test is about.
-    const m = await mount(AccountPool, baseProps({ pool: poolSwitchedOff() }))
+    const m = await mount(PoolWithLog, baseProps({ pool: poolSwitchedOff() }))
     const select = m.container.querySelector<HTMLSelectElement>(
       'select.dsm-workbuddy-pool-select:not(.dsm-workbuddy-pool-account-select)',
     )
@@ -534,7 +545,7 @@ describe('the switch controls AUTOMATIC routing, not manual actions', () => {
   it('still refuses a batch over nothing, with the pool off', async () => {
     // The one guard that survives: an empty pool must never degrade into "then
     // do all of them". Unchecking everything is how a user says "none".
-    const m = await mount(AccountPool, baseProps({
+    const m = await mount(PoolWithLog, baseProps({
       pool: poolOf({ enabled: false, memberAccountIds: [], effectiveMemberAccountIds: [], accounts: [GENUINE_ACCOUNT] }),
     }))
     expect(m.button('row.poolCheckinAll').disabled).toBe(true)
@@ -555,7 +566,7 @@ describe('manual mode can actually pick the serving account', () => {
     // card header without putting it here left the user stuck with whatever had
     // been selected before, which is what "no place to choose my account" was.
     const onSelectAccount = vi.fn()
-    const m = await mount(AccountPool, baseProps({
+    const m = await mount(PoolWithLog, baseProps({
       onSelectAccount,
       pool: poolOf({ enabled: false, accounts: OTHERS, memberAccountIds: [GENUINE_ID], effectiveMemberAccountIds: [GENUINE_ID] }),
     }))
@@ -577,7 +588,7 @@ describe('manual mode can actually pick the serving account', () => {
     // With the pool ON the ranking decides, so a picker would change nothing
     // while looking authoritative — the exact "shows A, bills B" trap this card
     // keeps having to avoid. The manual row must be absent, not merely disabled.
-    const m = await mount(AccountPool, baseProps({
+    const m = await mount(PoolWithLog, baseProps({
       onSelectAccount: () => {},
       pool: poolOf({ enabled: true, accounts: OTHERS, memberAccountIds: [GENUINE_ID], effectiveMemberAccountIds: [GENUINE_ID] }),
     }))
@@ -587,7 +598,7 @@ describe('manual mode can actually pick the serving account', () => {
   })
 
   it('holds the picker while a selection write is in flight', async () => {
-    const m = await mount(AccountPool, baseProps({
+    const m = await mount(PoolWithLog, baseProps({
       onSelectAccount: () => {},
       selectingAccount: true,
       pool: poolOf({ enabled: false, accounts: OTHERS }),
@@ -604,7 +615,7 @@ describe('manual mode can actually pick the serving account', () => {
     // switch must not change it — with `active.enabled` it did, revealing a
     // picker whose selection the still-running pool would override (the
     // "shows A, bills B" trap).
-    const m = await mount(AccountPool, baseProps({
+    const m = await mount(PoolWithLog, baseProps({
       onSelectAccount: () => {},
       pool: poolOf({ enabled: false, accounts: OTHERS, memberAccountIds: [GENUINE_ID], effectiveMemberAccountIds: [GENUINE_ID] }),
     }))
@@ -621,7 +632,7 @@ describe('manual mode can actually pick the serving account', () => {
   it('does not reveal the picker until a pool-off edit is SAVED', async () => {
     // The mirror case: with the pool ON the picker is absent, and an unsaved
     // "off" flip must not reveal it — the ranking still picks who serves.
-    const m = await mount(AccountPool, baseProps({
+    const m = await mount(PoolWithLog, baseProps({
       onSelectAccount: () => {},
       pool: poolOf({ enabled: true, accounts: OTHERS, memberAccountIds: [GENUINE_ID], effectiveMemberAccountIds: [GENUINE_ID] }),
     }))
@@ -636,7 +647,7 @@ describe('manual mode can actually pick the serving account', () => {
 
 describe('the settings commit row keeps its pool buttons right-aligned', () => {
   it('has no encouragement link in the pool bar and keeps only the buttons group', async () => {
-    const m = await mount(AccountPool, baseProps({ pool: poolOf({ enabled: true }) }))
+    const m = await mount(PoolWithLog, baseProps({ pool: poolOf({ enabled: true }) }))
     const bar = m.container.querySelector('.dsm-workbuddy-pool-save-bar')
     expect(bar, 'no commit row rendered').not.toBeNull()
 
@@ -650,7 +661,7 @@ describe('the settings commit row keeps its pool buttons right-aligned', () => {
   it('keeps 放弃修改 to the left of 保存, inside the buttons group', async () => {
     // Same order as the model row. Swapping them puts the destructive action where
     // the confirming one was, one click away from a habit.
-    const m = await mount(AccountPool, baseProps({ pool: poolOf({ enabled: true }) }))
+    const m = await mount(PoolWithLog, baseProps({ pool: poolOf({ enabled: true }) }))
     const buttons = m.container.querySelector('.dsm-workbuddy-pool-save-buttons')
     expect(buttons, 'no buttons group rendered').not.toBeNull()
     const labels = Array.from(buttons?.querySelectorAll('button') ?? []).map(b => b.textContent ?? '')
@@ -675,12 +686,12 @@ describe('the commit row states its own availability', () => {
     // now the only thing that can. Asserted for Discard too: it was never checked
     // before (the old tests read the hint text instead), which left "Discard
     // enabled with nothing to discard" undetected.
-    const clean = await mount(AccountPool, baseProps())
+    const clean = await mount(PoolWithLog, baseProps())
     expect(clean.button('row.poolSaved').disabled, 'Save must be off while clean').toBe(true)
     expect(clean.button('row.poolDiscard').disabled, 'Discard must be off while clean').toBe(true)
     await clean.unmount()
 
-    const dirty = await mount(AccountPool, baseProps())
+    const dirty = await mount(PoolWithLog, baseProps())
     await dirtyTheDraft(dirty)
     expect(dirty.button('row.poolSaved').disabled, 'Save must turn on once dirty').toBe(false)
     expect(dirty.button('row.poolDiscard').disabled, 'Discard must turn on once dirty').toBe(false)
@@ -694,7 +705,7 @@ describe('the pool header states nothing twice', () => {
     // the account count IS the member table's row count, and the target model is
     // the value of the control right below. Two lines of prose before the first
     // control is a lot of reading before anything can be acted on.
-    const m = await mount(AccountPool, baseProps())
+    const m = await mount(PoolWithLog, baseProps())
     expect(m.container.querySelector('.dsm-workbuddy-pool-summary'), 'the subtitle came back').toBeNull()
     expect(m.text(), 'the target model is stated outside its setting row').not.toContain('row.poolSummary')
     // The title is still there — this is a removal of the SUBTITLE, not the head.
@@ -709,7 +720,7 @@ describe('the pool header states nothing twice', () => {
     // account) even though the pool has exactly one test model. A sentence now
     // appears only when it says something the picker cannot: that the pool chose
     // the model itself, so the user did not.
-    const preferred = await mount(AccountPool, baseProps({
+    const preferred = await mount(PoolWithLog, baseProps({
       pool: poolOf({ targetModelSource: 'preferred', targetModelId: 'deepseek-v4.1-flash' }),
     }))
     const select = preferred.container.querySelector('select.dsm-workbuddy-pool-select') as HTMLSelectElement | null
@@ -718,7 +729,7 @@ describe('the pool header states nothing twice', () => {
     expect(preferred.text(), 'the picker already shows this; the sentence restates it').not.toContain('row.poolTargetCurrentPreferred')
     await preferred.unmount()
 
-    const free = await mount(AccountPool, baseProps({
+    const free = await mount(PoolWithLog, baseProps({
       pool: poolOf({ targetModelSource: 'free', targetModelId: 'free-1' }),
     }))
     expect(free.text(), 'a model the user did not choose still says so').toContain('row.poolTargetCurrentFree')
@@ -756,7 +767,7 @@ describe('the probe-size picker really controls the request size', () => {
     // a size the user can pick is always a size that will be sent. Hard-coding a
     // second menu in the component is how the two drift apart into "I chose 50K
     // and it tested at 25K".
-    const m = await mount(AccountPool, baseProps({}))
+    const m = await mount(PoolWithLog, baseProps({}))
     const select = probeSelect(m)
     expect(select, 'no probe-size select rendered').not.toBeNull()
     // '0' is the default option; the rest are the shared choices.
@@ -771,7 +782,7 @@ describe('the probe-size picker really controls the request size', () => {
     // write is the number rather than the option string or NaN.
     const onSaved = vi.fn(async () => true)
     const scope = fakeScope({})
-    const m = await mount(AccountPool, baseProps({ settingsScope: scope, onSaved }))
+    const m = await mount(PoolWithLog, baseProps({ settingsScope: scope, onSaved }))
     const select = probeSelect(m) as HTMLSelectElement
     expect(select.value, 'a host with no stored choice must show the default').toBe('0')
     expect(m.button('row.poolSaved').disabled, 'nothing edited yet — Save starts disabled').toBe(true)
@@ -790,7 +801,7 @@ describe('the probe-size picker really controls the request size', () => {
     // the value were bound as a number against string options), the browser would
     // fall back to displaying the FIRST option — claiming "默认" while the disk
     // held 100000, and the next save would write the default over the choice.
-    const m = await mount(AccountPool, baseProps({
+    const m = await mount(PoolWithLog, baseProps({
       pool: poolOf({
         memberAccountIds: [GENUINE_ID],
         effectiveMemberAccountIds: [GENUINE_ID],
@@ -810,7 +821,7 @@ describe('the probe-size picker really controls the request size', () => {
     // Same reasoning as the model picker: with the pool off the manual test is
     // the ONLY way to measure an account, and the size is the question that test
     // asks — so disabling its control would defeat the feature.
-    const m = await mount(AccountPool, baseProps({ pool: poolSwitchedOffHere() }))
+    const m = await mount(PoolWithLog, baseProps({ pool: poolSwitchedOffHere() }))
     const select = probeSelect(m)
     expect(select, 'no probe-size select rendered with the pool off').not.toBeNull()
     expect(select?.disabled).toBe(false)
@@ -823,7 +834,7 @@ describe('the pool toolbar is one row of two clusters', () => {
     // Before: the rescan button sat alone on a row pushed right, and the batch
     // buttons sat on the NEXT row pushed left — two alignments two lines apart
     // with nothing explaining the split.
-    const m = await mount(AccountPool, baseProps({ onRescan: () => {} }))
+    const m = await mount(PoolWithLog, baseProps({ onRescan: () => {} }))
     const bar = m.container.querySelector('.dsm-workbuddy-pool-actions')
     expect(bar, 'no toolbar rendered').not.toBeNull()
     const groups = Array.from(bar?.children ?? []).filter(n => n.className.includes('dsm-workbuddy-pool-actions-group'))
@@ -840,7 +851,7 @@ describe('the pool toolbar is one row of two clusters', () => {
 
   it('keeps the rescan OUT of the header', async () => {
     // It moved into the toolbar, so the old standalone row must not linger.
-    const m = await mount(AccountPool, baseProps({ onRescan: () => {} }))
+    const m = await mount(PoolWithLog, baseProps({ onRescan: () => {} }))
     expect(m.container.querySelector('.dsm-workbuddy-pool-rescan')).toBeNull()
     await m.unmount()
   })
@@ -850,7 +861,7 @@ describe('the pool toolbar is one row of two clusters', () => {
     // it (「已选 N / M」 + 全选 / 全不选) and selected in the table one line
     // below — so the bar belongs between the two. It used to sit ABOVE the whole
     // member block, reading as a page-level toolbar with nothing to act on yet.
-    const m = await mount(AccountPool, baseProps({ onRescan: () => {} }))
+    const m = await mount(PoolWithLog, baseProps({ onRescan: () => {} }))
     const bar = m.container.querySelector('.dsm-workbuddy-pool-actions')!
     const head = m.container.querySelector('.dsm-workbuddy-pool-members-head')!
     const table = m.container.querySelector('.dsm-workbuddy-pool-table')!
@@ -876,7 +887,7 @@ describe('the pool table says WHY a member is out, not just THAT it is', () => {
     // But "the upstream's own words" cannot mean the raw body: what is appended
     // here is the SHORT form (`probe-reason.ts`), which is also why the redundant
     // `transport error:` prefix is gone. The full text stays as a tooltip.
-    const m = await mount(AccountPool, baseProps({
+    const m = await mount(PoolWithLog, baseProps({
       pool: poolOf({
         memberAccountIds: ['down-1'],
         effectiveMemberAccountIds: ['down-1'],
@@ -909,7 +920,7 @@ describe('the pool table says WHY a member is out, not just THAT it is', () => {
     // Probe files written before the field existed carry no `message`. They must
     // still render — an `undefined` leaking into the cell would be worse than the
     // generic sentence, because it reads as a plugin bug rather than a fact.
-    const m = await mount(AccountPool, baseProps({
+    const m = await mount(PoolWithLog, baseProps({
       pool: poolOf({
         memberAccountIds: ['down-2'],
         effectiveMemberAccountIds: ['down-2'],
@@ -934,7 +945,7 @@ describe('the pool table says WHY a member is out, not just THAT it is', () => {
     // answer and stays authoritative, while the relative form is what makes the
     // wait scannable. Two hours out, so the expected unit is unambiguous.
     const retryAt = Date.now() + 2 * 60 * 60_000
-    const m = await mount(AccountPool, baseProps({
+    const m = await mount(PoolWithLog, baseProps({
       pool: poolOf({
         memberAccountIds: ['limited-9'],
         effectiveMemberAccountIds: ['limited-9'],
@@ -957,7 +968,7 @@ describe('the pool table says WHY a member is out, not just THAT it is', () => {
     // The whole feature forbids inventing a countdown. An outcome without a
     // stated time must keep saying exactly that, with nothing appended — a
     // fabricated "in 30 minutes" would look like an upstream answer.
-    const m = await mount(AccountPool, baseProps({
+    const m = await mount(PoolWithLog, baseProps({
       pool: poolOf({
         memberAccountIds: ['limited-8'],
         effectiveMemberAccountIds: ['limited-8'],
@@ -982,7 +993,7 @@ describe('the pool table says WHY a member is out, not just THAT it is', () => {
     // content under a duplicate of itself. Suppressed inline — but it must stay
     // reachable, so the same text goes on the element as a tooltip.
     const body = '{"code":6004,"msg":"将在 2026-10-02 05:23:27 重置","requestId":"abc"}'
-    const m = await mount(AccountPool, baseProps({
+    const m = await mount(PoolWithLog, baseProps({
       pool: poolOf({
         memberAccountIds: ['limited-7'],
         effectiveMemberAccountIds: ['limited-7'],
@@ -1042,7 +1053,7 @@ describe('a streamed test batch reports each account as it lands', () => {
       ? { body: streamOf(), contentType: 'application/x-ndjson' }
       : { body: {} })
     const onRefresh = vi.fn()
-    const m = await mount(AccountPool, baseProps({ onRefresh }))
+    const m = await mount(PoolWithLog, baseProps({ onRefresh }))
     await clearLog(m)
     await m.click(m.button('row.poolTestAll'))
     await m.settle()
@@ -1065,7 +1076,7 @@ describe('a streamed test batch reports each account as it lands', () => {
           + frame({ reason: 'pool-failed', error: 'upstream exploded' }), contentType: 'application/x-ndjson' }
       : { body: {} })
     const onRefresh = vi.fn()
-    const m = await mount(AccountPool, baseProps({ onRefresh }))
+    const m = await mount(PoolWithLog, baseProps({ onRefresh }))
     await clearLog(m)
     await m.click(m.button('row.poolTestAll'))
     await m.settle()
@@ -1087,7 +1098,7 @@ describe('a streamed test batch reports each account as it lands', () => {
           } }) + frame({ done: true }),
         }
       : { body: {} })
-    const m = await mount(AccountPool, baseProps())
+    const m = await mount(PoolWithLog, baseProps())
     await clearLog(m)
     await m.click(m.button('row.poolTestAll'))
     await m.settle()
@@ -1098,7 +1109,7 @@ describe('a streamed test batch reports each account as it lands', () => {
 
   it('explains an empty batch instead of looking like a dead button (issue #501)', async () => {
     stubFetch(() => ({ body: { action: 'growth-redeem', rows: [] } }))
-    const m = await mount(AccountPool, baseProps())
+    const m = await mount(PoolWithLog, baseProps())
     await clearLog(m)
     const button = m.button('row.poolGrowthRedeemRun')
     expect(button).toBeDefined()
@@ -1118,7 +1129,7 @@ describe('a streamed test batch reports each account as it lands', () => {
         }],
       },
     }))
-    const m = await mount(AccountPool, baseProps())
+    const m = await mount(PoolWithLog, baseProps())
     await clearLog(m)
     const button = m.button('row.poolGrowthRedeemRun')
     expect(button).toBeDefined()
@@ -1140,7 +1151,7 @@ describe('a streamed test batch reports each account as it lands', () => {
       current: true,
       probe: { outcome: 'ok', atMs: Date.now(), source: 'test-batch' },
     })
-    const m = await mount(AccountPool, baseProps({
+    const m = await mount(PoolWithLog, baseProps({
       pool: poolOf({
         memberAccountIds: [GENUINE_ID],
         effectiveMemberAccountIds: [GENUINE_ID],
@@ -1172,7 +1183,7 @@ describe('a streamed test batch reports each account as it lands', () => {
       current: true,
       probe: { outcome: 'rate-limited', atMs: Date.now(), source: 'live-request', retryAtMs: Date.now() + 3_600_000 },
     })
-    const m = await mount(AccountPool, baseProps({
+    const m = await mount(PoolWithLog, baseProps({
       pool: poolOf({
         memberAccountIds: [GENUINE_ID],
         effectiveMemberAccountIds: [GENUINE_ID],
@@ -1196,7 +1207,7 @@ describe('a streamed test batch reports each account as it lands', () => {
       current: true,
       probe: { outcome: 'ok', atMs: Date.now() },
     })
-    const m = await mount(AccountPool, baseProps({
+    const m = await mount(PoolWithLog, baseProps({
       pool: poolOf({
         memberAccountIds: [GENUINE_ID],
         effectiveMemberAccountIds: [GENUINE_ID],
@@ -1223,7 +1234,7 @@ describe('a streamed test batch reports each account as it lands', () => {
     // nothing; an untested account has no measurement to date.
     stubFetch(() => ({ body: {} }))
     const real = accountOf({ accountId: GENUINE_ID, accountName: 'Real One', current: true })
-    const m = await mount(AccountPool, baseProps({
+    const m = await mount(PoolWithLog, baseProps({
       pool: poolOf({
         memberAccountIds: [GENUINE_ID],
         effectiveMemberAccountIds: [GENUINE_ID],
@@ -1274,7 +1285,7 @@ describe('manual priority: rows, rank badges and the up/down arrows', () => {
     // saved order is what the user dragged into place. If the table ignored
     // `orderAccountIds`, the arrows would visibly do nothing after a save.
     stubFetch(() => ({ body: {} }))
-    const m = await mount(AccountPool, threeMembers(['c', 'a', 'b']))
+    const m = await mount(PoolWithLog, threeMembers(['c', 'a', 'b']))
     expect(renderedIds(m)).toEqual(['Name C', 'Name A', 'Name B'])
     await m.unmount()
   })
@@ -1283,7 +1294,7 @@ describe('manual priority: rows, rank badges and the up/down arrows', () => {
     // The "never sorted" state must be byte-identical to the pre-feature
     // behaviour: no rearrangement at all.
     stubFetch(() => ({ body: {} }))
-    const m = await mount(AccountPool, threeMembers([]))
+    const m = await mount(PoolWithLog, threeMembers([]))
     expect(renderedIds(m)).toEqual(['Name A', 'Name B', 'Name C'])
     await m.unmount()
   })
@@ -1293,7 +1304,7 @@ describe('manual priority: rows, rank badges and the up/down arrows', () => {
     // sequence. Numbering the badge from the raw array index would print
     // "第 1 位" beside whatever account happened to arrive first.
     stubFetch(() => ({ body: {} }))
-    const m = await mount(AccountPool, threeMembers(['c', 'a', 'b']))
+    const m = await mount(PoolWithLog, threeMembers(['c', 'a', 'b']))
     const badges = Array.from(m.container.querySelectorAll('.dsm-workbuddy-pool-rank'))
       .map(node => node.textContent ?? '')
     expect(badges).toEqual([
@@ -1309,7 +1320,7 @@ describe('manual priority: rows, rank badges and the up/down arrows', () => {
     // reshuffles on every refresh, so "第 2 位" would describe a position the
     // pool is not going to keep. The auto state says so instead.
     stubFetch(() => ({ body: {} }))
-    const m = await mount(AccountPool, threeMembers([]))
+    const m = await mount(PoolWithLog, threeMembers([]))
     const badges = Array.from(m.container.querySelectorAll('.dsm-workbuddy-pool-rank'))
     expect(badges.length).toBe(3)
     for (const badge of badges) {
@@ -1325,7 +1336,7 @@ describe('manual priority: rows, rank badges and the up/down arrows', () => {
     // an account is already at an end, and "exactly two per row" is the count
     // the CSS lays out.
     stubFetch(() => ({ body: {} }))
-    const m = await mount(AccountPool, threeMembers(['c', 'a', 'b']))
+    const m = await mount(PoolWithLog, threeMembers(['c', 'a', 'b']))
     const up = Array.from(m.container.querySelectorAll<HTMLButtonElement>('.dsm-workbuddy-pool-move-btn'))
       .filter(button => button.textContent === '↑')
     const down = Array.from(m.container.querySelectorAll<HTMLButtonElement>('.dsm-workbuddy-pool-move-btn'))
@@ -1347,7 +1358,7 @@ describe('manual priority: rows, rank badges and the up/down arrows', () => {
     // set — and the next Save then had nothing to write. The arrows describe the
     // DRAFT, so the draft's `enabled` is what they must read.
     stubFetch(() => ({ body: {} }))
-    const m = await mount(AccountPool, baseProps({
+    const m = await mount(PoolWithLog, baseProps({
       pool: poolOf({
         // The Host has the pool OFF; the draft is about to turn it on.
         enabled: false,
@@ -1391,7 +1402,7 @@ describe('manual priority: rows, rank badges and the up/down arrows', () => {
     // Rendering it as an inert <button> would announce a control that does
     // nothing, and inflate the row's button count (2 arrows + N inert badges).
     stubFetch(() => ({ body: {} }))
-    const m = await mount(AccountPool, threeMembers(['c', 'a', 'b']))
+    const m = await mount(PoolWithLog, threeMembers(['c', 'a', 'b']))
     const badge = m.container.querySelector('.dsm-workbuddy-pool-rank')!
     expect(badge.tagName).toBe('SPAN')
     // Three ordered rows => exactly six move buttons and no more. Counting the
@@ -1408,7 +1419,7 @@ describe('manual priority: rows, rank badges and the up/down arrows', () => {
     // the observable proof is: rows reorder, and Save becomes enabled because
     // the order now differs from what the Host has.
     stubFetch(() => ({ body: {} }))
-    const m = await mount(AccountPool, threeMembers([]))
+    const m = await mount(PoolWithLog, threeMembers([]))
     expect(m.button('row.poolSaved').disabled, 'nothing edited yet').toBe(true)
     // Arrows only exist in manual mode, so the flow starts by choosing it.
     await m.click(m.container.querySelectorAll<HTMLButtonElement>('.dsm-workbuddy-pool-sortseg-btn')[1]!)
@@ -1427,7 +1438,7 @@ describe('manual priority: rows, rank badges and the up/down arrows', () => {
     // (and the badges would fall back to "automatic"), so this pins the
     // "materialise the current order on first edit" behaviour.
     stubFetch(() => ({ body: {} }))
-    const m = await mount(AccountPool, threeMembers([]))
+    const m = await mount(PoolWithLog, threeMembers([]))
     // Choosing manual materialises the visible order; the move then edits it.
     await m.click(m.container.querySelectorAll<HTMLButtonElement>('.dsm-workbuddy-pool-sortseg-btn')[1]!)
     const upOnMiddle = Array.from(
@@ -1464,7 +1475,7 @@ describe('manual priority: rows, rank badges and the up/down arrows', () => {
         ],
       }),
     })
-    const m = await mount(AccountPool, props)
+    const m = await mount(PoolWithLog, props)
     const downOnTop = Array.from(
       m.container.querySelectorAll<HTMLButtonElement>('.dsm-workbuddy-pool-row .dsm-workbuddy-pool-move-btn'),
     ).filter(button => button.textContent === '↓')[0]!
@@ -1493,7 +1504,7 @@ describe('manual priority: rows, rank badges and the up/down arrows', () => {
     // An account outside the pool has no place in the order, so offering to
     // move it would promise a change the saved order cannot express.
     stubFetch(() => ({ body: {} }))
-    const m = await mount(AccountPool, baseProps({
+    const m = await mount(PoolWithLog, baseProps({
       pool: poolOf({
         memberAccountIds: ['a'],
         effectiveMemberAccountIds: ['a'],
@@ -1523,7 +1534,7 @@ describe('manual priority: rows, rank badges and the up/down arrows', () => {
 describe('no ordering-rule disclosure', () => {
   it('does not render the old collapsed reference block', async () => {
     stubFetch(() => ({ body: {} }))
-    const m = await mount(AccountPool, baseProps())
+    const m = await mount(PoolWithLog, baseProps())
     expect(m.container.querySelector('.dsm-workbuddy-pool-order-rules')).toBeNull()
     await m.unmount()
   })
@@ -1565,7 +1576,7 @@ describe('the mode bar draws both switches the same way', () => {
 
   it('renders the pool + check-in switches, and every switch uses the same markup', async () => {
     stubFetch(() => ({ body: {} }))
-    const m = await mount(AccountPool, bothSwitches())
+    const m = await mount(PoolWithLog, bothSwitches())
     const switches = Array.from(m.container.querySelectorAll('.dsm-workbuddy-pool .sw'))
     // Pool + check-in, plus the two opt-in growth switches (issue #286). The
     // invariant that matters is not the exact count but the SHARED SHAPE below:
@@ -1593,7 +1604,7 @@ describe('the mode bar draws both switches the same way', () => {
 
   it('renders manual "run now" buttons for both growth jobs (issue #286)', async () => {
     stubFetch(() => ({ body: {} }))
-    const m = await mount(AccountPool, baseProps())
+    const m = await mount(PoolWithLog, baseProps())
     expect(m.button('row.poolGrowthRedeemRun'), 'redeem-now button present').toBeDefined()
     expect(m.button('row.poolGrowthActivityRun'), 'activate-now button present').toBeDefined()
     // The button labels say "账号" / "accounts" (no 全部/所有 in labels), while
@@ -1616,7 +1627,7 @@ describe('the mode bar draws both switches the same way', () => {
     // the same stable per-row stamp the check-in column uses: 已签到 / 已兑换 /
     // 已点亮. So the status lives on the account row, not under the switch.
     stubFetch(() => ({ body: {} }))
-    const m = await mount(AccountPool, baseProps({
+    const m = await mount(PoolWithLog, baseProps({
       pool: poolOf({
         memberAccountIds: [GENUINE_ID],
         effectiveMemberAccountIds: [GENUINE_ID],
@@ -1647,7 +1658,7 @@ describe('the mode bar draws both switches the same way', () => {
 
   it('shows no growth stamp for an account the job has not touched', async () => {
     stubFetch(() => ({ body: {} }))
-    const m = await mount(AccountPool, baseProps({
+    const m = await mount(PoolWithLog, baseProps({
       pool: poolOf({
         memberAccountIds: [GENUINE_ID],
         effectiveMemberAccountIds: [GENUINE_ID],
@@ -1666,7 +1677,7 @@ describe('the mode bar draws both switches the same way', () => {
     // (reading 'checked')" — React nulls currentTarget after the handler returns.
     // Both switches must capture the value synchronously, like the check-in one.
     stubFetch(() => ({ body: {} }))
-    const m = await mount(AccountPool, bothSwitches())
+    const m = await mount(PoolWithLog, bothSwitches())
     const growthBlocks = m.container.querySelectorAll('.dsm-workbuddy-pool-auto-checkin')
     const growth = growthBlocks[growthBlocks.length - 1]
     expect(growth, 'the growth switch block renders').not.toBeNull()
@@ -1681,7 +1692,7 @@ describe('the mode bar draws both switches the same way', () => {
 
   it('never styles the check-in label as the mode BAR (the nesting that caused it)', async () => {
     stubFetch(() => ({ body: {} }))
-    const m = await mount(AccountPool, bothSwitches())
+    const m = await mount(PoolWithLog, bothSwitches())
     const checkinLabel = m.container.querySelector('.dsm-workbuddy-pool-auto-checkin label.sw')
     expect(checkinLabel, 'the check-in switch must render').not.toBeNull()
     // The defect in one line: this label used to carry the CARD class.
@@ -1699,7 +1710,7 @@ describe('the mode bar draws both switches the same way', () => {
 
   it('keeps the card styling on the mode bar itself, so the master control still reads as the master', async () => {
     stubFetch(() => ({ body: {} }))
-    const m = await mount(AccountPool, bothSwitches())
+    const m = await mount(PoolWithLog, bothSwitches())
     const bar = m.container.querySelector('.dsm-workbuddy-pool-modebar')
     expect(bar, 'the mode bar is still a card').not.toBeNull()
     // Exactly ONE element is the card, and it is the bar — not a switch row.
@@ -1723,7 +1734,7 @@ describe('a rate-limited account says so ONCE', () => {
    * exclusion reason states a fact the verdict does not, and must still print.
    */
   it('prints the exclusion label once when the probe already says it', async () => {
-    const m = await mount(AccountPool, baseProps({
+    const m = await mount(PoolWithLog, baseProps({
       pool: poolOf({
         memberAccountIds: ['limited-1'],
         effectiveMemberAccountIds: ['limited-1'],
@@ -1756,7 +1767,7 @@ describe('a rate-limited account says so ONCE', () => {
     // 「模型繁忙 · … · 模型繁忙」. The comparison is on the reason CODE now, and
     // this case is what keeps it there — the wording of the label is not what
     // decides whether it repeats the verdict.
-    const m = await mount(AccountPool, baseProps({
+    const m = await mount(PoolWithLog, baseProps({
       pool: poolOf({
         memberAccountIds: ['busy-1'],
         effectiveMemberAccountIds: ['busy-1'],
@@ -1782,7 +1793,7 @@ describe('a rate-limited account says so ONCE', () => {
   })
 
   it('still prints an exclusion reason the verdict does not state', async () => {
-    const m = await mount(AccountPool, baseProps({
+    const m = await mount(PoolWithLog, baseProps({
       pool: poolOf({
         memberAccountIds: ['poor-1'],
         effectiveMemberAccountIds: ['poor-1'],
@@ -1824,7 +1835,7 @@ describe('the row groups its cells into the three intended lines', () => {
    * CSS half is asserted in pool-card-render.
    */
   it('orders the cells so line two reads verdict → check-in → actions', async () => {
-    const m = await mount(AccountPool, baseProps({
+    const m = await mount(PoolWithLog, baseProps({
       pool: poolOf({
         memberAccountIds: ['a-1'],
         effectiveMemberAccountIds: ['a-1'],
@@ -1860,7 +1871,7 @@ describe('the row groups its cells into the three intended lines', () => {
   it('puts the timestamp INSIDE the verdict line, not on a line of its own', async () => {
     // The DOM half of the merge: both fragments must live in ONE flex line, so
     // that no CSS rule can put them back on two lines without this failing.
-    const m = await mount(AccountPool, baseProps({
+    const m = await mount(PoolWithLog, baseProps({
       pool: poolOf({
         memberAccountIds: ['a-1'],
         effectiveMemberAccountIds: ['a-1'],
@@ -1903,7 +1914,7 @@ describe('the credits cell prints the amount, not an expiry date', () => {
    * change that no existing test would notice.
    */
   it('omits the nearest-expiry date but keeps the figure', async () => {
-    const m = await mount(AccountPool, baseProps({
+    const m = await mount(PoolWithLog, baseProps({
       pool: poolOf({
         memberAccountIds: ['a-1'],
         effectiveMemberAccountIds: ['a-1'],
@@ -1928,7 +1939,7 @@ describe('the credits cell prints the amount, not an expiry date', () => {
   it('still warns about credits that are about to lapse', async () => {
     // The removal must not take the actionable warning with it: "about to expire"
     // answers a question ("should I spend this now?") that a plain date does not.
-    const m = await mount(AccountPool, baseProps({
+    const m = await mount(PoolWithLog, baseProps({
       pool: poolOf({
         memberAccountIds: ['a-1'],
         effectiveMemberAccountIds: ['a-1'],
@@ -1952,7 +1963,7 @@ describe('the credits cell prints the amount, not an expiry date', () => {
   it('exposes the next expiry ONLY in the credits hover, never as a row warning (#352)', async () => {
     // A months-away one-off package is searchable on hover, but must NOT become
     // a second line on the row — that is the 5.20.22 decision this pins.
-    const m = await mount(AccountPool, baseProps({
+    const m = await mount(PoolWithLog, baseProps({
       pool: poolOf({
         memberAccountIds: ['a-1'],
         effectiveMemberAccountIds: ['a-1'],
@@ -1983,7 +1994,7 @@ describe('the credits cell prints the amount, not an expiry date', () => {
     // and the words beside it described different facts. This row carries NO
     // one-off expiry at all: 300 points and 0 `expiringSoon`, so an
     // implementation still keyed off `expiringSoon` renders nothing here.
-    const m = await mount(AccountPool, baseProps({
+    const m = await mount(PoolWithLog, baseProps({
       pool: poolOf({
         memberAccountIds: ['a-1'],
         effectiveMemberAccountIds: ['a-1'],
@@ -2008,7 +2019,7 @@ describe('the credits cell prints the amount, not an expiry date', () => {
   it('adds the one-off and monthly halves into one figure (issue #346)', async () => {
     // Two deadlines, one answer: the row prints the amount actually at stake,
     // because printing either half alone understates it.
-    const m = await mount(AccountPool, baseProps({
+    const m = await mount(PoolWithLog, baseProps({
       pool: poolOf({
         memberAccountIds: ['a-1'],
         effectiveMemberAccountIds: ['a-1'],
@@ -2038,7 +2049,7 @@ describe('the credits cell prints the amount, not an expiry date', () => {
     // The 5.20.22 rule still holds: a deadline with no amount behind it is not
     // a warning. This is the case that keeps the fix from reintroducing the
     // removed plain-date line by the back door.
-    const m = await mount(AccountPool, baseProps({
+    const m = await mount(PoolWithLog, baseProps({
       pool: poolOf({
         memberAccountIds: ['a-1'],
         effectiveMemberAccountIds: ['a-1'],
@@ -2091,7 +2102,7 @@ describe('the international pool (no check-in column) renders the same two lines
   })
 
   it('renders no check-in cell, so the class that carries it is absent', async () => {
-    const m = await mount(AccountPool, international())
+    const m = await mount(PoolWithLog, international())
     expect(m.container.querySelector('.dsm-workbuddy-pool-checkin'),
       'an international row must not render a check-in cell').toBeNull()
     // The table variant class selects the no-check-in grid template. Without it
@@ -2107,7 +2118,7 @@ describe('the international pool (no check-in column) renders the same two lines
     // edits, and a grid whose areas name more cells than there are elements
     // silently pulls each cell one slot along — which is how the check-in used
     // to appear under the credits column. The browser will not warn.
-    const m = await mount(AccountPool, international())
+    const m = await mount(PoolWithLog, international())
     const row = m.container.querySelectorAll('.dsm-workbuddy-pool-row')[0]
     const cells = Array.from(row?.children ?? []).map(el => el.className)
     // account, credits, probe, actions — the check-in is absent by design.
@@ -2120,7 +2131,7 @@ describe('the international pool (no check-in column) renders the same two lines
   })
 
   it('still renders the credits, the verdict and the actions', async () => {
-    const m = await mount(AccountPool, international())
+    const m = await mount(PoolWithLog, international())
     const row = m.container.querySelectorAll('.dsm-workbuddy-pool-row')[0]
     const text = row?.textContent ?? ''
     // The three cells that survive must all still be there — the layout change
@@ -2166,7 +2177,7 @@ describe('an elapsed cooldown re-tests that one account by itself', () => {
 
   it('fires one test for the account whose window has passed', async () => {
     const calls = stubFetch(() => ({ body: { rows: [{ accountId: 'limited-1', accountName: 'limited-1', result: { outcome: 'ok' } }] } }))
-    const m = await mount(AccountPool, baseProps({ pool: poolWith([expiredAccount('limited-1')], ['limited-1']) }))
+    const m = await mount(PoolWithLog, baseProps({ pool: poolWith([expiredAccount('limited-1')], ['limited-1']) }))
     const fired = testCalls(calls)
     expect(fired, 'the expired row must be re-measured without a click').toHaveLength(1)
     expect(fired[0]?.url, 'and it must measure THAT account').toContain('accountId=limited-1')
@@ -2175,7 +2186,7 @@ describe('an elapsed cooldown re-tests that one account by itself', () => {
 
   it('re-tests elapsed transport cooldowns too, without waiting for the next card poll', async () => {
     const calls = stubFetch(() => ({ body: { rows: [{ accountId: 'transport-1', accountName: 'transport-1', result: { outcome: 'ok' } }] } }))
-    const m = await mount(AccountPool, baseProps({ pool: poolWith([accountOf({
+    const m = await mount(PoolWithLog, baseProps({ pool: poolWith([accountOf({
       accountId: 'transport-1',
       accountName: 'transport-1',
       probe: { outcome: 'unavailable', atMs: Date.now() - 120_000, retryAtMs: Date.now() - 60_000 },
@@ -2187,7 +2198,7 @@ describe('an elapsed cooldown re-tests that one account by itself', () => {
   it('caps long cooldown timers below the browser overflow boundary', async () => {
     const spy = vi.spyOn(globalThis, 'setTimeout')
     stubFetch(() => ({ body: {} }))
-    const m = await mount(AccountPool, baseProps({ pool: poolWith([accountOf({
+    const m = await mount(PoolWithLog, baseProps({ pool: poolWith([accountOf({
       accountId: 'long-cooldown',
       accountName: 'long-cooldown',
       probe: { outcome: 'rate-limited', atMs: Date.now(), retryAtMs: Date.now() + 30 * 24 * 60 * 60 * 1000 },
@@ -2211,7 +2222,7 @@ describe('an elapsed cooldown re-tests that one account by itself', () => {
     // empty, and the timestamp plus the provenance line stay because they are still
     // true and still answer "how old is this reading".
     stubFetch(() => ({ body: {} }))
-    const m = await mount(AccountPool, baseProps({ pool: poolWith([expiredAccount('limited-2')], ['limited-2']) }))
+    const m = await mount(PoolWithLog, baseProps({ pool: poolWith([expiredAccount('limited-2')], ['limited-2']) }))
     const row = m.container.querySelectorAll('.dsm-workbuddy-pool-row')[0]
     expect(row?.querySelector('.dsm-workbuddy-pool-probe-main'), 'no verdict span on an elapsed cooldown').toBeNull()
     expect(m.text(), 'and no wording that claims a re-check is pending').not.toContain('row.poolNeverTested')
@@ -2229,7 +2240,7 @@ describe('an elapsed cooldown re-tests that one account by itself', () => {
 
   it('leaves a cooldown that still has time left alone', async () => {
     const calls = stubFetch(() => ({ body: { rows: [] } }))
-    const m = await mount(AccountPool, baseProps({
+    const m = await mount(PoolWithLog, baseProps({
       pool: poolWith([accountOf({
         accountId: 'limited-2',
         accountName: 'Limited Two',
@@ -2244,7 +2255,7 @@ describe('an elapsed cooldown re-tests that one account by itself', () => {
     // An unchecked row is listed for the user to opt into; spending a probe on it
     // is work nobody asked for.
     const calls = stubFetch(() => ({ body: { rows: [] } }))
-    const m = await mount(AccountPool, baseProps({ pool: poolWith([expiredAccount('unchecked-1')], [GENUINE_ID]) }))
+    const m = await mount(PoolWithLog, baseProps({ pool: poolWith([expiredAccount('unchecked-1')], [GENUINE_ID]) }))
     expect(testCalls(calls), 'a non-member row must not be measured').toHaveLength(0)
     await m.unmount()
   })
@@ -2259,7 +2270,7 @@ describe('an elapsed cooldown re-tests that one account by itself', () => {
     // assertion, so this measures the guard and not the response time.
     let calls = 0
     vi.stubGlobal('fetch', () => { calls += 1; return new Promise(() => {}) })
-    const m = await mount(AccountPool, baseProps({
+    const m = await mount(PoolWithLog, baseProps({
       pool: poolWith([expiredAccount('limited-4'), expiredAccount('limited-5')], ['limited-4', 'limited-5']),
     }))
     expect(calls, 'two expired rows must not fire two requests at once').toBe(1)
@@ -2272,7 +2283,7 @@ describe('an elapsed cooldown re-tests that one account by itself', () => {
     // against). Firing a probe here would be the plugin pressing a button it has
     // just told the user not to press.
     const calls = stubFetch(() => ({ body: { rows: [] } }))
-    const m = await mount(AccountPool, baseProps({
+    const m = await mount(PoolWithLog, baseProps({
       pool: poolWith([expiredAccount('limited-6')], ['limited-6'], { targetModelSource: 'stale' }),
     }))
     expect(testCalls(calls), 'a stale target model must not be re-probed').toHaveLength(0)
@@ -2285,7 +2296,7 @@ describe('an elapsed cooldown re-tests that one account by itself', () => {
     // and `availabilityLine` says so. Re-probing them would spend a request to
     // learn what the row already states.
     const calls = stubFetch(() => ({ body: { rows: [] } }))
-    const m = await mount(AccountPool, baseProps({
+    const m = await mount(PoolWithLog, baseProps({
       pool: poolWith([
         accountOf({ accountId: 'healed-1', accountName: 'Healed',
           probe: { outcome: 'ok', atMs: Date.now() - 3_600_000, retryAtMs: Date.now() - 60_000 } }),
@@ -2304,7 +2315,7 @@ describe('an elapsed cooldown re-tests that one account by itself', () => {
     // that is a second request per render — a rate-limited pool hammering itself.
     const calls = stubFetch(() => ({ body: { rows: [{ accountId: 'limited-3', accountName: 'limited-3', result: { outcome: 'ok' } }] } }))
     const props = baseProps({ pool: poolWith([expiredAccount('limited-3')], ['limited-3']) })
-    const m = await mount(AccountPool, props)
+    const m = await mount(PoolWithLog, props)
     expect(testCalls(calls)).toHaveLength(1)
     await m.update({ ...props, pool: poolWith([expiredAccount('limited-3')], ['limited-3']) })
     expect(testCalls(calls), 'the second render must not fire another test').toHaveLength(1)
@@ -2337,7 +2348,7 @@ describe('the pool states which of its two ordering modes it is in (issue #240)'
     // honest rendering is to not draw them. Switching to manual is what makes
     // ordering a thing the user can do, so the arrows appear precisely there.
     stubFetch(() => ({ body: {} }))
-    const m = await mount(AccountPool, baseProps({
+    const m = await mount(PoolWithLog, baseProps({
       pool: poolOf({
         memberAccountIds: ['a', 'b'],
         effectiveMemberAccountIds: ['a', 'b'],
@@ -2368,7 +2379,7 @@ describe('the pool states which of its two ordering modes it is in (issue #240)'
     // must still SAY it is automatic. A reset button simply disappeared there,
     // so the card never stated which policy was running.
     for (const [pool, expected] of [[AUTO, 'row.poolSortAuto'], [MANUAL, 'row.poolSortManual']] as const) {
-      const m = await mount(AccountPool, baseProps({ pool: poolOf(pool) }))
+      const m = await mount(PoolWithLog, baseProps({ pool: poolOf(pool) }))
       const buttons = sortButtons(m)
       expect(buttons.map(button => button.textContent)).toEqual(['row.poolSortAuto', 'row.poolSortManual'])
       const pressed = buttons.filter(button => button.getAttribute('aria-pressed') === 'true')
@@ -2382,7 +2393,7 @@ describe('the pool states which of its two ordering modes it is in (issue #240)'
     // Manual is a MODE, not a list to invent: the rows the user is looking at
     // are the order they are choosing, so the switch must materialise them.
     const posts = stubFetch(() => ({ body: {} }))
-    const m = await mount(AccountPool, baseProps({ pool: poolOf(AUTO) }))
+    const m = await mount(PoolWithLog, baseProps({ pool: poolOf(AUTO) }))
     expect(m.button('row.poolSaved').disabled, 'nothing edited yet').toBe(true)
     await m.click(sortButtons(m)[1]!)
     expect(m.button('row.poolSaved').disabled, 'the mode change is an unsaved edit').toBe(false)
@@ -2399,7 +2410,7 @@ describe('the pool states which of its two ordering modes it is in (issue #240)'
     // The write is what proves both halves: order given back, member kept. This
     // is a reset of the ORDER, never a way to drop accounts from the pool.
     const posts = stubFetch(() => ({ body: {} }))
-    const m = await mount(AccountPool, baseProps({ pool: poolOf(MANUAL) }))
+    const m = await mount(PoolWithLog, baseProps({ pool: poolOf(MANUAL) }))
     await m.click(sortButtons(m)[0]!)
     expect(m.button('row.poolSaved').disabled, 'the mode change is an unsaved edit').toBe(false)
     await m.click(m.button('row.poolSaved'))
@@ -2416,7 +2427,7 @@ describe('the pool states which of its two ordering modes it is in (issue #240)'
     // Manual with nothing checked would be a mode whose arrows cannot exist, so
     // the control refuses it rather than switching to a state the user cannot
     // act on.
-    const m = await mount(AccountPool, baseProps({
+    const m = await mount(PoolWithLog, baseProps({
       pool: poolOf({ memberAccountIds: [], effectiveMemberAccountIds: [], accounts: [GENUINE_ACCOUNT], orderAccountIds: [] }),
     }))
     const [, manual] = sortButtons(m)
@@ -2436,7 +2447,7 @@ describe('the pending check-in hint sits before the credits figure', () => {
    * These assertions are rendered DOM checks, not CSS source greps: the defect
    * is which CELL the text is in and its order relative to the figure.
    */
-  const mountUnchecked = (overrides: Record<string, unknown> = {}) => mount(AccountPool, baseProps({
+  const mountUnchecked = (overrides: Record<string, unknown> = {}) => mount(PoolWithLog, baseProps({
     pool: poolOf({
       memberAccountIds: ['a-1'],
       effectiveMemberAccountIds: ['a-1'],
@@ -2507,7 +2518,7 @@ describe('the pending check-in hint sits before the credits figure', () => {
 
   it('renders no pending hint in a region that has no check-in at all (international)', async () => {
     stubFetch(() => ({ body: {} }))
-    const m = await mount(AccountPool, baseProps({
+    const m = await mount(PoolWithLog, baseProps({
       pool: poolOf({
         checkinSupported: false,
         memberAccountIds: ['i-1'],
@@ -2549,7 +2560,7 @@ describe('credential owner tag', () => {
         credentialIssuedAtMs: Date.now() - 8 * DAY,
         credentialOwner: owner,
       })
-      const m = await mount(AccountPool, baseProps({
+      const m = await mount(PoolWithLog, baseProps({
         pool: poolOf({
           memberAccountIds: [account.accountId],
           effectiveMemberAccountIds: [account.accountId],
@@ -2570,7 +2581,7 @@ describe('batch check-in button after today’s check-in', () => {
   it('disables 「签到勾选的账号」 when every eligible selected account is already checked in', async () => {
     stubFetch(() => ({ body: {} }))
     const checked = accountOf({ accountId: 'done-1', accountName: 'Done One', checkedInToday: true, member: true })
-    const m = await mount(AccountPool, baseProps({
+    const m = await mount(PoolWithLog, baseProps({
       pool: poolOf({
         memberAccountIds: ['done-1'],
         effectiveMemberAccountIds: ['done-1'],
@@ -2587,7 +2598,7 @@ describe('batch check-in button after today’s check-in', () => {
     stubFetch(() => ({ body: {} }))
     const checked = accountOf({ accountId: 'done-1', accountName: 'Done One', checkedInToday: true, member: true })
     const pending = accountOf({ accountId: 'todo-1', accountName: 'Todo One', checkedInToday: false, member: true })
-    const m = await mount(AccountPool, baseProps({
+    const m = await mount(PoolWithLog, baseProps({
       pool: poolOf({
         memberAccountIds: ['done-1', 'todo-1'],
         effectiveMemberAccountIds: ['done-1', 'todo-1'],

@@ -327,6 +327,23 @@ function updateSharedLog(next: readonly PoolLogEntry[]): void {
 }
 
 /**
+ * Subscribe to the ONE cross-region activity log. The unified settings page
+ * renders it as its own card above 签到记录 (outside the account card), while
+ * `AccountPool` keeps appending via `appendLog`. Shared state means switching
+ * tabs or remounting never swaps or loses entries.
+ */
+export function usePoolLog(): { log: readonly PoolLogEntry[], clearLog: () => void } {
+  const [log, setLog] = useState<readonly PoolLogEntry[]>(() => sharedLog)
+  useEffect(() => {
+    const sync = (): void => setLog(sharedLog)
+    logListeners.add(sync)
+    sync()
+    return () => { logListeners.delete(sync) }
+  }, [])
+  return { log, clearLog: () => { updateSharedLog([]) } }
+}
+
+/**
  * Whether two id sets are equal, ignoring order.
  *
  * The membership compare must not depend on click order: re-selecting the same
@@ -420,15 +437,6 @@ export function AccountPool(props: AccountPoolProps): ReturnType<typeof h> | nul
   const [staleNotice, setStaleNotice] = useState<string | undefined>(undefined)
   const [busy, setBusy] = useState<'checkin' | 'test' | 'growth-redeem' | 'growth-activity' | undefined>(undefined)
   const [actionError, setActionError] = useState<string | undefined>(undefined)
-  // Seeded from and subscribed to the single cross-region store: switching tabs
-  // never swaps or clears what this card shows.
-  const [log, setLog] = useState<readonly PoolLogEntry[]>(() => sharedLog)
-  useEffect(() => {
-    const sync = (): void => setLog(sharedLog)
-    logListeners.add(sync)
-    sync()
-    return () => { logListeners.delete(sync) }
-  }, [])
   // Which region the drafts belong to. Switching tabs must not carry one
   // region's unsaved edits onto the other, and the two pools are independent.
   const [draftRegion, setDraftRegion] = useState<WorkBuddyWebRegion | undefined>(undefined)
@@ -2170,8 +2178,6 @@ export function AccountPool(props: AccountPoolProps): ReturnType<typeof h> | nul
       ...accountTools === undefined ? {} : { accountTools },
     }),
 
-    renderLog({ t, log, busy: busy !== undefined, onClear: () => { updateSharedLog([]) } }),
-
     // 设备参数弹窗挂在 section 末尾：它是 fixed 定位的遮罩，DOM 位置不影响呈现，
     // 挂在这里能保证它盖在整段内容之上（而不是被下面的表格挤开）。
     deviceEditing === undefined
@@ -3032,8 +3038,8 @@ function renderSettings(input: {
   )
 }
 
-/** The activity log. */
-function renderLog(input: {
+/** The activity log card body, shared by `AccountPool` and the standalone card. */
+export function renderLog(input: {
   t: Translate
   log: readonly PoolLogEntry[]
   /** A batch is running, so the log is still being appended to. */

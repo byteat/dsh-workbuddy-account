@@ -482,13 +482,17 @@ describe('the redesigned single settings page', () => {
       expect(general.classList.contains('dswba-unified-settings-card')).toBe(true)
       expect(regional.classList.contains('dswba-unified-settings-card')).toBe(true)
       expect(m.container.querySelectorAll('.dswba-unified-settings-card')).toHaveLength(2)
-      // Both cards live inside the account card, after account tools; no empty
-      // draft shell or ordering-rules disclosure remains.
+      // Both cards live in their OWN big card outside the account card, after
+      // account tools; no empty draft shell or ordering-rules disclosure remains.
       const workbuddy = m.container.querySelector('.dswba-unified-workbuddy')!
-      expect(workbuddy.contains(general)).toBe(true)
-      expect(workbuddy.contains(regional)).toBe(true)
+      const shell = m.container.querySelector('.dswba-unified-settings-shell')!
+      expect(workbuddy.contains(general)).toBe(false)
+      expect(workbuddy.contains(regional)).toBe(false)
+      expect(shell.contains(general)).toBe(true)
+      expect(shell.contains(regional)).toBe(true)
+      expect(workbuddy.compareDocumentPosition(shell) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
       const tools = m.container.querySelector('.dsm-workbuddy-pool-tools')!
-      expect(tools.compareDocumentPosition(general) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+      expect(tools.compareDocumentPosition(shell) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
       expect(general.compareDocumentPosition(regional) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
       expect(m.container.querySelector('.dsm-workbuddy-pool-order-rules')).toBeNull()
       expect(m.container.querySelector('.dsm-workbuddy-pool-save-bar')).toBeNull()

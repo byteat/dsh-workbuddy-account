@@ -184,6 +184,12 @@ export type WorkBuddyCardProps =
     generalSettingsHoisted?: boolean
     /** The unified 通用设置 block, inserted between account tools and 「更多设置」. */
     generalSettingsSlot?: ReactNode
+    /**
+     * The two settings cards live in their own big card OUTSIDE this card on
+     * the unified settings page. Suppresses the in-card fallback block and the
+     * media-catalog lazy load that `RegionalSettings` owns instead.
+     */
+    settingsCardsHoisted?: boolean
     /** Unified top action row drives the batch actions. */
     onBatchControl?: (control: {
       run: (action: 'growth-redeem' | 'growth-activity' | 'test', scopeAll?: boolean) => void
@@ -748,7 +754,7 @@ export function WorkBuddyCard(props: WorkBuddyCardProps) {
 
 function WorkBuddyCardBody({
   t, settingsScope, view, surface, backToConversation,
-  onRegionChange, onUsageSnapshot, autoCheckinHoisted, generalSettingsHoisted, generalSettingsSlot, onBatchControl, onRescanControl, onAutoCheckinDraft, onAutoCheckinDraftControl,
+  onRegionChange, onUsageSnapshot, autoCheckinHoisted, generalSettingsHoisted, generalSettingsSlot, settingsCardsHoisted, onBatchControl, onRescanControl, onAutoCheckinDraft, onAutoCheckinDraftControl,
 }: WorkBuddyCardProps) {
   if (t === undefined) throw new Error('WorkBuddy plugin card requires its translation function')
   const pageSurface = surface === 'page'
@@ -2280,13 +2286,13 @@ function WorkBuddyCardBody({
    * them.
    */
   useEffect(() => {
-    if (!open || generalSettingsSlot !== undefined || panel !== 'accounts' || !hasAccounts) return
+    if (!open || generalSettingsSlot !== undefined || settingsCardsHoisted === true || panel !== 'accounts' || !hasAccounts) return
     if (mediaRequested.current.has(activeRegion)) return
     mediaRequested.current.add(activeRegion)
     const controller = new AbortController()
     void loadMediaModels(activeRegion, false, controller.signal)
     return () => { controller.abort() }
-  }, [open, generalSettingsSlot, panel, activeRegion, hasAccounts, loadMediaModels])
+  }, [open, generalSettingsSlot, settingsCardsHoisted, panel, activeRegion, hasAccounts, loadMediaModels])
 
   const refreshModels = async (): Promise<void> => {
     setBusy(true)
@@ -4505,7 +4511,7 @@ function WorkBuddyCardBody({
                   so they also survive an older Host with no pool state. On the
                   unified settings page GeneralSettings owns them instead, so
                   nothing is duplicated. */}
-              {generalSettingsSlot === undefined ? (
+              {generalSettingsSlot === undefined && settingsCardsHoisted !== true ? (
                 <div className="dsm-workbuddy-preferences dsm-workbuddy-prefs">
                   {cnBasePreference}
                   {creditPreferences}
@@ -5395,12 +5401,10 @@ function WorkBuddyCardBody({
                   </div>
                 : null}
               {/* SHARED AREA — below every tabpanel, outside all of them, so
-                  the sign-in/import tools and the two settings cards stay
-                  visible from all five sections and in the signed-out state.
-                  User-confirmed order: sections first, then 扫码登录 row,
-                  then 「通用设置」「分区设置」. Only the unified settings
-                  surface renders it here; the standalone page surface keeps
-                  its existing in-panel layout. */}
+                  the sign-in/import tools stay visible from all five sections
+                  and in the signed-out state. The two settings cards now live
+                  in their own big card outside this one; a caller that still
+                  passes `generalSettingsSlot` renders it here. */}
               {settingsSurface ? (
                 <div className="dsm-workbuddy-shared-area" data-setting="sharedArea">
                   {accountTools === undefined

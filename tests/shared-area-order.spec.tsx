@@ -1,9 +1,12 @@
 // @vitest-environment jsdom
 /**
- * User-confirmed layout: region pair → five section tabs & panels → shared
- * area (扫码登录/导出导入 row + 「通用设置」「分区设置」 cards). The shared
- * area must sit below every tabpanel, stay visible from every tab and never
- * be duplicated in a panel.
+ * User-confirmed card hierarchy on the unified settings page:
+ * region pair → five section tabs & panels → shared 扫码登录/导出导入 row
+ * (inside big card A) → big card B with 「通用设置」「分区设置」 →
+ * standalone 活动记录 card → standalone 签到记录 card.
+ *
+ * B, 活动记录 and 签到记录 stay visible from every section and are outside
+ * every tabpanel and big card A; no control is duplicated.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { UnifiedSettingsPanel } from '../src/client/UnifiedSettingsPanel.tsx'
@@ -41,44 +44,77 @@ async function render() {
   return m
 }
 
-describe('shared area below the five section panels', () => {
-  it('places sign-in tools and both settings cards after all panels, outside every tabpanel', async () => {
+const after = (a: Element, b: Element): boolean =>
+  Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING)
+
+describe('card hierarchy on the unified settings page', () => {
+  it('places the shared tools row in big card A, then big card B, then standalone 活动记录 and 签到记录', async () => {
     const m = await render()
     try {
+      const bigA = m.container.querySelector('.dswba-unified-workbuddy')!
       const shared = m.container.querySelector('[data-setting=sharedArea]')!
+      const bigB = m.container.querySelector('.dswba-unified-settings-shell')!
+      const activity = m.container.querySelector('.dswba-unified-activity-log')!
+      const history = m.container.querySelector('.dswba-unified-history')!
       const panels = Array.from(m.container.querySelectorAll('[role=tabpanel]'))
+      expect(bigA).not.toBeNull()
       expect(shared).not.toBeNull()
+      expect(bigB).not.toBeNull()
+      expect(activity).not.toBeNull()
+      expect(history).not.toBeNull()
       expect(panels.length).toBeGreaterThan(0)
+
+      // Shared 扫码登录 row lives in big card A, after all tabpanels.
+      expect(bigA.contains(shared)).toBe(true)
+      expect(shared.querySelector('.dsm-workbuddy-pool-tools')).not.toBeNull()
       for (const panel of panels) {
-        expect(panel.compareDocumentPosition(shared) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-        expect(panel.contains(shared), 'shared area must not live inside a tabpanel').toBe(false)
+        expect(after(panel, shared)).toBe(true)
+        expect(panel.contains(shared)).toBe(false)
       }
-      const tools = shared.querySelector('.dsm-workbuddy-pool-tools')!
-      const cards = Array.from(shared.querySelectorAll('.dswba-unified-settings-card'))
-      expect(tools).not.toBeNull()
+      // Big card B, 活动记录 and 签到记录 are all outside big card A and every tabpanel.
+      for (const card of [bigB, activity, history]) {
+        expect(bigA.contains(card)).toBe(false)
+        expect(card.closest('[role=tabpanel]')).toBeNull()
+        expect(after(bigA, card)).toBe(true)
+      }
+      expect(after(bigB, activity)).toBe(true)
+      expect(after(activity, history)).toBe(true)
+
+      const cards = Array.from(bigB.querySelectorAll('.dswba-unified-settings-card'))
       expect(cards).toHaveLength(2)
-      expect(tools.compareDocumentPosition(cards[0]!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
       expect(cards[0]?.textContent).toContain('unified.general.title')
       expect(cards[1]?.textContent).toContain('unified.regional.title')
-      // No duplicate rendering anywhere in the card.
+      expect(activity.querySelector('.dsm-workbuddy-pool-log')).not.toBeNull()
+      expect(activity.contains(history)).toBe(false)
+
+      // No duplicate rendering anywhere on the page.
       expect(m.container.querySelectorAll('.dsm-workbuddy-pool-tools')).toHaveLength(1)
       expect(m.container.querySelectorAll('[data-setting=sharedArea]')).toHaveLength(1)
+      expect(m.container.querySelectorAll('.dswba-unified-settings-cards')).toHaveLength(1)
       expect(m.container.querySelectorAll('.dswba-unified-settings-card')).toHaveLength(2)
+      expect(m.container.querySelectorAll('.dsm-workbuddy-pool-log')).toHaveLength(1)
+      expect(m.container.querySelectorAll('.dswba-unified-history')).toHaveLength(1)
     } finally {
       await m.unmount()
     }
   })
 
-  it('keeps both cards visible when switching between the five tabs', async () => {
+  it('keeps big card B, 活动记录 and 签到记录 visible when switching between the five tabs', async () => {
     const m = await render()
     try {
       for (const id of ['accounts', 'models', 'diag', 'ledger', 'sdk']) {
         const tab = m.container.querySelector(`#dsm-workbuddy-tab-${id}`)!
         await m.click(tab)
-        const cards = Array.from(m.container.querySelectorAll('.dswba-unified-settings-card'))
-        expect(cards).toHaveLength(2)
-        expect(cards.every(card => card.getBoundingClientRect().height >= 0)).toBe(true)
-        expect(m.container.querySelector('[data-setting=sharedArea]')?.closest('[role=tabpanel]')).toBeNull()
+        const bigB = m.container.querySelector('.dswba-unified-settings-shell')!
+        const activity = m.container.querySelector('.dswba-unified-activity-log')!
+        const history = m.container.querySelector('.dswba-unified-history')!
+        expect(bigB.querySelectorAll('.dswba-unified-settings-card')).toHaveLength(2)
+        expect(bigB.querySelector('.dswba-unified-settings-card')?.getBoundingClientRect().height).toBeGreaterThanOrEqual(0)
+        expect(activity.textContent).toContain('row.poolLogTitle')
+        expect(history).not.toBeNull()
+        expect(bigB.closest('[role=tabpanel]')).toBeNull()
+        expect(activity.closest('[role=tabpanel]')).toBeNull()
+        expect(history.closest('[role=tabpanel]')).toBeNull()
       }
     } finally {
       await m.unmount()

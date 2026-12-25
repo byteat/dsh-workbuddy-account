@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 /**
- * Activity log (`AccountPool` `.dsm-workbuddy-pool-log`) is ONE cross-region card:
+ * Activity log (`AccountPool` `.dsm-workbuddy-pool-log`) is ONE cross-region
+ * card rendered from the shared `usePoolLog()` store above 签到记录:
  *
  * - Switching 国内版 / 国际版 keeps the SAME rows (never swaps or clears them).
  * - Actions on each tab append rows tagged with the originating region label.
@@ -8,11 +9,22 @@
  * - The log body keeps its bounded scroll style (`max-height:186px;overflow-y:auto`).
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { AccountPool } from '../src/client/AccountPool.tsx'
+import { createElement as h } from 'react'
+import { AccountPool, renderLog, usePoolLog } from '../src/client/AccountPool.tsx'
 import { WORKBUDDY_CARD_CSS } from '../src/client/styles.ts'
 import { accountOf, fakeScope, mount, poolOf, stubFetch, t } from './pool-render-helpers.tsx'
 
 afterEach(() => { vi.unstubAllGlobals() })
+
+/** Mirrors the unified settings page: the pool owns actions, the standalone card owns the log. */
+function PageLike(props: Record<string, unknown>) {
+  const { log, clearLog } = usePoolLog()
+  return h('div', null,
+    h(AccountPool, props as never),
+    h('div', { className: 'dswba-unified-activity-log' },
+      renderLog({ t, log, busy: false, onClear: clearLog })),
+  )
+}
 
 function propsFor(region: 'cn' | 'global'): Record<string, unknown> {
   const id = region === 'cn' ? 'cn-member-1' : 'global-member-1'
@@ -40,7 +52,7 @@ describe('one merged activity log across domestic and international tabs', () =>
     })
 
     const props = propsFor('cn')
-    const m = await mount(AccountPool, props)
+    const m = await mount(PageLike, props)
     expect(m.container.querySelectorAll('.dsm-workbuddy-pool-log')).toHaveLength(1)
     expect(m.container.querySelectorAll('.dsm-workbuddy-pool-log-row')).toHaveLength(0)
 
@@ -75,7 +87,7 @@ describe('one merged activity log across domestic and international tabs', () =>
     expect(m.container.querySelectorAll('.dsm-workbuddy-pool-log-row')).toHaveLength(0)
 
     await m.unmount()
-    const remounted = await mount(AccountPool, propsFor('global'))
+    const remounted = await mount(PageLike, propsFor('global'))
     expect(remounted.container.querySelectorAll('.dsm-workbuddy-pool-log')).toHaveLength(1)
     expect(remounted.container.querySelectorAll('.dsm-workbuddy-pool-log-row')).toHaveLength(0)
     await remounted.unmount()

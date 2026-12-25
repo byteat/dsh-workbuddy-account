@@ -10,9 +10,10 @@
  *   - the daily auto check-in switch row;
  *   - the four summary cards (combined totals with a per-region breakdown);
  *   - the "refresh status" button (refreshes both regions in one click);
- *   - the shared area below all five section panels: the 扫码登录/导出导入
- *     row, the "通用设置" card (shared keys only), and the "分区设置" card
- *     (region-scoped keys with 国内版 / 国际版 labels on each row).
+ *   - the shared area below all five section panels: the 扫码登录/导出导入 row;
+ *   - a separate big card holding the "通用设置" card (shared keys only) and
+ *     the "分区设置" card (region-scoped keys with 国内版 / 国际版 labels);
+ *   - the one merged 活动记录 card above 签到记录, both outside the big cards.
  *   - the "可用积分合计" total auto-refreshes from `/usage` credits read and
  *     a pollIntervalMs-throttled backstop, without pressing 「刷新状态」.
  *
@@ -30,6 +31,7 @@
 import { Fragment, createElement as h, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { WorkBuddyCardInjected } from './WorkBuddyCard.tsx'
 import { WorkBuddyCard } from './WorkBuddyCard.tsx'
+import { renderLog, usePoolLog } from './AccountPool.tsx'
 import { GeneralSettings } from './GeneralSettings.tsx'
 import { RegionalSettings } from './RegionalSettings.tsx'
 import { HoverCard } from './HoverCard.tsx'
@@ -583,10 +585,9 @@ export function UnifiedSettingsPanel(props: UnifiedSettingsPanelProps) {
         }, notice)
       : null
 
-  // Two independent cards: 通用设置 holds shared keys, 分区设置 holds the
-  // region-scoped keys with 国内版 / 国际版 labels. Both are rendered by
-  // WorkBuddyCard in the shared area right under the sign-in/import tools and
-  // outside every tabpanel (see `generalSettingsSlot` below).
+  // Two independent cards in their OWN big card, outside `.dswba-unified-workbuddy`
+  // so the hierarchy is obvious: account operations first, then settings, then
+  // activity/history. Both stay visible from every one of the five sections.
   const catalogByRegion = {
     cn: usageByRegion.cn?.status === 'signed-in' ? usageByRegion.cn.models ?? [] : [],
     global: usageByRegion.global?.status === 'signed-in' ? usageByRegion.global.models ?? [] : [],
@@ -613,6 +614,22 @@ export function UnifiedSettingsPanel(props: UnifiedSettingsPanelProps) {
     loading,
   })
   const settingsCards = h('div', { className: 'dswba-unified-settings-cards' }, generalSettings, regionalSettings)
+  const settingsShell = h('div', { className: 'dswba-unified-settings-shell' }, settingsCards)
+
+  // ONE merged activity log for both regions, lifted out of AccountPool into
+  // its own card directly above 签到记录. `usePoolLog` shares the same store
+  // that AccountPool appends to; clearing it never touches check-in history.
+  const { log, clearLog } = usePoolLog()
+  const activityLogCard = h(
+    'div',
+    { className: 'dswba-unified-activity-log', style: Object.assign({}, cardStyle, { padding: '10px 12px', borderRadius: 12 }) },
+    renderLog({
+      t,
+      log,
+      busy: Boolean(busy) || batchControl?.busy !== undefined,
+      onClear: clearLog,
+    }),
+  )
 
   // ONE check-in history card for BOTH regions, sorted newest first, each row
   // tagged 国内版 / 国际版. Always rendered (even when empty) and scroll-bounded
@@ -625,7 +642,7 @@ export function UnifiedSettingsPanel(props: UnifiedSettingsPanelProps) {
   const historyClearDisabled = Boolean(busy) || mergedHistory.length === 0
   const historyCard = h(
     'div',
-    { className: 'dswba-unified-history', style: Object.assign({}, cardStyle, { padding: '10px 12px' }) },
+    { className: 'dswba-unified-history', style: Object.assign({}, cardStyle, { padding: '10px 12px', borderRadius: 12 }) },
     h('div', { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 } },
       h('span', { style: { fontSize: 14, fontWeight: 600 } }, t('unified.history.title')),
       h('button', {
@@ -718,13 +735,15 @@ export function UnifiedSettingsPanel(props: UnifiedSettingsPanelProps) {
         ...settingsScope === undefined ? {} : { settingsScope },
         autoCheckinHoisted: true,
         generalSettingsHoisted: true,
-        generalSettingsSlot: settingsCards,
+        settingsCardsHoisted: true,
         onRegionChange,
         onUsageSnapshot,
         onBatchControl: setBatchControl,
         onRescanControl: setRescanControl,
       }),
     ),
+    settingsShell,
+    activityLogCard,
     historyCard,
     checkinState ? footer : null,
     cheerFooterCard,

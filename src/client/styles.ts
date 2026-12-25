@@ -1833,6 +1833,23 @@ export const WORKBUDDY_CARD_CSS = `
   --dswba-brand:#2F7CF6;--dswba-green:#12A150;--dswba-amber:#D97706;--dswba-red:#E5484D;
   border:1px solid var(--dswba-border);border-radius:12px;background:var(--dswba-card);padding:8px 10px 10px;
 }
+/* 大卡片 B（通用设置 + 分区设置）与活动记录卡：与大卡片 A 同底色/边框/圆角/内边距，
+   但彼此独立，层级一眼可辨；活动记录直接位于签到记录之上。 */
+.dswba-unified-settings-shell,.dswba-unified-activity-log{
+  --dswba-border:var(--dsw-alias-border-l2,rgba(128,128,128,.22));
+  --dswba-border-soft:var(--dsw-alias-border-l1,rgba(128,128,128,.14));
+  --dswba-border-strong:var(--dsw-alias-border-l2,#3a3d45);
+  --dswba-card:var(--dsw-alias-bg-layer-2,rgba(128,128,128,.06));
+  --dswba-card-strong:var(--dsw-alias-bg-layer-3,rgba(128,128,128,.1));
+  --dswba-sub:var(--dsw-alias-label-secondary,rgba(128,128,128,.95));
+  --dswba-brand:#2F7CF6;--dswba-green:#12A150;--dswba-amber:#D97706;--dswba-red:#E5484D;
+  box-sizing:border-box;border:1px solid var(--dswba-border);border-radius:12px;background:var(--dswba-card);
+}
+.dswba-unified-settings-shell{padding:8px 10px 10px;min-width:0}
+.dswba-unified-activity-log{padding:10px 12px}
+.dswba-unified-activity-log .dsm-workbuddy-pool-log{border:0;border-radius:0;background:transparent}
+.dswba-unified-activity-log .dsm-workbuddy-pool-log-head{background:transparent;border-bottom-color:var(--dswba-border-soft);padding:0 0 6px}
+.dswba-unified-activity-log .dsm-workbuddy-pool-log-row{padding:6px 0;border-top-color:var(--dswba-border-soft)}
 /* 页头与区域 tab */
 .dswba-unified-workbuddy .dsm-workbuddy-settings-head{display:flex;flex-direction:row;align-items:center;gap:12px;flex-wrap:wrap;border-radius:13px;padding:12px 14px;background:var(--dswba-card-strong);border:1px solid var(--dswba-border)}
 .dswba-unified-workbuddy .dsm-workbuddy-page-title{font-size:18px;font-weight:650;line-height:1.35}
@@ -1904,7 +1921,7 @@ export const WORKBUDDY_CARD_CSS = `
 }
 .dswba-unified-workbuddy .dsm-workbuddy-pool-current-badge,.dswba-unified-workbuddy .dsm-workbuddy-pool-modebar-state,.dswba-unified-workbuddy .dsm-workbuddy-pool-benefit-tag{border-radius:999px;border-color:var(--dswba-border);background:var(--dswba-card-strong);color:var(--dswba-sub)}
 .dswba-unified-workbuddy .dsm-workbuddy-pool-tools{border-color:var(--dswba-border);border-radius:12px;background:var(--dswba-card)}
-/* 共享区在所有 tabpanel 之后：扫码登录/导出导入行 + 两张设置卡，样式与间距一致。 */
+/* 共享区在所有 tabpanel 之后：扫码登录/导出导入行；设置卡已独立成大卡片 B。 */
 .dswba-unified-workbuddy .dsm-workbuddy-shared-area{display:flex;flex-direction:column;gap:6px;margin-top:2px}
 .dswba-unified-workbuddy .dsm-workbuddy-shared-area .dsm-workbuddy-pool-tools{padding:8px 10px;border-style:solid;border-radius:12px;background:var(--dswba-card);gap:8px}
 .dswba-unified-workbuddy .dsm-workbuddy-pool-log{border-color:var(--dswba-border);border-radius:12px;background:var(--dswba-card)}
@@ -1958,6 +1975,57 @@ export const WORKBUDDY_CARD_CSS = `
   .dswba-unified-workbuddy .dswba-unified-settings-card [data-setting=sharedSwitches]>.dswba-unified-general-controls,
   .dswba-unified-workbuddy .dswba-unified-regional .dswba-unified-general-row.dswba-unified-card-row-inline{grid-template-columns:repeat(2,minmax(0,1fr))}
   .dswba-unified-workbuddy .dswba-unified-regional .dswba-unified-general-row.dswba-unified-card-row-inline>.dswba-unified-card-row-copy{grid-column:1 / -1}
+}
+/* 大卡片 B 与卡片内样式：与上方设置卡规则同源，作用域独立的大卡片容器。 */
+/* 两张设置卡片内的所有交互控件统一 28px 高、同一字号/内边距/圆角/边框，
+   不再由内联 selectStyle 与各组件自带按钮尺寸各自决定高度。 */
+.dswba-unified-settings-shell .dswba-unified-settings-card :is(select,input[type=number],input[type=url],.dsm-btn,.dsm-icon-choices button){
+  box-sizing:border-box;height:28px;min-height:28px;line-height:24px;padding:2px 8px;
+  font-size:12px;border:1px solid var(--dswba-border);border-radius:8px;
+  background:var(--dswba-card-strong);color:inherit;max-width:100%;
+}
+/* 下拉的可见文本可省略号，宽度完全受单元格约束，长选项不把边框撑出卡片。 */
+.dswba-unified-settings-shell .dswba-unified-settings-card select{
+  flex:1 1 0;min-width:0;max-width:100%;text-overflow:ellipsis;
+}
+.dswba-unified-settings-shell .dswba-unified-settings-card .dswba-unified-general-region{min-width:0;max-width:100%}
+.dswba-unified-settings-shell .dswba-unified-settings-card .dsm-icon-choices button{border-radius:999px;padding:2px 10px}
+.dswba-unified-settings-shell .dswba-unified-settings-card .sw{display:inline-flex;align-items:center}
+/* 共用开关两列等高 28px：长标签省略号截断，完整说明由 HoverCard 提供。 */
+.dswba-unified-settings-shell .dswba-unified-settings-card [data-setting=sharedSwitches] .dswba-unified-general-toggle{height:28px;padding:0;flex-wrap:nowrap;min-width:0;max-width:100%}
+.dswba-unified-settings-shell .dswba-unified-settings-card [data-setting=sharedSwitches] .dswba-unified-general-toggle-label{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* 共用偏好开关严格两列对齐；窄栏降为一列。 */
+.dswba-unified-settings-shell .dswba-unified-settings-card [data-setting=sharedSwitches]>.dswba-unified-general-controls{
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 12px;align-items:center;width:100%;
+}
+/* 分区设置每行一行三列：标题 + 国内版 + 国际版，行高紧贴 28px 控件，
+   不再把标题独占第一行、控件挤到第二行而浪费整半行空白。 */
+.dswba-unified-settings-shell .dswba-unified-regional .dswba-unified-general-row.dswba-unified-card-row-inline{
+  display:grid;grid-template-columns:minmax(100px,120px) minmax(0,1fr) minmax(0,1fr);gap:4px 8px;align-items:center;
+}
+/* CN 专属行只有一列控件，不制造多余的空列。 */
+.dswba-unified-settings-shell .dswba-unified-regional .dswba-unified-general-row.dswba-unified-card-row-inline:not(:has(.dswba-unified-general-region-global)){
+  grid-template-columns:minmax(100px,120px) minmax(0,1fr);
+}
+.dswba-unified-settings-shell .dswba-unified-regional .dswba-unified-general-row.dswba-unified-card-row-inline>.dswba-unified-card-row-copy{flex:none}
+.dswba-unified-settings-shell .dswba-unified-regional .dswba-unified-general-row.dswba-unified-card-row-inline>.dswba-unified-general-controls{display:contents}
+.dswba-unified-settings-shell .dswba-unified-regional .dswba-unified-general-row.dswba-unified-card-row-inline>.dswba-unified-general-controls>.dswba-unified-general-region{min-width:0;max-width:100%}
+/* 积分读数行：每区两行——第一行区域标签+开关，第二行位置下拉与开关左缘对齐；
+   标题在两行高度内垂直居中，不重叠。 */
+.dswba-unified-settings-shell .dswba-unified-regional [data-setting=creditReadout] .dswba-unified-general-region{
+  display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto auto;
+  gap:4px 6px;align-items:center;
+}
+.dswba-unified-settings-shell .dswba-unified-regional [data-setting=creditReadout] .dswba-unified-general-tag{grid-column:1;grid-row:1}
+.dswba-unified-settings-shell .dswba-unified-regional [data-setting=creditReadout] .dswba-unified-general-toggle{grid-column:2;grid-row:1}
+.dswba-unified-settings-shell .dswba-unified-regional [data-setting=creditReadout] .dsm-workbuddy-credit-position{grid-column:2;grid-row:2;max-width:100%;width:100%}
+.dswba-unified-settings-shell .dswba-unified-regional [data-setting=creditReadout]>.dswba-unified-card-row-copy{align-self:center}
+.dswba-unified-settings-shell .dswba-unified-regional [data-setting=cnBase] .dsm-workbuddy-cnbase-input{flex:1 1 140px}
+.dswba-unified-settings-shell .dswba-unified-settings-card .dsm-workbuddy-cnbase{padding:0;border:0;background:transparent}
+@container (max-width: 430px){
+  .dswba-unified-settings-shell .dswba-unified-settings-card [data-setting=sharedSwitches]>.dswba-unified-general-controls,
+  .dswba-unified-settings-shell .dswba-unified-regional .dswba-unified-general-row.dswba-unified-card-row-inline{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .dswba-unified-settings-shell .dswba-unified-regional .dswba-unified-general-row.dswba-unified-card-row-inline>.dswba-unified-card-row-copy{grid-column:1 / -1}
 }
 .dswba-unified-workbuddy .dsm-workbuddy-pool-conflict{border-color:var(--dswba-amber);border-radius:12px;background:rgba(217,119,6,.08)}
 .dswba-unified-workbuddy .dsm-workbuddy-pool-save-bar{margin-top:8px;padding:8px 10px;border:1px solid var(--dswba-border);border-radius:10px;background:var(--dswba-card-strong)}
