@@ -55,10 +55,11 @@ export function settingsRow(
   controls: ReturnType<typeof h>[],
   tip?: string,
   inline = false,
+  compact = false,
 ) {
   return h('div', {
     key,
-    className: `dswba-unified-general-row dswba-unified-card-row${inline ? ' dswba-unified-card-row-inline' : ''}`,
+    className: `dswba-unified-general-row dswba-unified-card-row${compact ? ' dswba-unified-card-row-compact' : inline ? ' dswba-unified-card-row-inline' : ''}`,
     'data-setting': key,
   },
     label === '' && hint === '' ? null : h('div', { className: 'dswba-unified-card-row-copy' },

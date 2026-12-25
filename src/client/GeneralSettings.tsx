@@ -78,7 +78,7 @@ export function GeneralSettings(props: GeneralSettingsProps) {
         style: selectStyle,
         'aria-label': ct('settings.hour'),
       }, Array.from({ length: 24 }, (_, hour) => h('option', { key: hour, value: hour }, `${String(hour).padStart(2, '0')}:00`))),
-    ], ct('settings.hourHint')),
+    ], ct('settings.hourHint'), false, true),
     settingsRow('retryMinutes', ct('settings.retry'), ct('settings.retryHint'), [
       h('select', {
         key: 'retryMinutes',
@@ -88,7 +88,7 @@ export function GeneralSettings(props: GeneralSettingsProps) {
         style: selectStyle,
         'aria-label': ct('settings.retry'),
       }, [10, 30, 60, 120].map(minutes => h('option', { key: minutes, value: minutes }, ct('settings.minutes', { n: minutes })))),
-    ], ct('settings.retryHint')),
+    ], ct('settings.retryHint'), false, true),
     settingsRow('sharedSwitches', t('unified.general.sharedTitle'), t('unified.general.sharedHint'), [
       settingsToggle(t('row.cliBridgeLabel'), cliBridgeEnabledOf(config), next => void commit(() => writeCliBridgeEnabled(settingsScope!, next)), 'cliBridge', t('row.cliBridgeHint'), disabled),
       settingsToggle(t('row.webSearchLabel'), webSearchEnabledOf(config), next => void commit(() => writeWebSearchEnabled(settingsScope!, next)), 'webSearch', t('row.webSearchHint'), disabled),
@@ -115,7 +115,7 @@ export function GeneralSettings(props: GeneralSettingsProps) {
         'aria-label': t('row.pollIntervalLabel'),
         onChange: (event: { currentTarget: { value: string } }) => void commit(() => writePollIntervalMs(settingsScope!, Number(event.currentTarget.value))),
       }, WORKBUDDY_POLL_INTERVALS_MS.map(ms => h('option', { key: ms, value: ms }, `${Math.round(ms / 60_000)} min`))),
-    ], t('row.pollIntervalHint')),
+    ], t('row.pollIntervalHint'), false, true),
     // IconStylePreference 自带标题与说明，这里只给它一行容器，不重复渲染标签。
     settingsRow('iconStyle', '', '', [
       h(IconStylePreference, { key: 'iconStyle', t: t as never }),

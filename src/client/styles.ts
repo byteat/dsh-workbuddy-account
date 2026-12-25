@@ -1791,7 +1791,15 @@ export const WORKBUDDY_CARD_CSS = `
 .dswba-unified-settings-card-sub{font-size:12px;color:var(--dswba-sub);line-height:1.45}
 .dswba-unified-card-row{display:flex;flex-direction:column;gap:4px;padding:5px 8px;border:1px solid var(--dswba-border-soft);border-radius:9px;background:var(--dswba-card);min-width:0}
 .dswba-unified-card-row-inline{display:flex;flex-direction:row;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}
-.dswba-unified-card-row-copy{flex:1 1 170px;min-width:0}
+/* 纵向行里 flex-basis 是高度基准：给标题容器写 170px 会把标题和控件撑开
+   一大截空白（实测 150–250px）。170px 的宽度基准只属于横向行；纵向行的内容
+   高度由自身决定，标题说明与控件之间始终只有 4px 的 row gap。 */
+.dswba-unified-card-row-copy{flex:0 0 auto;min-width:0}
+.dswba-unified-card-row-inline>.dswba-unified-card-row-copy{flex:1 1 170px;min-width:0}
+/* 单一下拉/数字输入行横向排：说明在左、控件在右同一行，窄栏自动换行且不撑高。 */
+.dswba-unified-card-row-compact{display:flex;flex-direction:row;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px 12px}
+.dswba-unified-card-row-compact>.dswba-unified-card-row-copy{flex:1 1 200px;min-width:0}
+.dswba-unified-card-row-compact>.dswba-unified-general-controls{flex:0 0 auto}
 .dswba-unified-card-row-title{font-size:13px;font-weight:550;line-height:18px;overflow:hidden;text-overflow:ellipsis}
 .dswba-unified-card-row-title-hint{cursor:help}
 .dswba-unified-card-row-hint{font-size:12px;color:var(--dswba-sub);line-height:1.45;margin-top:2px}
@@ -1809,11 +1817,9 @@ export const WORKBUDDY_CARD_CSS = `
 .dswba-unified-settings-card .dsm-icon-preference-copy span{font-size:11.5px;line-height:1.4;color:var(--dswba-sub)}
 .dswba-unified-settings-card .dsm-icon-choices{display:flex;flex-wrap:wrap;gap:6px}
 .dswba-unified-general .dswba-unified-general-shared{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:6px;align-items:start}
-/* 共享开关跨满整行：八个开关在半宽列里要折成四行，跨满后只占两行，
-   省下的高度超过新增的 CN 网关与图标样式两行。 */
-.dswba-unified-general .dswba-unified-general-shared>[data-setting=sharedSwitches],
-.dswba-unified-general .dswba-unified-general-shared>[data-setting=pollInterval],
-.dswba-unified-general .dswba-unified-general-shared>[data-setting=iconStyle]{grid-column:1 / -1}
+/* 共用行的说明普遍较长，半宽列会把说明折成三行并把下拉推到行底；每行跨满
+   后由紧凑横向行自己把说明与控件排在同一行，窄栏再换行，不产生大片空白。 */
+.dswba-unified-general .dswba-unified-general-shared>[data-setting]{grid-column:1 / -1}
 .dswba-unified-general-regions{display:flex;flex-direction:column;gap:6px}
 .dswba-unified-head .sw,.dswba-unified-settings-card .sw,.dswba-unified-workbuddy .dsm-workbuddy-pool .sw{position:relative;display:inline-block;width:38px;height:22px;flex:none;cursor:pointer}
 .dswba-unified-head .sw input,.dswba-unified-settings-card .sw input,.dswba-unified-workbuddy .dsm-workbuddy-pool .sw input{position:absolute;opacity:0;width:0;height:0}

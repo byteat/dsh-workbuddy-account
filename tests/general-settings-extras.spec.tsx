@@ -53,8 +53,11 @@ describe('the single 分区设置 card', () => {
     expect(m.container.querySelector('[data-setting=sharedSwitches]')).toBeNull()
     expect(m.container.querySelector('[data-setting=cliBridgePickers]')).toBeNull()
     const creditRow = m.container.querySelector('[data-setting=creditReadout]')!
-    expect(creditRow.querySelectorAll('.dswba-unified-general-tag.dswba-unified-general-region-cn')).toHaveLength(2)
-    expect(creditRow.querySelectorAll('.dswba-unified-general-tag.dswba-unified-general-region-global')).toHaveLength(0)
+    expect(creditRow.querySelectorAll('.dswba-unified-general-tag.dswba-unified-general-region-cn')).toHaveLength(1)
+    expect(creditRow.querySelectorAll('.dswba-unified-general-tag.dswba-unified-general-region-global')).toHaveLength(1)
+    const videoRow = m.container.querySelector('[data-setting=videoTool]')!
+    expect(videoRow.querySelectorAll('.dswba-unified-general-tag.dswba-unified-general-region-cn')).toHaveLength(1)
+    expect(videoRow.querySelectorAll('.dswba-unified-general-tag.dswba-unified-general-region-global')).toHaveLength(0)
     await m.unmount()
   })
 

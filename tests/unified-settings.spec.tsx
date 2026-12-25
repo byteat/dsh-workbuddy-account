@@ -891,11 +891,11 @@ describe('the redesigned single settings page', () => {
   it('gives every switch in 通用设置 its own hover explanation card', async () => {
     const { m } = await mountUnified()
     const cards = m.container.querySelector('.dswba-unified-settings-cards')!
-    // 8 shared switches + 6 region toggles x 2 regions + 2 CN-only switches = 22.
+    // 8 shared switches + 6 region toggles x 2 regions + 2 CN-only switches + global credit readout = 23.
     const toggles = Array.from(cards.querySelectorAll('.dswba-unified-general-toggle'))
-    expect(toggles).toHaveLength(22)
+    expect(toggles).toHaveLength(23)
     const wraps = Array.from(cards.querySelectorAll<HTMLElement>('.dswba-hover-card-wrap'))
-    expect(wraps.length).toBeGreaterThanOrEqual(22)
+    expect(wraps.length).toBeGreaterThanOrEqual(23)
     // Every toggle is inside a hover card whose body is its own hint, not a shared placeholder.
     const hintKeys = [
       'row.cliBridgeHint', 'row.webSearchHint', 'row.sidebarPanelHint', 'row.usageIdentityHint',
@@ -903,7 +903,7 @@ describe('the redesigned single settings page', () => {
       'row.channelRejectContinueHint',
       'row.poolEnabledHint', 'row.poolRefreshCredentialsHint', 'row.poolGrowthRedeemHint',
       'row.poolGrowthActivityHint', 'row.imageToolHint', 'row.showNewModelsHint',
-      'row.showCreditsCnHint', 'row.videoToolHint',
+      'row.showCreditsCnHint', 'row.showCreditsGlobalHint', 'row.videoToolHint',
     ]
     const texts = wraps.map(wrap => wrap.querySelector('[role=tooltip]')?.textContent ?? '')
     // Hover each distinct toggle and confirm a specific hint appears, then hides.

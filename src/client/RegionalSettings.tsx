@@ -2,10 +2,11 @@
  * The single "分区设置" card: every region-scoped key (`regions.cn.*` /
  * `regions.global.*`) in one place, with 国内版 / 国际版 tags on each row.
  *
- * Shared keys live in {@link GeneralSettings}. CN-only features (CN gateway,
- * video tools, image watermark-free choice, media roster) carry a 国内版 tag
- * and render no placeholder for the international region — an absent control
- * is honest, a disabled fake switch is not. Every toggle commits on the click
+ * Shared keys live in {@link GeneralSettings}. The composer credit readout and
+ * its position apply to both regions; CN-only features (CN gateway, video
+ * tools, image watermark-free choice, media roster) carry a 国内版 tag and
+ * render no placeholder for the international region — an absent control is
+ * honest, a disabled fake switch is not. Every toggle commits on the click
  * through the verified landed-write helpers; the CN gateway is the one draft
  * field with its own Save/Discard because a half-typed host must never become
  * the live one.
@@ -260,29 +261,45 @@ export function RegionalSettings(props: RegionalSettingsProps) {
         },
       })),
     ), t('row.poolCreditFloorHint'), true),
-    // ---- CN-only rows: tagged 国内版, no fake global placeholder ----
-    settingsRow('creditReadout', t('row.showCreditsCn'), '', [
-      regionCell('cn', t, 'showCredits', settingsToggle(
-        t('row.showCreditsCn'), cnOn ? regionCreditsShownOf(config, 'cn') : false, next => void commit(async () => {
-          const regions = nextRegionCreditsShown(settingsScope!.getSnapshot().value, 'cn', next)
-          await writeRegionCreditsShown(settingsScope!, 'cn', next, regionSlot(regions, 'cn'))
-        }), 'showCreditsCn', t('row.showCreditsCnHint'), disabled || !cnOn, false,
-      )),
-      regionCell('cn', t, 'creditPosition', h('select', {
-        className: 'dsm-workbuddy-credit-position',
-        disabled: disabled || !cnOn,
-        'aria-label': t('row.creditPositionAria', { region: t('row.tabCn') }),
-        value: regionCreditPositionOf(config, 'cn'),
-        onChange: (event: { currentTarget: { value: string } }) => void commit(async () => {
-          const position: WorkBuddyCreditPosition = event.currentTarget.value === 'stats' ? 'stats' : 'composer'
-          const regions = nextRegionCreditPosition(settingsScope!.getSnapshot().value, 'cn', position)
-          await writeRegionCreditPosition(settingsScope!, 'cn', position, regionSlot(regions, 'cn'))
-        }),
+    // Both regions support the composer credit readout and its position; each
+    // toggle/picker reads and writes ONLY its own region slot, and a region
+    // that is switched off disables its own controls alone.
+    settingsRow('creditReadout', t('row.showCreditsLabel'), '', REGIONS.map(region => {
+      const regionOn = regionEnabledOf(config, region)
+      const regionName = region === 'cn' ? t('row.tabCn') : t('row.tabGlobal')
+      const regionTip = region === 'cn' ? t('row.showCreditsCnHint') : t('row.showCreditsGlobalHint')
+      return regionCell(region, t, region, h('span', {
+        style: { display: 'inline-flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', minWidth: 0 },
       },
-        h('option', { value: 'composer' }, t('row.creditPositionComposer')),
-        h('option', { value: 'stats' }, t('row.creditPositionStats')),
-      )),
-    ], t('row.showCreditsCnHint'), true),
+        settingsToggle(
+          t('row.showCreditsLabel'),
+          regionOn ? regionCreditsShownOf(config, region) : false,
+          next => void commit(async () => {
+            const regions = nextRegionCreditsShown(settingsScope!.getSnapshot().value, region, next)
+            await writeRegionCreditsShown(settingsScope!, region, next, regionSlot(regions, region))
+          }),
+          `showCredits-${region}`,
+          regionTip,
+          disabled || !regionOn,
+          false,
+        ),
+        h('select', {
+          className: 'dsm-workbuddy-credit-position',
+          disabled: disabled || !regionOn,
+          'aria-label': t('row.creditPositionAria', { region: regionName }),
+          value: regionCreditPositionOf(config, region),
+          onChange: (event: { currentTarget: { value: string } }) => void commit(async () => {
+            const position: WorkBuddyCreditPosition = event.currentTarget.value === 'stats' ? 'stats' : 'composer'
+            const regions = nextRegionCreditPosition(settingsScope!.getSnapshot().value, region, position)
+            await writeRegionCreditPosition(settingsScope!, region, position, regionSlot(regions, region))
+          }),
+        },
+          h('option', { value: 'composer' }, t('row.creditPositionComposer')),
+          h('option', { value: 'stats' }, t('row.creditPositionStats')),
+        ),
+      ))
+    }), t('row.showCreditsLabelHint'), true),
+    // ---- CN-only rows: tagged 国内版, no fake global placeholder ----
     settingsRow('videoTool', t('row.videoToolLabel'), '', [
       regionCell('cn', t, 'videoTool', settingsToggle(
         t('row.videoToolLabel'), cnOn ? videoToolOn : false, next => void commit(async () => {
