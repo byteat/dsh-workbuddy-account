@@ -12,7 +12,7 @@
  *
  * Internal account ids and token material are never part of a label.
  *
- * @module dsh-connect-workbuddy/client/account-labels
+ * @module dsh-workbuddy-account/client/account-labels
  */
 
 import { resolveAccountLabels, uniqueAlias, type AccountLabelSpec } from '../account-alias.ts'

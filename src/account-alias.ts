@@ -8,7 +8,7 @@
  * preference keyed by region + the stable account id, never an account name
  * sent to WorkBuddy or to the model.
  *
- * @module dsh-connect-workbuddy/account-alias
+ * @module dsh-workbuddy-account/account-alias
  */
 
 /** Longest accepted alias, measured in user-perceived characters (graphemes). */

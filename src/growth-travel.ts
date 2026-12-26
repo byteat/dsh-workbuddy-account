@@ -28,7 +28,7 @@
  * a Buddy yet. Auto-adoption, the blind-box energy system and the international
  * region are deliberately outside this module's scope (issue #463).
  *
- * @module dsh-connect-workbuddy/growth-travel
+ * @module dsh-workbuddy-account/growth-travel
  */
 
 import type {

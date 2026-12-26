@@ -4981,7 +4981,7 @@ export function apply(ctx: Context, config: Config): void {
         try {
           await aliasStore.remove(region, accountId)
         } catch (error: unknown) {
-          ctx.logger.warn('dsh-connect-workbuddy: account removed, but its local alias could not be cleaned up', error)
+          ctx.logger.warn('dsh-workbuddy-account: account removed, but its local alias could not be cleaned up', error)
         }
         try {
           await clearRegionAccountSelection(
@@ -6763,7 +6763,7 @@ export function apply(ctx: Context, config: Config): void {
       }))
       if (all.length > 0) await runTravelBatch(region, all)
     } catch (error: unknown) {
-      ctx.logger.warn(`dsh-connect-workbuddy: travel tick failed (${region})`, error)
+      ctx.logger.warn(`dsh-workbuddy-account: travel tick failed (${region})`, error)
     } finally {
       travelRunning[region] = false
       // Re-arm only when the switch is STILL on and no pending timer exists.

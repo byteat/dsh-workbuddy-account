@@ -9,6 +9,7 @@
 - **11158 与自动签到边界**：11158 归类为「账号套餐不含该模型」，不换号、不记账号失败、不冷却；自动签到不再按 enterprise 字段提前排除，以上游 active 状态为准并记住不支持的账号，只读批量操作显示 Host 原因。
 - **目录与错误归因**：国际版目录对齐 WorkBuddy AI 5.13.4 客户端；目录复核二次失败时保留可用降级名册；本地文本/字节计价拒绝、本地计价拒绝与空白 JSON 不再误归因上游，并给出可操作恢复文案；客户端正常断开不再打印 mid-flight WARN；诊断路径不再重复输出文件路径；只读凭据探测提示显示 Host 具体原因且不重复；修正单账号与传输失败提示。
 - **ACP 入口**：新增 `dsh-workbuddy-account/acp` 子路径入口，只声明 `inject = ['llm']`，供无 `settings` 服务的编辑器桥挂载，复用主入口同一个 `apply`。
+- **名称统一**：插件自身的日志前缀、模块注释等内部标识统一为 `dsh-workbuddy-account`；上游署名、版权与出处说明保留不变。
 - **DSH 宿主范围**：`engines.dsh` 与全部 `dsh-*` peer/devDependency 范围放宽到 `>=0.1.7-rc.1 <0.5.0-0`，兼容 0.4 完成事件并继续拒绝 0.5 线；开发/测试基线仍为 fork 现有的 0.3.0-rc.1，未在本机 profile 安装或独立实测 0.4 宿主。
 
 ## English
@@ -20,4 +21,5 @@
 - **11158 and auto check-in boundaries**: 11158 is classified as “this account plan does not include the model” — no failover, no account failure, no cooldown; auto check-in no longer pre-excludes by enterprise field, trusts upstream active status, remembers unsupported accounts, and read-only batch operations show the Host's reason.
 - **Catalog and error attribution**: the international catalog aligns with WorkBuddy AI 5.13.4; a failed catalog revalidation keeps the usable degraded roster; local text/byte pricing rejections, local pricing rejection and blank JSON are no longer blamed on the upstream and carry actionable recovery copy; normal client disconnects no longer log the mid-flight WARN; diagnostic paths are not echoed twice; read-only probe copy shows the Host's reason without duplication; single-account and transfer failure copy is corrected.
 - **ACP entry**: new `dsh-workbuddy-account/acp` subpath entry declares only `inject = ['llm']` for editor bridges without a `settings` service and reuses the main entry's `apply`.
+- **Unified naming**: the plugin's own log prefixes, module comments and internal identifiers now consistently use `dsh-workbuddy-account`; upstream attribution, copyright and provenance notices are preserved.
 - **DSH host range**: `engines.dsh` and every `dsh-*` peer/devDependency range widen to `>=0.1.7-rc.1 <0.5.0-0`, compatible with 0.4 completion events while still refusing the 0.5 line; the dev/test baseline remains this fork's 0.3.0-rc.1, and no local profile install or independent real-host verification on 0.4 was performed.

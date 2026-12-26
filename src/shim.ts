@@ -2914,7 +2914,7 @@ export function createWorkBuddyShim(options: WorkBuddyShimOptions): WorkBuddyShi
         if (session) await options.onSessionServed?.(session, actual)
         await route?.confirm(actual)
       } catch {
-        logger?.warn('dsh-connect-workbuddy: could not persist session affinity')
+        logger?.warn('dsh-workbuddy-account: could not persist session affinity')
       }
     }
     const usage = (counts: WorkBuddyUsageCounts) => onUpstreamUsage?.(counts, workbuddyAccountId(credential))

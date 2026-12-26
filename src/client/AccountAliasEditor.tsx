@@ -8,7 +8,7 @@
  * card's next usage refresh then confirms the stored value. Clearing restores
  * the full upstream name (or the numbered default when the upstream gave none).
  *
- * @module dsh-connect-workbuddy/client/AccountAliasEditor
+ * @module dsh-workbuddy-account/client/AccountAliasEditor
  */
 
 import { useEffect, useState } from 'react'

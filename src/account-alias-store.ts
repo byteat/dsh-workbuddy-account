@@ -11,7 +11,7 @@
  * a read-modify-write, then publish through a same-directory atomic rename.
  * Two concurrent saves can therefore never lose one another's alias.
  *
- * @module dsh-connect-workbuddy/account-alias-store
+ * @module dsh-workbuddy-account/account-alias-store
  */
 
 import { mkdir, readFile } from 'node:fs/promises'
