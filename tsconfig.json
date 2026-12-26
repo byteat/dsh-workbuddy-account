@@ -96,6 +96,7 @@
     "tests/ledger-fetcher-stable.spec.tsx",
     "tests/unified-settings.spec.tsx",
     "tests/transfer-full-ui.spec.tsx",
-    "tests/pool-log-merge.spec.tsx"
+    "tests/pool-log-merge.spec.tsx",
+    "tests/issue537-readonly-probe-copy.spec.ts"
   ]
 }
