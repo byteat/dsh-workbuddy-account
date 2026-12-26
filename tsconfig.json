@@ -18,6 +18,7 @@
   "exclude": [
     "src/client",
     "tests/pool-render-helpers.tsx",
+    "tests/cascade-ui.spec.tsx",
     "tests/settings-jump.spec.tsx",
     "tests/pool-render.spec.tsx",
     "tests/account-tools-placement.spec.tsx",
@@ -93,8 +94,9 @@
     "tests/issue430-selection-lost-picker.spec.tsx",
     "tests/ledger-panel-url.spec.tsx",
     "tests/ledger-fetcher-stable.spec.tsx",
-    "tests/unified-settings.spec.tsx",
-    "tests/transfer-full-ui.spec.tsx",
-    "tests/pool-log-merge.spec.tsx"
-  ]
-}
+"tests/unified-settings.spec.tsx",
+"tests/transfer-full-ui.spec.tsx",
+"tests/pool-log-merge.spec.tsx",
+"tests/issue537-readonly-probe-copy.spec.tsx",
+"tests/account-alias-ui.spec.tsx"
+  ]}
