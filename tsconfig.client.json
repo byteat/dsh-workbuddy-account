@@ -103,5 +103,6 @@
 "tests/ledger-panel-url.spec.tsx",
 "tests/transfer-full-ui.spec.tsx",
 "tests/pool-log-merge.spec.tsx",
-"tests/issue537-readonly-probe-copy.spec.tsx"  ]
-}
+"tests/issue537-readonly-probe-copy.spec.tsx",
+"tests/account-alias-ui.spec.tsx"
+  ]}
