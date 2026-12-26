@@ -351,8 +351,8 @@ describe('#541 account alias route', () => {
     // Only the two pre-existing host-side read routes opt into anonymous;
     // the alias write route keeps the default session admission.
     expect(anonymous).toEqual([
-      '/plugins/dsh-connect-workbuddy/account-credits',
-      '/plugins/dsh-connect-workbuddy/usage',
+      '/plugins/dsh-workbuddy-account/account-credits',
+      '/plugins/dsh-workbuddy-account/usage',
     ])
     const route = routes.find(entry => entry.path === ACCOUNT_ALIAS_PATH) as CapturedRoute
     await call(route, { body: { accountId: A, alias: '工作' } })

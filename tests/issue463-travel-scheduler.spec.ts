@@ -23,6 +23,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import * as WorkBuddy from '../src/index.ts'
 import { workbuddyAccountId, workbuddyVaultDir } from '../src/auth.ts'
 import { TRAVEL_BATCH_GAP_MS, TRAVEL_IDLE_MS } from '../src/growth-travel.ts'
+import { seedPluginVaultAccount } from './plugin-vault-seed.ts'
 
 const realFetch = globalThis.fetch
 let context: Context | undefined
@@ -100,19 +101,15 @@ interface TravelHarness {
 
 async function mountTravelPaused(twoMembers = false): Promise<TravelHarness> {
   const authFile = await cnAuthFile()
-  const memberAccountIds = [ACCOUNT_ID]
+  const memberAccountIds = [await seedPluginVaultAccount({
+    region: 'cn', uid: 'uid-cn', uin: '100000000001', nickname: 'Alpha',
+    accessToken: 'token-cn', domain: 'www.codebuddy.cn',
+  })]
   if (twoMembers) {
-    const account = { uin: '100000000002', uid: 'uid-cn-b', nickname: 'Beta' }
-    const accountId = workbuddyAccountId(account)
-    const dir = workbuddyVaultDir('cn')
-    await mkdir(dir, { recursive: true })
-    await writeFile(join(dir, `${accountId}.json`), JSON.stringify({
-      version: 1, accountId, account,
-      auth: {
-        accessToken: 'token-b', refreshToken: 'refresh-b', domain: 'www.codebuddy.cn',
-        expiresAt: Math.floor(Date.now() / 1000) + 86_400,
-      },
-    }))
+    const accountId = await seedPluginVaultAccount({
+      region: 'cn', uid: 'uid-cn-b', uin: '100000000002', nickname: 'Beta',
+      accessToken: 'token-b', domain: 'www.codebuddy.cn',
+    })
     memberAccountIds.push(accountId)
   }
   liveConfig = {

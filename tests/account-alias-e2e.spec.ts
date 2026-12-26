@@ -12,6 +12,7 @@ import { Context } from '@deepseek-ai/cordis'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import * as WorkBuddy from '../src/index.ts'
 import { ACCOUNT_ALIAS_PATH, SESSION_ACCOUNT_PATH, WORKBUDDY_POOL_ACCOUNT_PARAM, WORKBUDDY_POOL_PATH, withWorkBuddyRegion } from '../src/status-paths.ts'
+import { seedPluginVaultAccount } from './plugin-vault-seed.ts'
 
 interface Route { path: string; auth?: string; handler: (req: never, res: never) => Promise<void> | void }
 
@@ -41,7 +42,7 @@ const FakeSettings = {
     const state: Record<string, unknown> = {}
     ctx.provide('settings', {
       describe: () => [{
-        ns: 'dsh-connect-workbuddy',
+        ns: 'dsh-workbuddy-account',
         value: { regions: { cn: { ...(state['regions'] as object ?? {}) } }, ...state },
       }],
       mutate: async (_ns: string, ops: { path: string[], value: unknown }[]) => {
@@ -70,6 +71,11 @@ async function writeAuth(expiresAt = Date.now() + 86_400_000): Promise<string> {
   }
   await write('workbuddy-desktop-1.info', 'uid-1', '100000000001', '账号A')
   await write('workbuddy-desktop-2.info', 'uid-2', '100000000002', '账号B')
+  // This fork's account set comes from the plugin vault (plugin/import owners);
+  // desktop auth files are diagnostics only. Seed two import-owned credentials
+  // with the same identities so the menu has the two read-only accounts.
+  await seedPluginVaultAccount({ region: 'cn', uid: 'uid-1', uin: '100000000001', nickname: '账号A', accessToken: 'token-uid-1', refreshToken: 'refresh-uid-1', expiresAtMs: expiresAt, domain: 'www.codebuddy.cn', owner: 'import' })
+  await seedPluginVaultAccount({ region: 'cn', uid: 'uid-2', uin: '100000000002', nickname: '账号B', accessToken: 'token-uid-2', refreshToken: 'refresh-uid-2', expiresAtMs: expiresAt, domain: 'www.codebuddy.cn', owner: 'import' })
   // `authFile` pins the desktop auth location; sibling auth files in the same
   // directory are discovered too (same fixture shape as pool-e2e).
   return join(dir, 'workbuddy-desktop-1.info')
@@ -193,10 +199,12 @@ describe('#541 mounted plugin', () => {
     expect(cleared.find(account => account.id === first.id)?.alias).toBeUndefined()
     expect(cleared.find(account => account.id === second.id)).toMatchObject({ label: '工作 2 · 账号B', alias: '工作 2' })
 
-    // Private state file exists at mode 0600 under the configured DSH_HOME.
+    // Check the stored contents everywhere and POSIX access bits where meaningful.
     const dshHome = process.env['DSH_HOME'] as string
     const aliasFile = join(dshHome, 'state', 'workbuddy', 'account-aliases.json')
-    expect((await stat(aliasFile)).mode & 0o777).toBe(0o600)
+    const info = await stat(aliasFile)
+    expect(info.isFile()).toBe(true)
+    if (process.platform !== 'win32') expect(info.mode & 0o777).toBe(0o600)
     expect(JSON.parse(await readFile(aliasFile, 'utf8')).regions.cn).toEqual({ [second.id]: '工作 2' })
   }, 30_000)
 
@@ -238,9 +246,9 @@ describe('#541 mounted plugin', () => {
       expect(row.availability).toMatchObject({
         available: false,
         reason: 'credential-expired',
-        tokenExpiresAtMs: expiredAt,
+        tokenExpiresAtMs: Math.floor(expiredAt / 1000) * 1000,
         readOnly: true,
-        readOnlyReason: 'desktop',
+        readOnlyReason: 'import',
       })
     }
   }, 30_000)

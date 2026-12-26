@@ -57,12 +57,12 @@ describe('issue #523: no WARN for a normal client abort', () => {
   it('still warns when the stream aborts while the client is connected', async () => {
     const { warn } = await consumeWith({ error: abortError(), clientAborted: false })
     expect(warn).toHaveBeenCalledTimes(1)
-    expect(warn.mock.calls[0]?.[0]).toBe('dsh-connect-workbuddy: upstream stream failed mid-flight')
+    expect(warn.mock.calls[0]?.[0]).toBe('dsh-workbuddy-account: upstream stream failed mid-flight')
   })
 
   it('still warns on a genuine upstream error even if the client has gone', async () => {
     const { warn } = await consumeWith({ error: new TypeError('socket hang up'), clientAborted: true })
     expect(warn).toHaveBeenCalledTimes(1)
-    expect(warn.mock.calls[0]?.[0]).toBe('dsh-connect-workbuddy: upstream stream failed mid-flight')
+    expect(warn.mock.calls[0]?.[0]).toBe('dsh-workbuddy-account: upstream stream failed mid-flight')
   })
 })

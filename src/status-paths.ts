@@ -52,7 +52,7 @@ export interface WorkBuddySessionAccountAvailability {
  * admission. Keys aliases by region + stable account id; never touches the
  * upstream account, credentials, pool order or what the model sees.
  */
-export const ACCOUNT_ALIAS_PATH = '/plugins/dsh-connect-workbuddy/account-alias'
+export const ACCOUNT_ALIAS_PATH = '/plugins/dsh-workbuddy-account/account-alias'
 /**
  * Per-account credit balances for one region, read ONLY while the composer
  * panel is open.

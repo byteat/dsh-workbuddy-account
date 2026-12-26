@@ -636,13 +636,13 @@ describe('the account-pool route', () => {
       }),
     }))
     const domestic = response()
-    await handler(request('GET', '/plugins/dsh-connect-workbuddy/usage?region=cn'), domestic.res)
+    await handler(request('GET', '/plugins/dsh-workbuddy-account/usage?region=cn'), domestic.res)
     const domesticPool = (domestic.body() as { pool?: { travelSupported?: boolean, growthTravel?: boolean } }).pool
     expect(domesticPool?.travelSupported).toBe(true)
     expect(domesticPool?.growthTravel).toBe(true)
 
     const international = response()
-    await handler(request('GET', '/plugins/dsh-connect-workbuddy/usage?region=global'), international.res)
+    await handler(request('GET', '/plugins/dsh-workbuddy-account/usage?region=global'), international.res)
     const internationalPool = (international.body() as { pool?: { travelSupported?: boolean, growthTravel?: boolean } }).pool
     expect(internationalPool?.travelSupported).toBe(false)
     expect(internationalPool?.growthTravel).toBeUndefined()

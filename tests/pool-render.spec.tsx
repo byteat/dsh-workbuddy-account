@@ -1812,7 +1812,7 @@ describe('cat travel UI (issue #463)', () => {
           },
         }
       : { body: {} })
-    const m = await mount(AccountPool, baseProps({ pool: travelPool({ growthTravel: false }) }))
+    const m = await mount(PoolWithLog, baseProps({ pool: travelPool({ growthTravel: false }) }))
     await m.click(m.button('row.poolTravelRun'))
     expect(posts).toHaveLength(1)
     expect(posts[0]?.url).toContain('action=travel')

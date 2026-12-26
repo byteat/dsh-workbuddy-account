@@ -92,7 +92,7 @@ export default [
   },
   {
     /**
-     * ACP 入口（`dsh-connect-workbuddy/acp`）单独一次构建，且必须与主构建隔离。
+     * ACP 入口（`dsh-workbuddy-account/acp`）单独一次构建，且必须与主构建隔离。
      *
      * 为什么不放进上面那次：与 index 同一次构建时，rolldown 会因为两个入口
      * 共享模块把整个 `src/index.ts` 提进公共 chunk——`lib/index.js` 只剩

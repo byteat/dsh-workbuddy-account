@@ -1,6 +1,6 @@
 /**
  * ACP 入口：在编辑器桥（`xintaofei/deepseek-acp`，Codeg / Zed 等 ACP 客户端）
- * 里挂载本插件时使用 `import('dsh-connect-workbuddy/acp')`。
+ * 里挂载本插件时使用 `import('dsh-workbuddy-account/acp')`。
  *
  * 为什么需要单独的入口。桌面宿主提供 `settings` 服务，插件用它驱动配置卡片
  * （`src/index.ts` 的 `ctx.inject(['settings'], …)`）；而 ACP 桥的组合是写死的，
@@ -17,7 +17,7 @@
  * `./index.js` 的符号，宿主包经由主入口的导入在已启动的宿主里解析，本入口
  * 自身不触碰任何宿主包。
  *
- * @module dsh-connect-workbuddy/acp
+ * @module dsh-workbuddy-account/acp
  */
 
 import * as plugin from './index.js'

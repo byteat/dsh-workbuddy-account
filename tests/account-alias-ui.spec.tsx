@@ -97,7 +97,8 @@ describe('#541 account page aliases', () => {
         accounts: [accountOf({ accountId: ID_1, accountName: '账号A', alias: '工作', ordinal: 1, current: true, member: true })],
       }),
     }))
-    expect(active.container.querySelector('.dsm-workbuddy-pool-current-badge')?.textContent).toContain('工作 · 账号A')
+    expect(active.container.querySelector('.dsm-workbuddy-pool-current-tag')?.textContent).toBe('当前使用')
+    expect(rowNames(active.container)).toContain('工作 · 账号A')
     await active.unmount()
   })
 
@@ -144,7 +145,7 @@ describe('#541 account page aliases', () => {
     const onRefresh = vi.fn(async () => true)
     let mode: 'save' | 'clear' = 'save'
     const calls = stubFetch((url, init) => {
-      expect(url).toContain('/plugins/dsh-connect-workbuddy/account-alias')
+      expect(url).toContain('/plugins/dsh-workbuddy-account/account-alias')
       expect(url).toContain('region=cn')
       expect(init.method).toBe('POST')
       const body = JSON.parse(init.body)

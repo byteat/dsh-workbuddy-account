@@ -14,13 +14,13 @@
  *   2. 两个入口的 `apply` 必须是同一个函数、插件名一致——入口收窄只允许改
  *      服务清单，不允许分叉出一套行为不同的挂载逻辑。
  *
- * @module dsh-connect-workbuddy/tests/acp-entry
+ * @module dsh-workbuddy-account/tests/acp-entry
  */
 import { describe, expect, it } from 'vitest'
 import * as acp from '../src/acp.ts'
 import * as index from '../src/index.ts'
 
-describe('the acp entry (dsh-connect-workbuddy/acp)', () => {
+describe('the acp entry (dsh-workbuddy-account/acp)', () => {
   it('drops settings from the inject list so pending hosts without a settings service still run apply', () => {
     // The reason the entry exists. A host that serves `llm` but not `settings`
     // (the ACP bridge) leaves the main entry's fiber PENDING forever; the acp
