@@ -5329,7 +5329,7 @@ function WorkBuddyCardBody({
                     {/* Account tools, signed-OUT flavour. The pool section
                         that normally hosts these does not render without an
                         account, and a signed-out machine is exactly where both
-                        matter most: QR is the only way to add an account
+                        matter most: web sign-in is the only way to add an account
                         without the desktop app, and a file exported from
                         another computer is how this one gains its accounts.
                         Same container and same order as the signed-in copy, so

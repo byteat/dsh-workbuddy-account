@@ -1,25 +1,15 @@
-# 设置页层级重排、积分合计自动刷新与鼓励行版本号 / Clearer settings hierarchy, auto-refreshing credit total & version in the footer
+# 修复账号工具弹窗错位与导出下载，国内版改为网页登录 / Fix account-tool dialog misalignment and export download; domestic build now says web sign-in
 
 ## 中文
 
-1.1.0 汇总 1.0.7 之后的全部改动；法律归属（`LICENSE` 三行 MIT 版权、`THIRD_PARTY_NOTICES.md` 归属表）与 1.0.7 一致，安装链接与预构建条目同步指向本版 `.tgz`。
-
-- **卡片层级重排**：五个分栏标签（账号/模型/诊断/统计/SDK）及其内容与「本区已计价」在上；「扫码登录 / 导出导入」行留在大卡片 A 的共享位置，切换分栏常驻可见；「通用设置」「分区设置」抽到另一个独立大卡片 B；「活动记录」从账号分栏提出，作为独立卡片放在「签到记录」之上，「清空活动记录」与「清空签到记录」仍互不干涉。
-- **「可用积分合计」自动刷新**：不再需要手动点「刷新状态」。`/usage` 已读到的同源余额直接回灌签到引擎缓存（零额外上游请求），两区都覆盖；另有按 `pollIntervalMs` 节流的兜底刷新，跳过正在运行的签到/刷新任务与近期已测过的账号。未读到余额时仍显示 `—`，不把 0 当已知余额；手动刷新、签到、导入导出与缓存持久化不变。
-- **「本区可用的图像模型」字号缩小**：折叠标题由继承的行标题字号降为 11.5px，与展开后的模型列表一致。
-- **已选计数预留宽度**：「本池包含的账号」的「已选 N / M」按 `00 / 00` 预留固定宽度，真实值照常显示、不补零，切换国内版/国际版时后方「全选」等按钮不再横向移动；英文文案按自身宽度预留、不截断。
-- **鼓励行显示版本号**：设置页底部「鼓励一下 ★」行在「作者：byteat」之后显示当前构建版本号（如 `v1.1.0`），取自构建期注入的版本常量，不硬编码。
-
-详见 [README.md](README.md)、[docs/README/02-功能特性.md](docs/README/02-功能特性.md) 与 [LICENSE](LICENSE)。
+- **账号工具行不再错位**：导出/导入与登录弹窗改为按钮行下方的整宽块；打开、关闭、成功、失败或取消都不会挤压、推走同排的网页登录、导出、导入按钮，关闭后恢复原位置与尺寸。
+- **取消登录立即复位**：点击取消回到空闲状态，清除等待或取消的残留文案并停止轮询；关闭成功或失败的结果弹窗同样清除状态，不留错位。
+- **导出与导入真正可用**：导出确认会生成包含全部账号与设置的 JSON 并触发浏览器下载，结果在弹窗内显示；导入选择文件后在弹窗内预览、确认，完成或失败的结果同样留在弹窗内，关闭即恢复工具行。
+- **国内版改为「网页登录」**：登录按钮、标题、相关提示、签到面板脚注与文档统一改为「网页登录」（英文为 web sign-in）；流程仍是在浏览器打开授权页，未改动 OAuth 协议。
 
 ## English
 
-1.1.0 collects every change since 1.0.7. Legal attributions (three MIT copyright lines in `LICENSE`, attribution table in `THIRD_PARTY_NOTICES.md`) are unchanged; install links and the registry entry now point to this version's `.tgz`.
-
-- **Clearer card hierarchy**: the five section tabs (accounts / models / diagnostics / stats / SDK) with their panels and the per-region spend line come first; the "sign in / export-import" row stays in the shared slot of big card A and is visible from every section; "General settings" and "Regional settings" move into a separate big card B; "Activity log" is lifted out of the accounts panel into a standalone card directly above "Check-in history", with the two clear buttons still independent.
-- **Auto-refreshing "available credits total"**: no more manual "Refresh status" click. Balances already read by `/usage` from the same upstream source are fed straight into the check-in engine's cache with zero extra upstream requests, for both regions; a `pollIntervalMs`-throttled backstop covers the rest, skipping running check-in/refresh jobs and accounts measured recently. An unread balance still shows `—`, never a fabricated 0; manual refresh, check-in, import/export and cache persistence are unchanged.
-- **Smaller font for "本区可用的图像模型"**: the disclosure summary drops from the inherited row-title size to 11.5px, matching the model list it reveals.
-- **Stable selected-count width**: the "已选 N / M" counter in "本池包含的账号" reserves the width of `00 / 00` while still showing the real value (no zero padding), so the "Select all" and sort buttons no longer shift sideways when switching between the domestic and international regions; the English label reserves its own width and never truncates.
-- **Version in the footer**: the bottom "鼓励一下 ★" row of the settings page now shows the build version (e.g. `v1.1.0`) after "作者：byteat", taken from the version constant injected at build time rather than hard-coded.
-
-See [README.md](README.md), [docs/README/02-功能特性.md](docs/README/02-功能特性.md) and [LICENSE](LICENSE).
+- **Account-tool row no longer shifts**: export/import and sign-in dialogs now render as full-width blocks below the button row. Opening, closing, succeeding, failing or cancelling never squeezes or pushes the web sign-in / export / import buttons, and closing restores the original positions and sizes.
+- **Cancel resets immediately**: cancelling sign-in returns to idle, removes waiting/cancelled residual copy and stops polling; closing a success or failure dialog also clears state so nothing stays misaligned.
+- **Export and import actually work**: confirming export builds the JSON with all accounts and settings and triggers a browser download, with the result shown inside the dialog; after choosing a file, import previews and confirms inside the dialog, and success or failure stays there until closed, when the toolbar returns to rest.
+- **Domestic build says web sign-in**: the button, title, related hints, check-in footer note and docs now say 「网页登录」 (web sign-in in English); the flow still opens the authorization page in a browser and the OAuth protocol is unchanged.

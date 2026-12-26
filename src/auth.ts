@@ -19,7 +19,7 @@
  *   WORKBUDDY_APP_EXECUTABLE 指定」这条**可执行**的建议——对已登录的用户说
  *   「请重新登录一次」指向的是唯一无效的动作。判定只在失败路径上跑一次
  *   `diagnose()`，健康路径不付任何代价。
- *   另（issue #439）：凭据按 owner 决定能否续期。插件自己扫码持有（plugin）
+ *   另（issue #439）：凭据按 owner 决定能否续期。插件自己网页登录持有（plugin）
  *   的会话可续期；导入凭据只读。无法证明由插件签发的旧 vault 记录迁移为
  *   `desktop` owner，并在下次扫描合并时从金库中清除。
  *
@@ -2720,7 +2720,7 @@ export class WorkBuddyCredentialStore {
         return credential
       }
       this.auditRefresh(credential, 'failed', reason, early)
-      throw new Error('workbuddy: access token expired and no refresh token is stored; sign in again with QR code in plugin settings')
+      throw new Error('workbuddy: access token expired and no refresh token is stored; sign in again on the web in plugin settings')
     }
     this.auditRefresh(credential, 'started', reason, early)
     try {

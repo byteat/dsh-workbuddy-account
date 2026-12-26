@@ -264,7 +264,7 @@ WMI 服务（`Win32_Process.Create`）创建的进程与 Electron 宿主同为�
 
 - **凭据默认路径只在真机上命中了本机形态**（部分 A 档、部分 C 档）。2026-09-26 在真实 Windows 11 上复核：`%LOCALAPPDATA%\CodeBuddyExtension\Data\Public\auth` 命中且 `%APPDATA%` 下不存在（`doctor` 的 `desktopAuthFile.present: true`、`candidates` 两条按实际环境变量拼接）；可执行文件候选只命中了 `%LOCALAPPDATA%\Programs\WorkBuddy\WorkBuddy.exe`。**其余候选（`%LOCALAPPDATA%\WorkBuddy`、两个 `Program Files`、`%APPDATA%` 凭据目录）仍属 C 档**，只有单元测试钉住。若你的机器是别的形态（尤其 `E:\WorkBuddy\...` 这类自定义目录），欢迎回报现场。
 - **issue #13 的 Windows 专用复现探针已在本仓库 `scripts/` 下**：可直接用 `scripts/probe-issue13-windows.mjs` 在真机上量化重试预算是否够用。预算的真实数值已更正如 §3 末。
-- **无 Windows 真机 CI 之外的手工验收**：插件 OAuth 扫码登录流程与卡片在 Windows 上的实际渲染，目前只有用户回报，没有维护者一侧的系统性验收。下面的 §7 就是为补这一项写的。
+- **无 Windows 真机 CI 之外的手工验收**：插件 OAuth 网页登录流程与卡片在 Windows 上的实际渲染，目前只有用户回报，没有维护者一侧的系统性验收。下面的 §7 就是为补这一项写的。
 
 ## 7. 在 Windows 真机上验证（操作手册）
 

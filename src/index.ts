@@ -4807,7 +4807,7 @@ export function apply(ctx: Context, config: Config): void {
       },
     },
     /**
-     * OAuth QR sign-in for this card. The session lives in `src/oauth.ts`
+     * OAuth web sign-in for this card. The session lives in `src/oauth.ts`
      * (in-process, keyed by loginId); the Host's only extra duty is
      * persisting the finished credential into the region's vault — the same
      * store the request path reads, so the account is selectable the moment

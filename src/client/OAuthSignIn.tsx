@@ -1,6 +1,7 @@
 /**
- * The card's OAuth QR sign-in section: one resting bar row plus a dialog
- * opened by the sign-in button.
+ * The card's OAuth web sign-in section: one resting bar row plus a dialog
+ * opened by the sign-in button. Both regions open a browser authorization
+ * page; there is no QR step in the UI.
  *
  * 参考：workbuddy2api-panel 的「添加账号」弹窗交互形态 —— 静态入口一行，
  *   点开后弹窗内分步走：获取授权链接 → 自动打开浏览器 → 弹窗内显示链接
@@ -54,7 +55,7 @@ type Phase =
   | { kind: 'waiting', loginId: string, verificationUri: string, startedAtMs: number, expiresAtMs: number }
   /** The Host stored the credential; the card's re-read is still in flight. */
   | { kind: 'syncing', accountName: string }
-  | { kind: 'finished', message: 'added' | 'cancelled' | 'error', accountName?: string, error?: string }
+  | { kind: 'finished', message: 'added' | 'error', accountName?: string, error?: string }
 
 /** Seconds since the login started, for the waiting line. */
 function elapsedSeconds(sinceMs: number, nowMs: number): number {
@@ -367,12 +368,13 @@ export function OAuthSignIn({ t, region, onAdded }: OAuthSignInProps): ReactElem
   }
 
   /**
-   * The three strings that NAME the sign-in method, per region.
+   * The strings that NAME the sign-in method, per region.
    *
-   * CN signs in by scanning a QR code with the WorkBuddy app; the international
-   * build signs in on a web page. Every other line in this section (waiting,
-   * cancel, done, copy) is about the flow, not the method, so it stays shared —
-   * splitting it too would let the two regions drift apart for no gain.
+   * Both regions open the browser authorization page now, so both labels say
+   * web sign-in. The per-region keys stay because the two builds still keep
+   * their own wording and existing callers/tests address them separately.
+   * Every other line in this section (waiting, cancel, done, copy) is about
+   * the flow, not the method, so it stays shared.
    */
   const titleKey = region === 'cn' ? 'row.oauthTitle' : 'row.oauthTitleGlobal'
   const startKey = region === 'cn' ? 'row.oauthStart' : 'row.oauthStartGlobal'
@@ -381,45 +383,55 @@ export function OAuthSignIn({ t, region, onAdded }: OAuthSignInProps): ReactElem
    * The title is this section's ACCESSIBLE NAME, not a visible line.
    *
    * It used to be printed above the button, which said the same thing twice in
-   * one row of pixels (「扫码添加账号」 over 「扫码登录」; the two differ in
+   * one row of pixels (「网页登录添加账号」 over 「网页登录」; the two differ in
    * spelling, not in meaning) and cost a line of height for every bar. A
    * section that contains exactly one button does not need a caption naming
    * that button — the button IS the label. `aria-label` keeps the name for a
-   * screen reader, where a lone 「扫码登录」 has no section to sit in.
+   * screen reader, where a lone 「网页登录」 has no section to sit in.
    */
 
   const finishText = phase.kind === 'finished'
     ? phase.message === 'added'
       ? t('row.oauthDone', { accountName: phase.accountName === '' || phase.accountName === undefined ? t('row.accountUnnamed') : phase.accountName })
-      : phase.message === 'cancelled'
-        ? t('row.oauthCancelled')
-        : t('row.oauthError', { message: phase.error ?? '' })
+      : t('row.oauthError', { message: phase.error ?? '' })
     : ''
 
+  /**
+   * Cancel is a reset, not a result: the dialog closes and the section goes
+   * back to idle, so no 「cancelled」 line is left behind to widen the toolbar.
+   * Closing a finished dialog resets the same way.
+   */
+  const resetSignIn = (): void => {
+    setDialogOpen(false)
+    setPhase({ kind: 'idle' })
+    setCopied(false)
+    setAddedAccountName('')
+  }
+
   return (
-    <section className="dsm-workbuddy-bar" aria-label={t(titleKey)}>
-      {/* Sign-in writes a credential and the account table then re-reads; the
-          veil covers the gap so the new row appears without a manual reopen. */}
-      <BusyOverlay
-        visible={phase.kind === 'syncing'}
-        message={t('row.oauthSyncing')}
-        hint={t('row.veilHintList')}
-      />
-      {phase.kind === 'finished'
-        ? <p className={`dsm-workbuddy-bar-status ${phase.message === 'added' ? 'dsm-workbuddy-bar-ok' : 'dsm-workbuddy-bar-error'}`}>{finishText}</p>
-        : phase.kind === 'waiting'
-          ? <p className="dsm-workbuddy-bar-status">{t('row.oauthOpened')}</p>
-          : null}
-      <div className="dsm-workbuddy-bar-actions">
-        <button
-          type="button"
-          className="dsm-btn dsm-btn-outline"
-          disabled={phase.kind === 'opening'}
-          onClick={beginSignIn}
-        >
-          {phase.kind === 'opening' ? t('row.oauthStarting') : t(startKey)}
-        </button>
-      </div>
+    <>
+      <section className="dsm-workbuddy-bar" aria-label={t(titleKey)}>
+        {/* Sign-in writes a credential and the account table then re-reads; the
+            veil covers the gap so the new row appears without a manual reopen. */}
+        <BusyOverlay
+          visible={phase.kind === 'syncing'}
+          message={t('row.oauthSyncing')}
+          hint={t('row.veilHintList')}
+        />
+        {/* Only the button lives in the toolbar row. Status and result text
+            belong to the dialog below, so opening, cancelling or finishing a
+            sign-in can never widen this row or push the transfer buttons. */}
+        <div className="dsm-workbuddy-bar-actions">
+          <button
+            type="button"
+            className="dsm-btn dsm-btn-outline"
+            disabled={phase.kind === 'opening'}
+            onClick={beginSignIn}
+          >
+            {phase.kind === 'opening' ? t('row.oauthStarting') : t(startKey)}
+          </button>
+        </div>
+      </section>
       {dialogOpen
         ? <div className="dsm-workbuddy-transfer-dialog" role="dialog" aria-label={t(titleKey)}>
             {phase.kind === 'opening'
@@ -447,7 +459,7 @@ export function OAuthSignIn({ t, region, onAdded }: OAuthSignInProps): ReactElem
                       <button
                         type="button"
                         className="dsm-btn dsm-btn-outline"
-                        onClick={() => { setPhase({ kind: 'finished', message: 'cancelled' }) }}
+                        onClick={resetSignIn}
                       >
                         {t('row.oauthCancel')}
                       </button>
@@ -457,7 +469,7 @@ export function OAuthSignIn({ t, region, onAdded }: OAuthSignInProps): ReactElem
                   ? <>
                       <p className={`${phase.message === 'added' ? 'dsm-workbuddy-bar-ok' : phase.message === 'error' ? 'dsm-workbuddy-bar-error' : ''}`}>{finishText}</p>
                       <div className="dsm-workbuddy-transfer-dialog-actions">
-                        <button type="button" className="dsm-btn dsm-btn-outline" onClick={() => { setDialogOpen(false) }}>
+                        <button type="button" className="dsm-btn dsm-btn-outline" onClick={resetSignIn}>
                           {t('row.oauthDialogClose')}
                         </button>
                       </div>
@@ -465,6 +477,6 @@ export function OAuthSignIn({ t, region, onAdded }: OAuthSignInProps): ReactElem
                   : null}
           </div>
         : null}
-    </section>
+    </>
   )
 }

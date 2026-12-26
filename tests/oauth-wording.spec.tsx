@@ -2,16 +2,16 @@
 /**
  * The sign-in section NAMES ITS METHOD per region.
  *
- * CN signs in by scanning a QR code with the WorkBuddy app; the international
- * build signs in on a browser web page. The card used to say 「扫码登录」 on both,
- * which is simply wrong on the international tab — there is no QR there.
+ * Both the domestic and international builds now sign in on a browser web page.
+ * The card used to say 「扫码登录」 on both; the domestic label is now
+ * 「网页登录」 as well, and the international label stays web sign-in.
  *
  * The split is deliberately three strings wide (title, button, unavailable), not
  * a full second copy of the section: everything else is about the flow rather
  * than the method, so keeping it shared is what stops the two regions drifting.
  *
  * The title is no longer PRINTED. It used to sit on its own line above the one
- * button the section holds, restating it (「扫码添加账号」 over 「扫码登录」), so it
+ * button the section holds, restating it (「网页登录添加账号」 over 「网页登录」), so it
  * now exists only as the section's `aria-label`. That moves the assertion off
  * `textContent` — jsdom cannot see an attribute through `text()` — and onto the
  * attribute itself, which is also what fails if someone deletes the name
@@ -29,7 +29,7 @@ function sectionName(view: { container: HTMLElement }): string | null {
 }
 
 describe('the sign-in wording follows the region', () => {
-  it('says QR on the domestic tab', async () => {
+  it('uses the domestic web sign-in keys', async () => {
     stubFetch(() => ({ body: {} }))
     const view = await mount(OAuthSignIn, { t, region: 'cn' })
     expect(sectionName(view)).toBe('row.oauthTitle')
@@ -42,7 +42,7 @@ describe('the sign-in wording follows the region', () => {
     await view.unmount()
   })
 
-  it('says web sign-in on the international tab', async () => {
+  it('uses the international web sign-in keys', async () => {
     stubFetch(() => ({ body: {} }))
     const view = await mount(OAuthSignIn, { t, region: 'global' })
     expect(view.text()).toContain('row.oauthStartGlobal')

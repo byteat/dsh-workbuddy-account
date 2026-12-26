@@ -4,7 +4,7 @@
  *
  * Two user-visible complaints, both about the same block:
  *
- *   1. The rows were captioned AND labelled: 「扫码添加账号」 above a 「扫码登录」
+ *   1. The rows were captioned AND labelled: 「网页登录添加账号」 above a 「网页登录」
  *      button, 「导出 / 导入账号」 above 「导出账号」「导入账号」. A one-button
  *      section does not need a caption naming that button — the button says it.
  *      The captions are gone; the section keeps an `aria-label` for screen

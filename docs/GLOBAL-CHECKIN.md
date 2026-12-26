@@ -29,7 +29,7 @@
 
 **如何获得插件态账号（两区相同的三步引导）**
 
-1. 在设置页选中「国内版」或「国际版」，点击「扫码登录」打开该区域的授权页（复用 `/plugins/dsh-workbuddy-account/oauth?action=start|poll`）。
+1. 在设置页选中「国内版」或「国际版」，点击「网页登录」打开该区域的授权页（复用 `/plugins/dsh-workbuddy-account/oauth?action=start|poll`）。
 2. 在浏览器授权页完成登录；需要切换账号时直接在网页上换账号完成授权。
 3. 登录态通过 `store.addOAuthAccount` 按 uid/domain 单文件自动保存并去重，新账号自动加入对应区域账号池 `memberAccountIds`（保留旧登录、不覆盖），页面立即刷新账号列表与签到卡片；随后自动签到与「立即签到 / 兑换账号 / 点亮账号 / 测试账号」均可真正执行。
 

@@ -93,7 +93,7 @@ describe('credential owner metadata', () => {
     expect(isRenewableCredentialOwner('unknown')).toBe(false)
   })
 
-  it('records a QR OAuth add as plugin and an import as import', async () => {
+  it('records a web OAuth add as plugin and an import as import', async () => {
     const authDir = join(root, 'auth-empty')
     await mkdir(authDir, { recursive: true })
     const store = makeStore(authDir)

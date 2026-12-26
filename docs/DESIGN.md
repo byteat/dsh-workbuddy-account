@@ -138,7 +138,7 @@ README「Known Limitations and Deferred Work」逐字写着——
    - 平台默认路径：`~/Library/Application Support/CodeBuddyExtension/Data/Public/auth/workbuddy-desktop.info`
    - 两种文档形态都支持：嵌套 `{"auth":{...},"account":{...}}` 与扁平 panel 形态
    - `expiryToMs()` 同时接受秒与毫秒
-   - **按 owner 隔离**：只有插件扫码持有的 `plugin` 会话可续期；`import` 会话只读、绝不轮换其 refresh token。`desktop` 不写入金库也不进账号集合（金库里残留的 desktop 项在扫描时清除）。桌面端原文件永不写入
+   - **按 owner 隔离**：只有插件网页登录持有的 `plugin` 会话可续期；`import` 会话只读、绝不轮换其 refresh token。`desktop` 不写入金库也不进账号集合（金库里残留的 desktop 项在扫描时清除）。桌面端原文件永不写入
    - **金库会话优先**：`plugin`/`import` 金库条目就是全部账号来源，不参与桌面扫描合并。按需刷新使用 `min(5 天, 寿命 × 25%)` 余量并单飞去重；刷新失败但 token 未过期则继续用旧 token
 
 2. **上游协议**（`upstream.ts`）

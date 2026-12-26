@@ -23,7 +23,7 @@
 ## 简介
 
 一个独立的 [DeepSeek Harness (DSH)](https://github.com/deepseek-ai/deepseek-harness) bundle 插件，把本机已登录的 WorkBuddy 账号接到 DSH 的模型选择器。
-国内版与国际版是两个并行供应商（`workbuddy` / `workbuddy-global`），可同时使用、互不干扰。账号列表、聊天路由与导出使用插件 OAuth（`owner=plugin`）或导入（`owner=import`）登录态，不使用桌面 App 登录态；签到与批量写操作只使用插件 OAuth 登录态，在设置页扫码或浏览器登录添加即可。
+国内版与国际版是两个并行供应商（`workbuddy` / `workbuddy-global`），可同时使用、互不干扰。账号列表、聊天路由与导出使用插件 OAuth（`owner=plugin`）或导入（`owner=import`）登录态，不使用桌面 App 登录态；签到与批量写操作只使用插件 OAuth 登录态，在设置页通过网页登录添加即可。
 
 插件本身不提供账号、不共享凭据、不绕过计费：每次调用都消耗**你自己账号**的额度，按上游给出的倍率真实扣费，插件从不修改账号状态。
 
@@ -31,7 +31,7 @@
 
 - **单一设置入口**：国内版 / 国际版两个供应商在同一页签切换，统一签到风格界面；四张信息卡片汇总两区今日已签、今日签到积分、可用积分合计与自动签到状态。
 - **统一签到引擎与批量操作**：插件 OAuth 账号按本地时间前后 30 分钟确定性随机时刻执行、启动补签、失败重试、已签即止；「立即签到」与自动签到同时覆盖两区全部插件账号，「兑换 / 点亮 / 测试」按钮作用于两区插件账号（只读凭据不写入）。
-- **插件态 OAuth 登录**：导入凭据只读，桌面 App 登录态不写入金库也不进账号列表（桌面 App 自身登录文件保持只读不动，首次扫描自动清理金库残留的旧 desktop 条目）；在账号池「账号工具」扫码或浏览器授权后，登录态自动保存到插件金库。
+- **插件态 OAuth 登录**：导入凭据只读，桌面 App 登录态不写入金库也不进账号列表（桌面 App 自身登录文件保持只读不动，首次扫描自动清理金库残留的旧 desktop 条目）；在账号池「账号工具」网页登录并完成浏览器授权后，登录态自动保存到插件金库。
 - **全量导入导出**：一次导出两区全部插件/导入账户与设置项，每条记录带 `region`，导出计数与文件条数一致；回环导入保留 `plugin` 身份（缺 `refresh_token` 时存为 `import`），拒绝 `owner=desktop` 记录，跨区导入后两区快照同步刷新。
 - **记录卡合并与布局**：活动记录两区共用一张卡（切 tab 不换内容、带区域标签）；签到记录合并两区且恒为一张卡（含空态），「清除」按钮经 Host 持久化清空两区历史，两张卡限高滚动；模型「放弃修改 / 保存」移到「从 WorkBuddy 刷新」同行，「鼓励一下」收在设置页底部卡片左侧、右侧标注作者 `byteat`。
 
@@ -43,14 +43,14 @@
 
 ## 快速开始
 
-前置：在设置页通过插件扫码登录或导入账号（插件不使用 WorkBuddy 桌面 App 的登录态）；DSH 版本需 `0.1.7-rc.1` 及以上（详见[安装与版本要求](docs/README/07-安装.md)）。
+前置：在设置页通过插件网页登录或导入账号（插件不使用 WorkBuddy 桌面 App 的登录态）；DSH 版本需 `0.1.7-rc.1` 及以上（详见[安装与版本要求](docs/README/07-安装.md)）。
 
 ```sh
 # 安装（本仓库暂未发布到 npm，使用 GitHub Release 预构建包）
 dsh plugin --profile desktop add github:byteat/dsh-workbuddy-account
 
 # 或安装对应版本的 Release 预构建包（安装后需重启 DSH）
-dsh plugin --profile desktop add https://github.com/byteat/dsh-workbuddy-account/releases/download/v1.1.0/dsh-workbuddy-account-1.1.0.tgz
+dsh plugin --profile desktop add https://github.com/byteat/dsh-workbuddy-account/releases/download/v1.1.1/dsh-workbuddy-account-1.1.1.tgz
 
 dsh plugin --profile desktop exec dsh-workbuddy-account doctor   # 第一行确认版本
 ```
@@ -78,7 +78,7 @@ dsh plugin --profile desktop exec dsh-workbuddy-account doctor   # 第一行确�
 | CLI 路线 | `codebuddy_ask` 工具 + `/codebuddy` 指令，让本机 CodeBuddy CLI 直接干活，默认关闭 | [CLI 路线](docs/README/10-CLI路线.md) |
 | 命令行诊断 | `status` / `doctor` / `checkin` / `logout`，无需浏览器确认状态 | [命令行](docs/README/11-命令行.md) |
 
-更多能力（模型可用性测试、排队位次、福利领取、扫码登录、凭据导入导出、渠道校验兜底等）见[功能特性全文](docs/README/02-功能特性.md)。
+更多能力（模型可用性测试、排队位次、福利领取、网页登录、凭据导入导出、渠道校验兜底等）见[功能特性全文](docs/README/02-功能特性.md)。
 
 **图标样式**：在设置页「通用设置」中选择，默认是 Claude 风格图标，另一个选项是本插件原图标；选择立即应用到侧边栏、页头和面板，保存在当前浏览器（其他浏览器需单独设置）。
 

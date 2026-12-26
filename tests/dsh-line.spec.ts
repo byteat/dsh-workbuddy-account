@@ -435,12 +435,14 @@ describe('the GitHub Release step stays in the release flow', () => {
     expect(releasing).toContain('--verify-tag')
   })
 
-  it('keeps the title/body conventions the historical releases follow', () => {
+  it('keeps the title/body conventions the release flow documents', () => {
     const releasing = read('RELEASING.md')
-    // The historical name shape is `vX.Y.Z — <一句话>` (em dash), NOT the colon
-    // the tag message uses; drift here makes every future release look different
-    // from the 16 already published.
-    expect(releasing).toContain('vX.Y.Z — ')
+    // Current convention (commit 050a130): the Release title is ONLY the
+    // version, and the one-liner lives in the body's H1. The old
+    // `vX.Y.Z — <sentence>` title shape is deliberately gone.
+    expect(releasing).toContain('Release 标题**只写版本号**')
+    expect(releasing).toContain('`vX.Y.Z`')
+    expect(releasing).not.toContain('vX.Y.Z — ')
     // The body is a curated announcement — never a copy of an old release list
     // section, and never gh's auto-generated commit list.
     expect(releasing).toContain('--notes-file')

@@ -10,7 +10,7 @@
  *   - the daily auto check-in switch row;
  *   - the four summary cards (combined totals with a per-region breakdown);
  *   - the "refresh status" button (refreshes both regions in one click);
- *   - the shared area below all five section panels: the 扫码登录/导出导入 row;
+ *   - the shared area below all five section panels: the 网页登录/导出导入 row;
  *   - a separate big card holding the "通用设置" card (shared keys only) and
  *     the "分区设置" card (region-scoped keys with 国内版 / 国际版 labels);
  *   - the one merged 活动记录 card above 签到记录, both outside the big cards.

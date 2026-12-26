@@ -241,7 +241,7 @@ export interface AccountPoolProps {
    *
    * They live here rather than in the card header because both are account
    * management, and the pool's member table is where accounts are managed.
-   * They sit above the "preferences, saved on save" note on purpose: QR
+   * They sit above the "preferences, saved on save" note on purpose: web
    * sign-in and import/export take effect IMMEDIATELY and have no draft, so
    * under that note they would imply a Save button that does nothing for them.
    *

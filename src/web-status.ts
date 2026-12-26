@@ -657,7 +657,7 @@ export interface WorkBuddyStatusRouteOptions {
   /** `snapshot` is the day-derived ledger row, built from figures already fetched. */
   recordLedger?(region: WorkBuddyRegion, accountId: string, snapshot: WorkBuddyLedgerDay): Promise<void>
   /**
-   * OAuth QR sign-in: start a login and poll it to completion.
+   * OAuth web sign-in: start a login and poll it to completion.
    *
    * Optional as a whole: a Host built without it simply omits the card's
    * sign-in affordance (an older bundle keeps rendering, minus the button).

@@ -196,25 +196,25 @@ describe('signed-out diagnostics copy', () => {
     expect(notice.fallback).toBeUndefined()
   })
 
-  it('directs users to plugin QR sign-in or import instead of decrypting desktop files', () => {
+  it('directs users to plugin web sign-in or import instead of decrypting desktop files', () => {
     const notice = zh['row.signedOutEncrypted']
-    expect(notice).toContain('扫码登录')
+    expect(notice).toContain('网页登录')
     expect(notice).toContain('导入')
     expect(notice).toContain('不使用桌面 App')
     expect(notice).not.toContain('WORKBUDDY_APP_EXECUTABLE')
-    expect(en['row.signedOutEncrypted']).toContain('QR sign-in')
+    expect(en['row.signedOutEncrypted']).toContain('web sign-in')
     expect(en['row.signedOutEncrypted']).toContain('import')
     expect(en['row.signedOutEncrypted']).not.toContain('WORKBUDDY_APP_EXECUTABLE')
   })
 
   it('signed-out and removal copy match the plugin-only account policy (no desktop follow / no rescan restore)', () => {
-    expect(zh['row.signedOutHint']).toContain('本插件扫码登录')
-    expect(zh['row.signedOutHint']).toContain('扫码登录')
+    expect(zh['row.signedOutHint']).toContain('本插件网页登录')
+    expect(zh['row.signedOutHint']).toContain('网页登录')
     expect(zh['row.signedOutHint']).not.toContain('在 WorkBuddy 桌面 App 里登录一次')
-    expect(en['row.signedOutHint']).toContain('QR sign-in')
+    expect(en['row.signedOutHint']).toContain('web sign-in')
     expect(en['row.signedOutHint']).not.toContain('Sign in once in the WorkBuddy desktop app')
-    expect(zh['row.signedOutWrongRegion']).toContain('扫码登录')
-    expect(en['row.signedOutWrongRegion']).toContain('QR sign-in')
+    expect(zh['row.signedOutWrongRegion']).toContain('网页登录')
+    expect(en['row.signedOutWrongRegion']).toContain('web sign-in')
     expect(zh['row.poolRowRemoved']).toBe('{accountName}：已移除该账号。')
     expect(zh['row.poolRowRemoved']).not.toContain('重新检测')
     expect(en['row.poolRowRemoved']).not.toContain('re-adds')
@@ -230,13 +230,13 @@ describe('signed-out diagnostics copy', () => {
       signedOutNotice({ selectionLost: false, message: RESOLVE_MESSAGE, searched: [failure('encrypted')] }),
       (key) => en[key],
     )
-    expect(rendered).toContain('QR sign-in')
+    expect(rendered).toContain('web sign-in')
   })
 
   it('states the probed path list is diagnostic-only and points to plugin sign-in/import', () => {
     for (const table of [en, zh]) {
       expect(table['row.searchedHint']).not.toContain('WORKBUDDY_AUTH_FILE')
-      expect(table['row.searchedHint']).toMatch(/QR sign-in|扫码登录/)
+      expect(table['row.searchedHint']).toMatch(/web sign-in|网页登录/)
       expect(table['row.searchedTitle'].length).toBeGreaterThan(0)
     }
   })

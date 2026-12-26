@@ -99,6 +99,8 @@ export function AccountTransfer({ t, region, accounts, allAccounts, settingsCate
   const [restoreSettings, setRestoreSettings] = useState(true)
   const fileInput = useRef<HTMLInputElement | null>(null)
   const importText = useRef('')
+  /** Invalidates an in-flight export/import when the dialog is cancelled. */
+  const operationId = useRef(0)
   const mounted = useRef(true)
   useEffect(() => {
     mounted.current = true
@@ -106,14 +108,20 @@ export function AccountTransfer({ t, region, accounts, allAccounts, settingsCate
   }, [])
 
   const closeDialog = (): void => {
+    operationId.current += 1
     setDialog(undefined)
     setSelected(new Set())
+    setIncludeSettings(true)
     setPreview(undefined)
     setImportSelected(new Set())
+    setRestoreSettings(true)
+    setPhase({ kind: 'idle' })
+    importText.current = ''
   }
 
   const runExport = async (): Promise<void> => {
     if (selected.size === 0) return
+    const op = ++operationId.current
     setPhase({ kind: 'exporting' })
     try {
       const response = await fetch(resolveRequestUrl(withWorkBuddyRouteAction(WORKBUDDY_TRANSFER_PATH, region, 'export')), {
@@ -123,7 +131,7 @@ export function AccountTransfer({ t, region, accounts, allAccounts, settingsCate
         body: JSON.stringify(full ? { all: true, accountIds: [...selected] } : { accountIds: [...selected] }),
       })
       const body = await response.json() as { accounts?: unknown, settings?: unknown, error?: string }
-      if (!mounted.current) return
+      if (!mounted.current || op !== operationId.current) return
       if (!response.ok || !Array.isArray(body.accounts)) {
         setPhase({ kind: 'error', message: body.error ?? `HTTP ${response.status}` })
         return
@@ -133,10 +141,9 @@ export function AccountTransfer({ t, region, accounts, allAccounts, settingsCate
         ? { accounts: body.accounts, settings: body.settings }
         : body.accounts
       downloadJson(fileName, document)
-      closeDialog()
       setPhase({ kind: 'done', message: t('row.transferExported', { count: body.accounts.length, fileName }) })
     } catch (error: unknown) {
-      if (mounted.current) {
+      if (mounted.current && op === operationId.current) {
         setPhase({ kind: 'error', message: error instanceof Error ? error.message : String(error) })
       }
     }
@@ -149,6 +156,7 @@ export function AccountTransfer({ t, region, accounts, allAccounts, settingsCate
   }
 
   const readImportFile = async (file: File): Promise<void> => {
+    const op = ++operationId.current
     setPhase({ kind: 'importing' })
     try {
       const text = await file.text()
@@ -160,7 +168,7 @@ export function AccountTransfer({ t, region, accounts, allAccounts, settingsCate
         body: JSON.stringify({ text }),
       })
       const body = await response.json() as WorkBuddyTransferPreview & { error?: string }
-      if (!mounted.current) return
+      if (!mounted.current || op !== operationId.current) return
       if (!response.ok || !Array.isArray(body.accounts)) {
         setPhase({ kind: 'error', message: body.error ?? `HTTP ${response.status}` })
         return
@@ -170,13 +178,14 @@ export function AccountTransfer({ t, region, accounts, allAccounts, settingsCate
       setRestoreSettings(body.hasSettings === true)
       setPhase({ kind: 'idle' })
     } catch (error: unknown) {
-      if (mounted.current) setPhase({ kind: 'error', message: transportMessage(error, importText.current) })
+      if (mounted.current && op === operationId.current) setPhase({ kind: 'error', message: transportMessage(error, importText.current) })
     }
   }
 
   const runImport = async (): Promise<void> => {
     if (preview === undefined || importText.current === '') return
     if (importSelected.size === 0 && !restoreSettings) return
+    const op = ++operationId.current
     setPhase({ kind: 'importing' })
     try {
       const text = importText.current
@@ -187,12 +196,11 @@ export function AccountTransfer({ t, region, accounts, allAccounts, settingsCate
         body: JSON.stringify({ text, indexes: [...importSelected], settings: restoreSettings }),
       })
       const body = await response.json() as { imported?: number, skipped?: number, settingsApplied?: readonly string[], settingsErrors?: readonly string[], error?: string }
-      if (!mounted.current) return
+      if (!mounted.current || op !== operationId.current) return
       if (!response.ok || typeof body.imported !== 'number') {
         setPhase({ kind: 'error', message: body.error ?? `HTTP ${response.status}` })
         return
       }
-      closeDialog()
       const applied = body.settingsApplied?.length ?? 0
       const errors = body.settingsErrors?.length ?? 0
       const baseMessage = t('row.transferImported', { imported: body.imported, skipped: body.skipped ?? 0 })
@@ -201,10 +209,10 @@ export function AccountTransfer({ t, region, accounts, allAccounts, settingsCate
         : baseMessage
       setPhase({ kind: 'refreshing', message })
       await settlesWithin(Promise.resolve(onChanged?.()), REFRESH_SETTLE_TIMEOUT_MS)
-      if (!mounted.current) return
+      if (!mounted.current || op !== operationId.current) return
       setPhase({ kind: 'done', message })
     } catch (error: unknown) {
-      if (mounted.current) {
+      if (mounted.current && op === operationId.current) {
         setPhase({ kind: 'error', message: error instanceof Error ? error.message : String(error) })
       }
     }
@@ -217,40 +225,56 @@ export function AccountTransfer({ t, region, accounts, allAccounts, settingsCate
       ? t('row.transferImporting')
       : ''
 
+  /** Result of a finished export/import stays inside the dialog, so the
+   * toolbar row never changes width or height to announce success/failure. */
+  const resultBlock = phase.kind === 'done' || phase.kind === 'error'
+    ? <>
+        <p className={phase.kind === 'done' ? 'dsm-workbuddy-bar-ok' : 'dsm-workbuddy-bar-error'}>
+          {phase.kind === 'done' ? phase.message : t('row.transferError', { message: phase.message })}
+        </p>
+        <div className="dsm-workbuddy-transfer-dialog-actions">
+          <button type="button" className="dsm-btn dsm-btn-outline" onClick={closeDialog}>{t('row.transferClose')}</button>
+        </div>
+      </>
+    : null
+
   return (
-    <section className="dsm-workbuddy-bar" aria-label={t('row.transferTitle')}>
-      <BusyOverlay visible={busy} message={veilMessage} {...busy ? { hint: t('row.veilHintList') } : {}} />
-      {phase.kind === 'done'
-        ? <p className="dsm-workbuddy-bar-status dsm-workbuddy-bar-ok">{phase.message}</p>
-        : phase.kind === 'error'
-          ? <p className="dsm-workbuddy-bar-status dsm-workbuddy-bar-error">{t('row.transferError', { message: phase.message })}</p>
-          : null}
-      <div className="dsm-workbuddy-bar-actions">
-        <HoverCard title={label('row.transferExport')} body={label('unified.tip.export')}>
-          <button
-            type="button"
-            className="dsm-btn dsm-btn-outline"
-            disabled={busy || list.length === 0}
-            onClick={() => {
-              setSelected(new Set(list.map(account => account.id)))
-              setIncludeSettings(true)
-              setDialog('export')
-            }}
-          >
-            {t('row.transferExport')}（{list.length}）
-          </button>
-        </HoverCard>
-        <HoverCard title={label('row.transferImport')} body={label('unified.tip.import')}>
-          <button
-            type="button"
-            className="dsm-btn dsm-btn-outline"
-            disabled={busy}
-            onClick={() => { fileInput.current?.click() }}
-          >
-            {t('row.transferImport')}
-          </button>
-        </HoverCard>
-      </div>
+    <>
+      <section className="dsm-workbuddy-bar" aria-label={t('row.transferTitle')}>
+        <BusyOverlay visible={busy} message={veilMessage} {...busy ? { hint: t('row.veilHintList') } : {}} />
+        {/* Only the buttons live in the toolbar row; dialogs are siblings below
+            it and take a full row of the tools container, so opening one never
+            squeezes or shifts the sign-in / export / import buttons. */}
+        <div className="dsm-workbuddy-bar-actions">
+          <HoverCard title={label('row.transferExport')} body={label('unified.tip.export')}>
+            <button
+              type="button"
+              className="dsm-btn dsm-btn-outline"
+              disabled={busy || list.length === 0}
+              onClick={() => {
+                operationId.current += 1
+                setPhase({ kind: 'idle' })
+                setSelected(new Set(list.map(account => account.id)))
+                setIncludeSettings(true)
+                setPreview(undefined)
+                setDialog('export')
+              }}
+            >
+              {t('row.transferExport')}（{list.length}）
+            </button>
+          </HoverCard>
+          <HoverCard title={label('row.transferImport')} body={label('unified.tip.import')}>
+            <button
+              type="button"
+              className="dsm-btn dsm-btn-outline"
+              disabled={busy}
+              onClick={() => { fileInput.current?.click() }}
+            >
+              {t('row.transferImport')}
+            </button>
+          </HoverCard>
+        </div>
+      </section>
       <input
         ref={fileInput}
         type="file"
@@ -260,6 +284,7 @@ export function AccountTransfer({ t, region, accounts, allAccounts, settingsCate
           const file = event.target.files?.[0]
           event.target.value = ''
           if (file !== undefined) {
+            setPhase({ kind: 'idle' })
             setPreview(undefined)
             setImportSelected(new Set())
             setDialog('import')
@@ -269,6 +294,7 @@ export function AccountTransfer({ t, region, accounts, allAccounts, settingsCate
       />
       {dialog === 'export'
         ? <div className="dsm-workbuddy-transfer-dialog" role="dialog" aria-label={t('row.transferExport')}>
+            {resultBlock ?? <>
             <p>{t('row.transferExportPick', { total: list.length })}</p>
             <p className="dsm-workbuddy-hint">{t('row.transferHint')}</p>
             {full
@@ -326,11 +352,14 @@ export function AccountTransfer({ t, region, accounts, allAccounts, settingsCate
                 {phase.kind === 'exporting' ? t('row.transferExporting') : t('row.transferExportConfirm', { count: selected.size })}
               </button>
             </div>
+            </>}
           </div>
         : null}
       {dialog === 'import'
         ? <div className="dsm-workbuddy-transfer-dialog" role="dialog" aria-label={t('row.transferImport')}>
-            {preview === undefined
+            {resultBlock ?? (phase.kind === 'refreshing'
+              ? <p>{phase.message}</p>
+              : preview === undefined
               ? <p>{t('row.transferPreviewing')}</p>
               : <>
                   <p>{t('row.transferPreviewTotal', { total: preview.total })}</p>
@@ -381,9 +410,9 @@ export function AccountTransfer({ t, region, accounts, allAccounts, settingsCate
                       {phase.kind === 'importing' ? t('row.transferImporting') : t('row.transferImportConfirm', { count: importSelected.size })}
                     </button>
                   </div>
-                </>}
+                </>)}
           </div>
         : null}
-    </section>
+    </>
   )
 }

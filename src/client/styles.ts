@@ -1289,25 +1289,31 @@ export const WORKBUDDY_CARD_CSS = `
    so the panel has one title instead of two equally loud ones. */
 .dsm-workbuddy-pool-card-head{display:flex;align-items:center;gap:8px}
 .dsm-workbuddy-pool-card-title{margin:0;font-size:13px;font-weight:600;color:var(--dsw-alias-label-secondary,#c6c9d0)}
-/* QR sign-in + export/import, ABOVE the settings block.
+/* Web sign-in + export/import, ABOVE the settings block.
    One toolbar row, not a column of two: with the captions gone (the buttons
    name themselves) there is nothing left to stack, and a row is where a user
    looks for instant actions. The dashed edge still separates them from the
    saved preferences below — that contrast is now the whole point, since the
    heading under this row is the one that says 「点保存才生效」.
-   Left-aligned, not right: 扫码登录 is the primary action and it should read
+   Left-aligned, not right: 网页登录 is the primary action and it should read
    first, in the same left-hand column as 一键签到 above and 「更多设置」 below.
    Pushed to the right edge the three buttons looked like the tail of the row
    above rather than the start of this one. */
 .dsm-workbuddy-pool-tools{display:flex;flex-direction:row;flex-wrap:wrap;align-items:center;justify-content:flex-start;gap:8px;border:1px dashed var(--dsw-alias-border-l2,#3a3d45);border-radius:12px;padding:6px 10px}
 /* 共享区：所有 tabpanel 之后的账号工具 + 设置卡，独立于任何 tabpanel。 */
 .dsm-workbuddy-shared-area{display:flex;flex-direction:column;gap:6px}
-/* A bar inside the toolbar is a flex item, not a full-width row: it keeps only
-   its own content width, and the toolbar decides where the group sits. */
+/* A bar inside the toolbar is the button row itself: a flex item that keeps
+   only its own content width, so the toolbar decides where each group sits. */
 .dsm-workbuddy-pool-tools .dsm-workbuddy-bar{flex:0 1 auto;min-width:0;margin:0}
-/* Status text may wrap here instead of truncating: a toolbar row is short, and
-   「已导出」「等待扫码」 are the whole message — an ellipsis would eat it. */
+/* Status text may wrap instead of truncating when a bar is used outside the
+   toolbar. In the account tools, status/result text lives in the dialog. */
 .dsm-workbuddy-pool-tools .dsm-workbuddy-bar-status{white-space:normal}
+/* OAuthSignIn / AccountTransfer return their dialog as a SIBLING of the
+   button-row section. In the wrapping toolbar that dialog takes a new
+   full-width line below every button (order:10 puts it after both bars), so
+   opening it never squeezes, wraps or shifts 网页登录 / 导出 / 导入. Closing it
+   removes the item and restores the exact resting row. */
+.dsm-workbuddy-pool-tools>.dsm-workbuddy-transfer-dialog{flex:1 0 100%;width:100%;box-sizing:border-box;order:10;margin-top:0}
 .dsm-workbuddy-pool-set{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;padding:12px 14px;border-top:1px solid var(--dsw-alias-border-l1,#2c2d31)}
 .dsm-workbuddy-pool-set:first-child{border-top:0}
 .dsm-workbuddy-pool-set-copy{display:flex;flex-direction:column;gap:3px;min-width:0;flex:1}
@@ -1442,16 +1448,16 @@ export const WORKBUDDY_CARD_CSS = `
 .dsm-workbuddy-pool .sw input:checked+.sw-track::after{transform:translateX(16px)}
 .dsm-workbuddy-pool .sw input:disabled+.sw-track{opacity:.4}
 .dsm-workbuddy-pool .sw input:disabled{cursor:default}
-/* Account action bars: QR sign-in and export/import.
-   One row each — live status, actions — instead of a padded block per feature.
+/* Account action bars: web sign-in and export/import.
+   One row each — actions only — instead of a padded block per feature. Status
+   and results are rendered inside the dialog below, so the toolbar never
+   changes width when a flow starts, finishes, fails or is cancelled.
    There is no caption: each bar holds buttons that name themselves, so a
-   heading above them would repeat the button in a smaller font (「扫码添加账号」
-   over 「扫码登录」). The section keeps an aria-label for the same reason a
+   heading above them would repeat the button in a smaller font (「网页登录添加账号」
+   over 「网页登录」). The section keeps an aria-label for the same reason a
    caption existed, so the name is still available to a screen reader.
    The bar is the resting height; only an open dialog (below) grows vertically,
-   so the card does not scroll past a wall of chrome to reach the buttons.
-   Status text shares the row rather than claiming its own, and is what
-   truncates first when the card is narrow. */
+   so the card does not scroll past a wall of chrome to reach the buttons. */
 .dsm-workbuddy-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:8px 0;padding:0}
 .dsm-workbuddy-bar-status{flex:1 1 auto;min-width:0;margin:0;font-size:12px;line-height:18px;color:var(--dsw-alias-label-primary,#e8e9ed);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .dsm-workbuddy-bar-hint{color:var(--dsw-alias-label-tertiary,#999)}
@@ -1927,7 +1933,7 @@ export const WORKBUDDY_CARD_CSS = `
 }
 .dswba-unified-workbuddy .dsm-workbuddy-pool-current-badge,.dswba-unified-workbuddy .dsm-workbuddy-pool-modebar-state,.dswba-unified-workbuddy .dsm-workbuddy-pool-benefit-tag{border-radius:999px;border-color:var(--dswba-border);background:var(--dswba-card-strong);color:var(--dswba-sub)}
 .dswba-unified-workbuddy .dsm-workbuddy-pool-tools{border-color:var(--dswba-border);border-radius:12px;background:var(--dswba-card)}
-/* 共享区在所有 tabpanel 之后：扫码登录/导出导入行；设置卡已独立成大卡片 B。 */
+/* 共享区在所有 tabpanel 之后：网页登录/导出导入行；设置卡已独立成大卡片 B。 */
 .dswba-unified-workbuddy .dsm-workbuddy-shared-area{display:flex;flex-direction:column;gap:6px;margin-top:2px}
 .dswba-unified-workbuddy .dsm-workbuddy-shared-area .dsm-workbuddy-pool-tools{padding:8px 10px;border-style:solid;border-radius:12px;background:var(--dswba-card);gap:8px}
 .dswba-unified-workbuddy .dsm-workbuddy-pool-log{border-color:var(--dswba-border);border-radius:12px;background:var(--dswba-card)}

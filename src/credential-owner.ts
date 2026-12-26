@@ -6,7 +6,7 @@
  * the plugin copied into its vault, and for OAuth/import entries that both
  * live in the vault but must not be treated alike.
  *
- * `plugin`  — added by the plugin's own QR OAuth sign-in; the plugin renews it.
+ * `plugin`  — added by the plugin's own web OAuth sign-in; the plugin renews it.
  * `desktop` — read from the WorkBuddy desktop app's auth file; read-only here.
  * `import`  — added by the user from an exported credential file; read-only.
  * `unknown` — legacy type kept for compatibility with old fixtures and old

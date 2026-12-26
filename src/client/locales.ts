@@ -105,11 +105,11 @@ export const en = {
   'row.tabSwitchHint': 'Uncheck to switch this provider off. Its models disappear from the DSH model picker; your account, credits, and model settings are kept and return when you check it again.',
   'row.tabSwitchAria': 'Offer the {region} provider to DSH',
   'row.tabOffNotice': 'This provider is switched off: none of its models are offered to DSH. Your account, credits, and model settings are kept — check the box above the tab to bring it back.',
-  'row.signedOutHint': 'This plugin only uses accounts added through its own QR sign-in or import. Add an account with QR sign-in on this page (signing in to the desktop app is not used by this plugin).',
-  'row.signedOutWrongRegion': 'A desktop app sign-in file for the other region was found, but this plugin does not use desktop app sessions. Switch to that region tab and add an account with QR sign-in or import.',
-  'row.signedOutEncrypted': 'A desktop app credential file is encrypted, and desktop app sessions are not used by this plugin anyway. Add an account with QR sign-in or import on this page instead of decrypting desktop files.',
+  'row.signedOutHint': 'This plugin only uses accounts added through its own web sign-in or import. Add an account with web sign-in on this page (signing in to the desktop app is not used by this plugin).',
+  'row.signedOutWrongRegion': 'A desktop app sign-in file for the other region was found, but this plugin does not use desktop app sessions. Switch to that region tab and add an account with web sign-in or import.',
+  'row.signedOutEncrypted': 'A desktop app credential file is encrypted, and desktop app sessions are not used by this plugin anyway. Add an account with web sign-in or import on this page instead of decrypting desktop files.',
   'row.searchedTitle': 'Paths checked',
-  'row.searchedHint': 'Paths below are for diagnostics only. Add accounts with QR sign-in or import on this page.',
+  'row.searchedHint': 'Paths below are for diagnostics only. Add accounts with web sign-in or import on this page.',
   'row.reasonMissing': 'not found',
   'row.reasonUnreadable': 'unreadable',
   'row.reasonInvalid': 'no usable token',
@@ -118,7 +118,7 @@ export const en = {
   'row.sourceDesktop': 'desktop app',
   'row.sourceDsh': 'plugin copy',
   'row.searchedMore': 'Show the {count} path(s) that were not found',
-  'row.reloginHint': 'If errors occur, sign in again in plugin Settings (QR sign-in or import).',
+  'row.reloginHint': 'If errors occur, sign in again in plugin Settings (web sign-in or import).',
   // Shown when the Host reports that the hidden accounts could NOT be brought
   // back: on Windows a locked vault file can defeat both the unlink and the
   // rewrite. Says what happened and what to do, instead of leaving the user
@@ -133,7 +133,7 @@ export const en = {
   'row.credentialRejectedIntro': 'The token for "{accountName}" is no longer accepted by the upstream, so credits and check-in are unavailable. Signing in again only helps if the problem is the token itself — here is what actually applies:',
   'row.credentialRejectedSwitch': 'Another sign-in on this machine answered the upstream: "{accountName}". Switching to it fixes this — no need to sign in again.',
   'row.credentialRejectedSwitchAction': 'Switch to "{accountName}"',
-  'row.credentialRejectedRelogin': 'No other account is available to switch to. Sign in again with QR code or re-import in plugin Settings.',
+  'row.credentialRejectedRelogin': 'No other account is available to switch to. Sign in again with web sign-in or re-import in plugin Settings.',
   'row.credentialRejectedChoose': 'Other local sign-ins exist but none of them answered the upstream just now. Try switching to one above; if none works, sign in again in the desktop app.',
   'row.requestFailed': 'Request failed',
   // Shown when a REFRESH failed but the last good snapshot is still on
@@ -382,19 +382,17 @@ export const en = {
   'row.probeError': 'Could not run the test: {message}',
   'row.cheer': 'Star on GitHub',
 
-  // ---- OAuth sign-in (QR on CN, web page on the international build) ----
-  'row.oauthTitle': 'Add an account by QR sign-in',
-  'row.oauthStart': 'Sign in with QR code',
+  // ---- OAuth sign-in (browser web page on both builds) ----
+  'row.oauthTitle': 'Add an account by web sign-in',
+  'row.oauthStart': 'Sign in on the web',
   'row.oauthStarting': 'Opening…',
   // The dialog opens the authorization page in the browser automatically
   // (placeholder-window-in-gesture); the copy/reopen buttons are the fallback
   // when that open is blocked.
   'row.oauthOpenHint': 'Open the sign-in page and confirm — the account is added here automatically when you finish:',
-  'row.oauthOpened': 'Opened. Waiting for you to finish…',
   'row.oauthWaiting': 'Waiting for the sign-in to finish… ({seconds}s)',
   'row.oauthExpires': 'The sign-in window expires in about {minutes} min.',
   'row.oauthCancel': 'Cancel',
-  'row.oauthCancelled': 'Sign-in cancelled.',
   'row.oauthTimedOut': 'The sign-in timed out — start again when ready.',
   'row.oauthDone': 'Added “{accountName}”. Pick it above to use it.',
   'row.oauthError': 'Sign-in failed: {message}',
@@ -402,10 +400,9 @@ export const en = {
   'row.oauthCopied': 'Link copied',
   'row.oauthReopen': 'Open page again',
   'row.oauthDialogClose': 'Close',
-  // The INTERNATIONAL sign-in is a browser page, not a QR code — the CN build
-  // scans with the WorkBuddy app. Only the three strings that NAME the method
-  // are split; every other line (waiting, cancel, done) is method-agnostic and
-  // stays shared, so the two regions cannot drift apart on the rest.
+  // Both builds sign in on a browser web page. The per-region keys are kept
+  // so the two builds can still word the method independently; every other
+  // line (waiting, cancel, done) is method-agnostic and stays shared.
   'row.oauthTitleGlobal': 'Add an account by web sign-in',
   'row.oauthStartGlobal': 'Sign in on the web',
   // ---- Shared busy veil ----
@@ -443,6 +440,7 @@ export const en = {
   'row.transferEntryUnknown': 'unknown account',
   'row.transferNoToken': 'no token in this record',
   'row.transferCancel': 'Cancel',
+  'row.transferClose': 'Close',
   'row.transferError': 'Transfer failed: {message}',
   'row.transferNoService': 'Could not reach the local plugin service ({size} KiB sent). The file may be too large, or the service may be restarting — try again, and if it keeps failing, trim the file and retry.',
 
@@ -1145,11 +1143,11 @@ export const zh: Record<WorkBuddySettingsKey, string> = {
   'row.tabSwitchHint': '取消勾选即关闭该供应商：它的模型不再出现在 DSH 模型选择器里；账号、积分与模型设置都会保留，重新勾选即恢复。',
   'row.tabSwitchAria': '是否向 DSH 提供{region}供应商',
   'row.tabOffNotice': '该供应商已关闭：它的模型不会提供给 DSH。账号、积分与模型设置均已保留——勾选上方复选框即可恢复。',
-  'row.signedOutHint': '本插件只使用通过本插件扫码登录或导入的账号，请用页面上的扫码登录添加（不使用 WorkBuddy 桌面 App 的登录态）。',
-  'row.signedOutWrongRegion': '检测到另一地区的桌面 App 登录文件，但本插件不使用桌面 App 登录态；请到对应标签页用扫码登录或导入添加。',
-  'row.signedOutEncrypted': '本机桌面 App 的凭据文件已加密，但本插件不使用桌面 App 的登录态；请直接在本页用扫码登录或导入添加账号，无需解密桌面文件。',
+  'row.signedOutHint': '本插件只使用通过本插件网页登录或导入的账号，请用页面上的网页登录添加（不使用 WorkBuddy 桌面 App 的登录态）。',
+  'row.signedOutWrongRegion': '检测到另一地区的桌面 App 登录文件，但本插件不使用桌面 App 登录态；请到对应标签页用网页登录或导入添加。',
+  'row.signedOutEncrypted': '本机桌面 App 的凭据文件已加密，但本插件不使用桌面 App 的登录态；请直接在本页用网页登录或导入添加账号，无需解密桌面文件。',
   'row.searchedTitle': '已检查的路径',
-  'row.searchedHint': '以上路径仅供诊断参考；添加账号请在本页用扫码登录或导入。',
+  'row.searchedHint': '以上路径仅供诊断参考；添加账号请在本页用网页登录或导入。',
   'row.reasonMissing': '不存在',
   'row.reasonUnreadable': '无法读取',
   'row.reasonInvalid': '没有可用的 token',
@@ -1158,7 +1156,7 @@ export const zh: Record<WorkBuddySettingsKey, string> = {
   'row.sourceDesktop': '桌面 App',
   'row.sourceDsh': '插件副本',
   'row.searchedMore': '显示另外 {count} 条「不存在」的路径',
-  'row.reloginHint': '出现错误时，请在插件设置中重新扫码登录或导入账号。',
+  'row.reloginHint': '出现错误时，请在插件设置中通过网页登录重新登录，或导入账号。',
   // 隐藏账号没能恢复时显示：Windows 上被占用的文件会让删除与改写双双失败。
   // 说明发生了什么、该做什么，而不是让用户以为「重新检测」成功了。
   'row.rescanHidesKept': '已删除的账号仍是隐藏状态：插件没能更新自己的名单文件。Windows 上通常是文件被占用——请关闭可能正在占用 DSH 配置目录的杀毒/同步工具后重试。',
@@ -1170,7 +1168,7 @@ export const zh: Record<WorkBuddySettingsKey, string> = {
   'row.credentialRejectedIntro': '「{accountName}」的 token 已不被上游接受，所以积分与签到都用不了。重新登录只在「确实是 token 的问题」时才有用——当前实际适用的是下面这一条：',
   'row.credentialRejectedSwitch': '本机另一个账号「{accountName}」刚刚实测可用，切换到它即可恢复，不必重新登录。',
   'row.credentialRejectedSwitchAction': '切换到「{accountName}」',
-  'row.credentialRejectedRelogin': '本机没有其他可切换的账号。请在插件设置中重新扫码登录或重新导入账号。',
+  'row.credentialRejectedRelogin': '本机没有其他可切换的账号。请在插件设置中通过网页登录重新登录，或重新导入账号。',
   'row.credentialRejectedChoose': '本机还有其他账号，但刚才都没能通过上游校验。可以在上方切换一个试试；如果都不行，请在桌面端重新登录。',
   'row.requestFailed': '请求失败',
   'row.requestFailedHint': '刷新失败——下方为上次加载的数据：{message}',
@@ -1394,18 +1392,16 @@ export const zh: Record<WorkBuddySettingsKey, string> = {
   'row.probeError': '无法执行测试：{message}',
   'row.cheer': '鼓励一下',
 
-  // ---- OAuth 登录（国内扫码，国际版网页） ----
-  'row.oauthTitle': '扫码添加账号',
-  'row.oauthStart': '扫码登录',
+  // ---- OAuth 登录（国内版与国际版均为浏览器网页登录） ----
+  'row.oauthTitle': '网页登录添加账号',
+  'row.oauthStart': '网页登录',
   'row.oauthStarting': '正在打开…',
   // 弹窗内点击后自动在浏览器打开授权页（手势内占位窗口导航）；复制/重开按钮是
   // 打开被拦时的兜底。
   'row.oauthOpenHint': '打开登录页并完成确认——完成后账号会自动出现在这里：',
-  'row.oauthOpened': '已打开，等待你完成登录…',
   'row.oauthWaiting': '正在等待登录完成…（{seconds} 秒）',
   'row.oauthExpires': '登录窗口约 {minutes} 分钟后过期。',
   'row.oauthCancel': '取消',
-  'row.oauthCancelled': '已取消登录。',
   'row.oauthTimedOut': '登录超时——请重新开始。',
   'row.oauthDone': '已添加「{accountName}」。在上方选中它即可使用。',
   'row.oauthError': '登录失败：{message}',
@@ -1413,7 +1409,7 @@ export const zh: Record<WorkBuddySettingsKey, string> = {
   'row.oauthCopied': '已复制链接',
   'row.oauthReopen': '重新打开页面',
   'row.oauthDialogClose': '关闭',
-  // 国际版登录是浏览器网页，国内版才是用 App 扫码。只拆「称呼登录方式」的三条，
+  // 国内版与国际版都是浏览器网页登录。保留分区键以便两个版本各自称呼登录方式；
   // 其余（等待、取消、完成）与方式无关，继续共用，避免两个区域在别处走偏。
   'row.oauthTitleGlobal': '网页登录添加账号',
   'row.oauthStartGlobal': '网页登录',
@@ -1447,6 +1443,7 @@ export const zh: Record<WorkBuddySettingsKey, string> = {
   'row.transferEntryUnknown': '未知账号',
   'row.transferNoToken': '此记录没有 token',
   'row.transferCancel': '取消',
+  'row.transferClose': '关闭',
   'row.transferError': '传输失败：{message}',
   'row.transferNoService': '与本地插件服务通信失败（本次发送 {size} KiB）。可能是文件过大，或服务正在重启——请重试；若持续失败，请精简文件后再导入。',
 
@@ -1617,7 +1614,7 @@ export const zh: Record<WorkBuddySettingsKey, string> = {
   // 「登录」而不是「凭据」：卡片其他地方（「登录有效期至」「它保留自己的登录
   // 状态」）就是这么称呼这件事的，用户更能直接想到过期会发生什么。
   'row.poolRefreshCredentials': '自动续期',
-  'row.poolRefreshCredentialsHint': '作用于插件扫码持有的登录与来源未知的旧版记录。开启：可续期登录距到期不足 5 天、或不足自身寿命四分之一（取更早者）时，使用该账号会提前刷新；后台轮次只检查可续期的池成员。桌面端与导入凭据只读，不会续期。关闭：不会提前刷新；可续期登录真正过期后，下次使用时才按需刷新一次。',
+  'row.poolRefreshCredentialsHint': '作用于插件网页登录持有的登录与来源未知的旧版记录。开启：可续期登录距到期不足 5 天、或不足自身寿命四分之一（取更早者）时，使用该账号会提前刷新；后台轮次只检查可续期的池成员。桌面端与导入凭据只读，不会续期。关闭：不会提前刷新；可续期登录真正过期后，下次使用时才按需刷新一次。',
   // 成长中心（issue #286）：两个开关均默认关闭，两个区都可用。
   'row.poolGrowthRedeem': '自动兑换成长奖励',
   'row.poolGrowthRedeemHint': '开启：插件每天为池内每个账号兑换上游标记为可领的连签档位，已锁的档位跳过，因此重复运行不会重复写。国内版与国际版均可用。',

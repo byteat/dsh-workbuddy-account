@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /**
  * User-confirmed card hierarchy on the unified settings page:
- * region pair → five section tabs & panels → shared 扫码登录/导出导入 row
+ * region pair → five section tabs & panels → shared 网页登录/导出导入 row
  * (inside big card A) → big card B with 「通用设置」「分区设置」 →
  * standalone 活动记录 card → standalone 签到记录 card.
  *
@@ -64,7 +64,7 @@ describe('card hierarchy on the unified settings page', () => {
       expect(history).not.toBeNull()
       expect(panels.length).toBeGreaterThan(0)
 
-      // Shared 扫码登录 row lives in big card A, after all tabpanels.
+      // Shared 网页登录 row lives in big card A, after all tabpanels.
       expect(bigA.contains(shared)).toBe(true)
       expect(shared.querySelector('.dsm-workbuddy-pool-tools')).not.toBeNull()
       for (const panel of panels) {

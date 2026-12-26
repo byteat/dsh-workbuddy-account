@@ -1,6 +1,6 @@
 /**
- * OAuth QR sign-in: add a WorkBuddy account by scanning a code, without the
- * desktop app.
+ * OAuth web sign-in: add a WorkBuddy account by completing the authorization
+ * page in a browser, without the desktop app.
  *
  * 参考：WorkBuddy OAuth 采集的通行实现（对照官网 cockpit 的
  *   `oauth_start` / `oauth_poll`）：
