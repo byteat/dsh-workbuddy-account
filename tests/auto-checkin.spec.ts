@@ -20,14 +20,12 @@ function row(
   accountId: string,
   status: WorkBuddyPoolCheckinRow['status'],
   message?: string,
-  reason?: WorkBuddyPoolCheckinRow['reason'],
 ): WorkBuddyPoolCheckinRow {
   return {
     accountId,
     accountName: accountId,
     status,
     ...message === undefined ? {} : { message },
-    ...reason === undefined ? {} : { reason },
   }
 }
 
@@ -59,13 +57,12 @@ describe('foldAttempt', () => {
       row('a', 'claimed'),
       row('b', 'already'),
       row('c', 'failed', 'upstream said no'),
-      row('d', 'skipped', 'enterprise', 'unsupported'),
+      row('d', 'skipped', 'enterprise'),
     ], 1_000)
     // `skipped` is out of scope, not done: counting it would make the card claim
     // a check-in that never happened, and counting it as PENDING would keep the
     // backoff spinning on an account that can never succeed.
     expect([...state.doneAccountIds].sort()).toEqual(['a', 'b'])
-    expect(state.unsupportedAccountIds).toEqual(['d'])
     expect(state.lastError).toBe('upstream said no')
   })
 
@@ -90,11 +87,9 @@ describe('foldAttempt', () => {
   it('does not count a skipped-only attempt as a failure', () => {
     // An enterprise member is `skipped` forever. Counting that as a failure would
     // drive the backoff to its 30-minute tail for a day with nothing to do.
-    const state = foldAttempt(emptyAutoCheckinState(DAY), [row('a', 'skipped', 'enterprise', 'unsupported')], 1_000, 1)
+    const state = foldAttempt(emptyAutoCheckinState(DAY), [row('a', 'skipped', 'enterprise')], 1_000)
     expect(state.failures).toBe(0)
     expect(state.lastError).toBeUndefined()
-    expect(state.unsupportedAccountIds).toEqual(['a'])
-    expect(state.scopeSize).toBe(0)
   })
 })
 
@@ -218,22 +213,14 @@ describe('pendingTargets', () => {
     { accountId: 'd' },
   ]
 
-  it('drops done and confirmed-unsupported members, keeping pool order', () => {
+  it('drops done and enterprise members, keeping pool order', () => {
     const state = { day: DAY, doneAccountIds: ['a'], scopeSize: 3, failures: 0 }
-    expect(pendingTargets(targets, state).map(target => target.accountId)).toEqual(['b', 'c', 'd'])
+    expect(pendingTargets(targets, state).map(target => target.accountId)).toEqual(['b', 'd'])
   })
 
   it('returns everything on a fresh day', () => {
     expect(pendingTargets(targets, emptyAutoCheckinState(DAY)).map(target => target.accountId))
-      .toEqual(['a', 'b', 'c', 'd'])
-  })
-
-  it('does not loop on an upstream-confirmed unsupported account', () => {
-    const state = foldAttempt(emptyAutoCheckinState(DAY), [
-      row('c', 'skipped', 'enterprise accounts have no daily check-in', 'unsupported'),
-    ], 1_000, 1)
-    expect(pendingTargets(targets, state).map(target => target.accountId)).toEqual(['a', 'b', 'd'])
-    expect(nextDelayMs(state, 0)).toBeUndefined()
+      .toEqual(['a', 'b', 'd'])
   })
 
   it('never schedules desktop/import check-in targets', () => {

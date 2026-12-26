@@ -28,7 +28,7 @@ git rev-parse HEAD origin/main
 
 ### 2.3 宿主范围核对
 
-核对 `package.json` `peerDependencies.dsh` 与 `engines.dsh` 的上界是 `<0.5.0-0` 而不是 `<0.5.0`：`-0` 预发布后缀让 `0.4.0-alpha.1` / `0.4.0-rc.1` 这类预发布宿主也在范围内、同时拒绝正式版 `0.5.0`；删掉 `-0` 会把预发布宿主一起排除。`pnpm-workspace.yaml` 的 overrides 与 lockfile 同步，不漂移。
+核对 `package.json` `peerDependencies.dsh` 与 `engines.dsh` 的上界是 `<0.4.0-0` 而不是 `<0.4.0`：`-0` 预发布后缀让 `0.4.0-rc.1` 这类预发布宿主也在范围内、同时拒绝正式版 `0.4.0`；删掉 `-0` 会把预发布宿主一起排除。`pnpm-workspace.yaml` 的 overrides 与 lockfile 同步，不漂移。
 
 ### 2.4 宿主与平台测试字符串自检
 

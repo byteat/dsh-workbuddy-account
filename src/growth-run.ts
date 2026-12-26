@@ -38,7 +38,6 @@ export interface GrowthRow {
   message?: string
   /** Total credit gained this run, when known. */
   credit?: number
-  reason?: 'read-only'
 }
 
 /**

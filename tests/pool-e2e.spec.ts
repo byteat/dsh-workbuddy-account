@@ -349,60 +349,6 @@ describe('the mounted plugin: promises the UI makes', () => {
       else process.env['DSH_HOME'] = previousDshHome
     })
 
-    it('does not let a batch test send while the model is cooling', async () => {
-      const authFile = await writeAuthFixture(root)
-      const id = await discoverAccountId(authFile)
-      await promoteFirstFixtureToPlugin(id)
-      const spy = vi.spyOn(Shim, 'createWorkBuddyShim')
-      const probe = vi.spyOn(WorkBuddyUpstreamClient.prototype, 'probeChat').mockResolvedValue({
-        ok: true, status: 200, retryAfter: null, response: new Response(),
-      })
-      const credits = vi.spyOn(WorkBuddyUpstreamClient.prototype, 'fetchCredits').mockResolvedValue({ total: 1, expiringSoon: 0, packages: [] })
-      try {
-        await mount({ authFile, regions: { cn: { enabled: true,
-          lastCatalog: [{ id: 'free', name: 'Free', contextWindow: 1000, maxTokens: 100, creditMultiplier: 0 }],
-          pool: { enabled: true, memberAccountIds: [id] },
-        } } })
-        const guard = spy.mock.calls[0]![0].cascadeGuard!()!
-        const test = () => call(WORKBUDDY_POOL_PATH, { method: 'POST', url: `${WORKBUDDY_POOL_PATH}?region=cn&action=test` })
-        expect((await test()).status).toBe(200)
-        expect(probe).toHaveBeenCalledTimes(1)
-        await guard.limit('free', 'other', Date.now() + 60_000, 'chat')
-        expect((await test()).status).toBe(200)
-        expect(probe).toHaveBeenCalledTimes(1)
-        expect((await readPoolProbes('cn'))[id]?.outcome).toBe('ok')
-      } finally {
-        credits.mockRestore()
-        probe.mockRestore()
-        spy.mockRestore()
-      }
-    })
-
-    it('CN cascade: blocks the saved fallback, but does not freeze another model or region', async () => {
-      const authFile = await writeAuthFixture(root)
-      const [id] = await discoverAccountIds(authFile)
-      const spy = vi.spyOn(Shim, 'createWorkBuddyShim')
-      try {
-        const pool = { enabled: true, memberAccountIds: [id] }
-        await mount({ authFile, regions: { cn: { enabled: true, pool }, global: { enabled: true, pool } } })
-        const cn = spy.mock.calls[0]![0]
-        expect(cn.cascadeGuard?.()).toBeDefined()
-        expect(spy.mock.calls[1]![0].cascadeGuard?.()).toBeUndefined()
-        const reset = Date.now() + 90_000
-        await writePoolProbes('cn', { [id!]: {
-          outcome: 'rate-limited', atMs: Date.now(), retryAtMs: reset, modelId: 'model-a', message: '{"code":6004}',
-        } })
-        expect(await cn.prepareAccount!(undefined, 'model-a')).toBe(reset)
-        expect(await cn.prepareAccount!(undefined, 'model-b')).toBeUndefined()
-        expect(await cn.failoverAccount!([], 'model-a')).toBeUndefined()
-        expect(await cn.failoverAccount!([], 'model-b')).toBeDefined()
-        pool.enabled = false
-        expect(cn.cascadeGuard?.()).toBeUndefined()
-      } finally {
-        spy.mockRestore()
-      }
-    })
-
     it('reconciles depleted members before a request without opening a status card, sharing concurrent reads', async () => {
       const authFile = await writeAuthFixture(root)
       await writeSecondAuthFixture(root)
@@ -840,23 +786,6 @@ describe('the mounted plugin: defects found by driving the real code (now fixed)
     const body = runner.slice(0, runner.indexOf('\n  }'))
     expect(body).toContain('quotaRefreshAtMs')
     expect(body).toContain('quotaRefreshOf(')
-  })
-
-  it('keeps the read-only reason in the client growth skip log (#501)', async () => {
-    const source = await sourceOf('client/AccountPool.tsx')
-    const at = source.indexOf("row.status === 'skipped'")
-    expect(at).toBeGreaterThan(-1)
-    const block = source.slice(at, source.indexOf('} else {', at))
-    expect(block).toContain('row.message')
-  })
-
-  it('shows the host check-in skip reason without an enterprise prefix (#504)', async () => {
-    const source = await sourceOf('client/AccountPool.tsx')
-    const actionAt = source.indexOf("} else if (action === 'checkin')")
-    const at = source.indexOf("row.status === 'skipped'", actionAt)
-    const block = source.slice(at, source.indexOf('} else {', at))
-    expect(block).toContain(': row.message')
-    expect(block).not.toContain('`${skipped}：${row.message}`')
   })
 
   it('skips single-model chat and speed probes for non-plugin (import) credentials without any upstream request', async () => {
@@ -1503,16 +1432,10 @@ describe('the automatic check-in: the poll finds an unchecked account and claims
       // The status read came FIRST — the claim is not blind. That ordering is the
       // idempotency guarantee: a blind claim would be a second write path.
       expect(statusReads).toBeGreaterThan(0)
-      // The mock counts the request before the tick refreshes balances and folds
-      // the result. Wait for the card to report a scope, not just a sent request.
-      let today: { done: number, total: number, pending: number } | undefined
-      await waitFor(async () => {
-        const { body } = await call(WORKBUDDY_USAGE_PATH, { url: `${WORKBUDDY_USAGE_PATH}?region=cn` })
-        const pool = body['pool'] as { autoCheckinToday?: typeof today } | undefined
-        today = pool?.autoCheckinToday
-        return today !== undefined && today.total > 0
-      }, 'the automatic check-in result to reach the card')
-      expect(today).toMatchObject({ done: 1, total: 1, pending: 0 })
+      // And the card is told the day is done, so the work is observable.
+      const { body } = await call(WORKBUDDY_USAGE_PATH, { url: `${WORKBUDDY_USAGE_PATH}?region=cn` })
+      const pool = body['pool'] as { autoCheckinToday?: { done: number, total: number, pending: number } } | undefined
+      expect(pool?.autoCheckinToday).toMatchObject({ done: 1, total: 1, pending: 0 })
     } finally {
       globalThis.fetch = realFetch
     }
@@ -2161,11 +2084,11 @@ describe('the pool section and the card share one refresh path (M-4 / L-5)', () 
     const host = stripLiterals(await sourceOf('index.ts'))
     const shim = stripLiterals(await sourceOf('shim.ts'))
 
-    expect(shim, 'the shim never asks who should serve').toContain('prepareAccount?.(controller.signal, requestModelId)')
+    expect(shim, 'the shim never asks who should serve').toContain('prepareAccount?.(controller.signal)')
     // Asked BEFORE the credential is resolved: that ordering is what keeps token
     // refresh in one place instead of on the routing path.
     expect(
-      shim.indexOf('await prepareAccount?.(controller.signal, requestModelId)'),
+      shim.indexOf('await prepareAccount?.(controller.signal)'),
       'the pool is asked after the credential was already resolved',
     ).toBeLessThan(shim.indexOf('await store.resolve()'))
 
@@ -2189,13 +2112,8 @@ describe('the pool section and the card share one refresh path (M-4 / L-5)', () 
     // The request path must not fetch credits per member: that is a network call
     // on the hot path, and one page of chat would become N extra requests.
     expect(selection, 'the request path fetches credits').not.toContain('client.fetchCredits')
-    const from = host.indexOf('async function chatCandidates(')
-    expect(from).toBeGreaterThan(-1)
-    const candidates = host.slice(from, host.indexOf('\n  }', host.indexOf('> {', from)))
-    expect(candidates).toContain('localPoolMembers(region)')
-    expect(candidates).not.toContain('poolMembersOf')
     expect(selection, 'routing does not use the local-only member builder')
-      .toContain('chatCandidates(region, modelId)')
+      .toContain('localPoolMembers')
     // The FAILOVER path is on the request path too — worse, it runs while the
     // user is already waiting on a request that just failed. It used the
     // credits-fetching `poolMembersOf`, so one failed chat turned into N extra
@@ -2208,7 +2126,7 @@ describe('the pool section and the card share one refresh path (M-4 / L-5)', () 
     expect(failover, 'the failover path fetches credits per member')
       .not.toContain('poolMembersOf')
     expect(failover, 'failover does not use the local-only member builder')
-      .toContain('chatCandidates(region, modelId)')
+      .toContain('localPoolMembers')
     // And the card must report the same decision the router makes, or the panel
     // and the traffic disagree.
     expect(host, 'the card does not share the routing decision')
@@ -2250,23 +2168,6 @@ describe('the pool section and the card share one refresh path (M-4 / L-5)', () 
     expect(explainer, 'the explanation fetches credits').not.toContain('fetchCredits')
     expect(explainer, 'the explanation uses the expensive member builder')
       .not.toContain('poolMembersOf')
-  })
-
-  it('does not invent other accounts when the pool has only one member', async () => {
-    const authFile = await writeAuthFixture(root)
-    const accountId = await discoverAccountId(authFile)
-    const shim = vi.spyOn(Shim, 'createWorkBuddyShim')
-    try {
-      await mount({ regions: { cn: { enabled: true, pool: { enabled: true, memberAccountIds: [accountId] } } } })
-      const explain = shim.mock.calls[0]?.[0].failoverShortfall
-      expect(explain).toBeTypeOf('function')
-      expect(await explain?.()).toEqual({
-        message: '账号池仅有一个账号，本次请求已尝试该账号',
-        transient: false,
-      })
-    } finally {
-      shim.mockRestore()
-    }
   })
 
 })
@@ -2659,7 +2560,7 @@ describe('request recovery regression boundaries', () => {
       })
       const options = shim.mock.calls[0]![0]
       phase = 'recovery'
-      pending = options.prepareAccount!().then(() => undefined)
+      pending = options.prepareAccount!()
       await waitFor(async () => release !== undefined, 'older recovery read')
       // Ensure the newer reading is temporally distinct, including coarse clocks.
       await new Promise(resolve => setTimeout(resolve, 10))

@@ -20,39 +20,6 @@ import type { WorkBuddyCatalogDegradation } from './upstream.ts'
 
 /** Plugin-owned usage endpoint consumed by its browser half. */
 export const WORKBUDDY_USAGE_PATH = '/plugins/dsh-workbuddy-account/usage'
-export const SESSION_ACCOUNT_PATH = '/plugins/dsh-workbuddy-account/session-account'
-export type WorkBuddySessionAccountUnavailableReason =
-  | 'not-pool-member'
-  | 'unusable'
-  | 'credential-expired'
-  | 'rate-limited'
-  | 'model-busy'
-  | 'out-of-credit'
-  | 'credential-rejected'
-  | 'account-restricted'
-  | 'below-credit-floor'
-  | 'not-found'
-  | 'unavailable'
-  | 'failed'
-
-/** Local availability facts projected into the session account menu. */
-export interface WorkBuddySessionAccountAvailability {
-  available: boolean
-  reason?: WorkBuddySessionAccountUnavailableReason
-  tokenExpiresAtMs: number
-  credits?: number
-  creditsAtMs?: number
-  retryAtMs?: number
-  poolMember: boolean
-  readOnly: boolean
-  readOnlyReason?: 'plugin' | 'desktop' | 'import' | 'unknown'
-}
-/**
- * Private local account-alias endpoint (#541): POST + loopback + session
- * admission. Keys aliases by region + stable account id; never touches the
- * upstream account, credentials, pool order or what the model sees.
- */
-export const ACCOUNT_ALIAS_PATH = '/plugins/dsh-workbuddy-account/account-alias'
 /**
  * Per-account credit balances for one region, read ONLY while the composer
  * panel is open.
@@ -250,12 +217,8 @@ export function oauthActionOf(url: string): WorkBuddyOAuthAction | undefined {
   return value === 'start' || value === 'poll' ? value : undefined
 }
 
-/**
- * The pool batch actions. `remove` is per-account and never batch-wide; the
- * two growth actions are manual equivalents of the opt-in background jobs
- * (issue #286), and `travel` is the CN-only cat-travel button (issue #463).
- */
-export type WorkBuddyPoolAction = 'checkin' | 'test' | 'remove' | 'growth-redeem' | 'growth-activity' | 'travel'
+/** The pool batch actions. `remove` is per-account and never batch-wide; the two growth actions are manual equivalents of the opt-in background jobs (issue #286). */
+export type WorkBuddyPoolAction = 'checkin' | 'test' | 'remove' | 'growth-redeem' | 'growth-activity'
 
 /** Read the pool action off a request URL; unknown/absent means undefined. */
 export function poolActionOf(url: string): WorkBuddyPoolAction | undefined {
@@ -263,7 +226,7 @@ export function poolActionOf(url: string): WorkBuddyPoolAction | undefined {
   if (at === -1) return undefined
   const value = new URLSearchParams(url.slice(at + 1)).get(WORKBUDDY_POOL_ACTION_PARAM)
   return value === 'checkin' || value === 'test' || value === 'remove'
-    || value === 'growth-redeem' || value === 'growth-activity' || value === 'travel' ? value : undefined
+    || value === 'growth-redeem' || value === 'growth-activity' ? value : undefined
 }
 
 /** Query parameter naming ONE pool account a per-row request addresses. */
@@ -897,20 +860,6 @@ export function nextRegionModels(
 }
 
 /**
- * An older card replaces the pool without knowing these two CN switches.
- * Keep only omitted switches, not arbitrary nested keys: an explicit false
- * must win, and owners of maps must still be able to remove entries.
- */
-export function preserveCascadeSwitches(previous: unknown, pool: Record<string, unknown>): Record<string, unknown> {
-  if (!isRecord(previous)) return pool
-  const next = { ...pool }
-  for (const key of ['cascadeGuard', 'autoWaitForReset'] as const) {
-    if (next[key] === undefined && typeof previous[key] === 'boolean') next[key] = previous[key]
-  }
-  return next
-}
-
-/**
  * Build the next `regions` settings value for a POOL-PREFERENCES save.
  *
  * Same reasoning as {@link nextRegionModels}: the pool is one field of a slot
@@ -921,10 +870,9 @@ export function nextRegionPool(
   region: WorkBuddyWebRegion,
   pool: Record<string, unknown>,
 ): Record<string, unknown> {
-  const slot = regionSlotOf(value, region)
   return nextRegionSlots(regionsMapOf(value), region, {
-    ...slot,
-    pool: region === 'cn' ? preserveCascadeSwitches(slot.pool, pool) : pool,
+    ...regionSlotOf(value, region),
+    pool,
   })
 }
 
@@ -1575,10 +1523,6 @@ export interface WorkBuddyWebAccount {
    * The card renders its own placeholder for the empty case.
    */
   accountName: string
-  /** Private local alias, when the user set one. */
-  alias?: string
-  /** 1-based ordinal on the account-management list (not a pool ranking). */
-  ordinal?: number
   domain: string
   source: 'desktop' | 'dsh'
   /** Which session owns this credential; the card's owner tag reads this. */
@@ -1607,10 +1551,6 @@ export interface WorkBuddyWebAccount {
 export interface WorkBuddyWebAccountCredit {
   id: string
   accountName: string
-  /** Private local alias, when the user set one. */
-  alias?: string
-  /** 1-based ordinal on the account-management list (not a pool ranking). */
-  ordinal?: number
   selected: boolean
   credits?: number
   /**
@@ -2307,7 +2247,6 @@ export type WorkBuddyWebProbeOutcome =
    * wait about a minute, or switch to a less busy model.
    */
   | 'model-busy'
-  | 'model-tier'
   | 'out-of-credit'
   | 'credential-rejected'
   | 'policy-rejected'
@@ -2458,10 +2397,6 @@ export interface WorkBuddyWebBenefit {
 export interface WorkBuddyWebPoolAccount {
   accountId: string
   accountName: string
-  /** Private local alias, when the user set one. */
-  alias?: string
-  /** 1-based ordinal on the account-management list (not a pool ranking). */
-  ordinal?: number
   /**
    * Which session owns this row's credential. ABSENT on legacy hosts that do
    * not send it; the card then renders the tag as 未知.
@@ -2713,9 +2648,6 @@ export interface WorkBuddyWebMultiplierRefresh {
 
 export interface WorkBuddyWebPool {
   enabled: boolean
-  /** Saved CN preferences, independent of whether the pool is currently running. */
-  cascadeGuard?: boolean // absent means on
-  autoWaitForReset?: boolean // absent means off
   /** Credit safety line (#376); absent/0 means the feature is off. */
   creditFloor?: number
   /**
@@ -2725,12 +2657,6 @@ export interface WorkBuddyWebPool {
    * button whose only outcome is a refusal.
    */
   checkinSupported: boolean
-  /**
-   * Whether this region offers Buddy cat travel at all (issue #463). Only CN
-   * has the travel module; the card hides the switch and the manual button
-   * when this is not true, and the Host route refuses the action.
-   */
-  travelSupported?: boolean
   /**
    * Whether the user asked the plugin to claim the daily check-in by itself
    * (issue #191). Absent means OFF.
@@ -2744,13 +2670,11 @@ export interface WorkBuddyWebPool {
   growthRedeem?: boolean
   /** Auto-light "active today" via ACP (issue #286). Absent means OFF. */
   growthActivity?: boolean
-  /** Auto-advance domestic Buddy cat travel (issue #463). Absent means OFF. */
-  growthTravel?: boolean
   /**
    * Whether the plugin refreshes this region's logins EARLY while they are close
    * to expiring. Opt-OUT: absent means ON.
    *
-   * A deliberate departure from the opt-in switches above because a pass
+   * A deliberate departure from the three opt-in switches above because a pass
    * with nothing due is a local read: no upstream request, no credit spent, and
    * no change to which account serves a request. The background pass covers
    * every renewable pool member (consumer and enterprise alike); desktop and
@@ -2860,14 +2784,14 @@ export interface WorkBuddyWebPoolCheckinRow {
   accountId: string
   accountName: string
   /**
-   * `'skipped'` means no claim was attempted: the credential is read-only or
-   * upstream reports the activity unsupported. It is NOT a failure.
+   * `'skipped'` means the account has no consumer check-in to claim — an
+   * enterprise member (issue #124). It is NOT a failure: nothing is wrong with
+   * the account, the action simply does not exist for it.
    */
   status: 'claimed' | 'already' | 'failed' | 'skipped'
   credit?: number
   streakDays?: number
   message?: string
-  reason?: 'read-only' | 'unsupported'
 }
 
 /** One account's test row, as the card renders it. */

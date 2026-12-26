@@ -24,7 +24,6 @@
     "src/client",
     "src/dsh-llm-augment.d.ts",
     "tests/pool-render-helpers.tsx",
-    "tests/cascade-ui.spec.tsx",
     "tests/settings-jump.spec.tsx",
     "tests/pool-render.spec.tsx",
     "tests/account-tools-placement.spec.tsx",
@@ -100,9 +99,8 @@
     "tests/issue371-restore-default-models.spec.tsx",
     "tests/workbuddy-turn-footer.spec.tsx",
     "tests/issue377-diag-empty-selection.spec.tsx",
-"tests/ledger-panel-url.spec.tsx",
-"tests/transfer-full-ui.spec.tsx",
-"tests/pool-log-merge.spec.tsx",
-"tests/issue537-readonly-probe-copy.spec.tsx",
-"tests/account-alias-ui.spec.tsx"
-  ]}
+    "tests/ledger-panel-url.spec.tsx",
+    "tests/transfer-full-ui.spec.tsx",
+    "tests/pool-log-merge.spec.tsx"
+  ]
+}

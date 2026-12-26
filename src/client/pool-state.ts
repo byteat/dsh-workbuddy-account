@@ -111,13 +111,18 @@ export interface GhostMember {
    * What to call it on screen.
    *
    * A measured name when one exists (see `WorkBuddyPoolProbe.accountName`),
-   * otherwise the caller's unnamed label — NEVER the internal account id.
-   * An id is not a human-readable label (#541).
+   * otherwise a short id prefix — never a blank. The prefix is a poor label but
+   * an honest one, and it is still enough to tell two ghosts apart; inventing
+   * something friendlier (a position, an index) would point the user at the
+   * wrong account.
    */
   label: string
-  /** True when {@link label} is a measured name rather than the unnamed fallback. */
+  /** True when {@link label} is a name rather than an id prefix. */
   named: boolean
 }
+
+/** How many characters of an id are shown when no name was ever measured. */
+const GHOST_ID_PREFIX = 8
 
 /**
  * Label saved member ids that resolve to no local sign-in (issue #60).
@@ -135,17 +140,13 @@ export function ghostMembers(
   draftMembers: readonly string[],
   listedIds: ReadonlySet<string>,
   names: Readonly<Record<string, string | undefined>> = {},
-  unnamedLabel = '…',
 ): GhostMember[] {
-  let unnamedIndex = 0
   return ghostMemberIds(draftMembers, listedIds).map((id) => {
     const measured = names[id]
     const named = typeof measured === 'string' && measured !== ''
-    if (!named) unnamedIndex += 1
     return {
       id,
-      // Keep multiple nameless ghosts distinguishable without exposing an id.
-      label: named ? measured : unnamedIndex === 1 ? unnamedLabel : `${unnamedLabel} ${unnamedIndex}`,
+      label: named ? measured : `${id.slice(0, GHOST_ID_PREFIX)}…`,
       named,
     }
   })
@@ -217,7 +218,6 @@ export function poolErrorText(
     case 'no-free-model': return t('row.poolErrNoFreeModel')
     case 'target-model-stale': return t('row.poolErrStaleModel')
     case 'checkin-unsupported': return t('row.poolErrNoCheckin')
-    case 'travel-unsupported': return t('row.poolErrTravelUnsupported')
     case 'pool-unavailable': return t('row.poolErrUnavailable')
     case 'pool-failed': return t('row.poolErrFailed', { message: detail ?? '' })
     default: return undefined

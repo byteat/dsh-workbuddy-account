@@ -26,17 +26,14 @@ import { preferredAccountName, workbuddyAccountId } from './auth.ts'
 import type { WorkBuddyCatalog } from './catalog.ts'
 import type { WorkBuddyRefusalReport } from './off-thinking.ts'
 import { usageOfChunk } from './body-report.ts'
-import { accountSessionId, recordWorkBuddyCooldown, recordWorkBuddyCredit, WORKBUDDY_CREDIT_HEADER } from './turn-credit-capture.ts'
+import { recordWorkBuddyCredit, WORKBUDDY_CREDIT_HEADER } from './turn-credit-capture.ts'
 import type { WorkBuddyStreamSummary, WorkBuddyUsageCounts } from './body-report.ts'
 import { hostIsLoopback, originIsLoopback } from './loopback.ts'
 import { DsmlStreamBuffer } from './dsml-recovery.ts'
 import type { BufferOutcome, RecoveredToolCall, RecoveryGate } from './dsml-recovery.ts'
 import { parseQueueAnswer, queueNoticeText } from './queue.ts'
 import { parseUpstreamResetAt } from './probe.ts'
-import type { CascadeGuard } from './cascade-guard.ts'
-import { pauseMessage, rateResetAt, type CascadePause } from './cascade-policy.ts'
 import {
-  businessCodeOf,
   declaredTools,
   prepareChatBody,
   modelIdOfBody,
@@ -46,8 +43,6 @@ import {
   isConversationIdGateBody,
   isContextTooLongBody,
   isBodyOversizeRefusal,
-  isLocalBodyOversizeRefusal,
-  isLocalContextPricedRefusal,
   BODY_OVERSIZE_MARKER,
   isToolSchemaRejectBody,
   toolSchemaRejectAdvice,
@@ -104,7 +99,6 @@ export interface WorkBuddyShim {
  */
 export type WorkBuddyFailoverAccount = (
   triedAccountIds: readonly string[],
-  modelId?: string,
 ) => Promise<WorkBuddyCredential | undefined>
 
 /**
@@ -223,14 +217,7 @@ export interface WorkBuddyShimOptions {
    * The optional signal releases a request waiting for pool recovery on client
    * disconnect. Absent means the store's own selection always serves.
    */
-  prepareAccount?: (signal?: AbortSignal, modelId?: string) => Promise<void | number>
-  onSessionServed?: (session: string, account: string) => void | Promise<void>
-  /** Explicit session routes return a request-owned credential, never a store override. */
-  sessionRoute?: (id: string, model: string | undefined, signal: AbortSignal) => Promise<
-    { credential: WorkBuddyCredential; confirm(id: string): Promise<void> } | number | null | undefined>
-  /** CN only. Absent for legacy pools; a blocked request never enters the failover loop. */
-  cascadeGuard?: () => Pick<CascadeGuard, 'check' | 'enter' | 'limit' | 'finish'> | undefined
-  cascadeRetryAt?: (modelId: string) => Promise<number | undefined>
+  prepareAccount?: (signal?: AbortSignal) => Promise<void>
   /**
    * Called for every attempt that failed upstream, before the next one is tried.
    *
@@ -247,7 +234,6 @@ export interface WorkBuddyShimOptions {
     status: number
     kind: UpstreamErrorKind
     message: string
-    retryAtMs?: number
     /**
      * The model that request asked for (issue #61).
      *
@@ -291,7 +277,7 @@ export interface WorkBuddyShimOptions {
    *
    * Fired without awaiting, and never allowed to fail the request.
    */
-  onUpstreamUsage?: (usage: WorkBuddyUsageCounts, accountId?: string) => void
+  onUpstreamUsage?: (usage: WorkBuddyUsageCounts) => void
   /**
    * Called once when a response stream finishes, with counts of reasoning fields
    * observed in the upstream SSE frames (#392). Zero frames means the upstream
@@ -349,7 +335,6 @@ const KIND_STATUS: Readonly<Record<UpstreamErrorKind, number>> = {
   // distinction lives in `code`/`type`, not in a relabelled status. See
   // KIND_HOST_CODE for why the host must not read this as an account limit.
   model_busy: 429,
-  model_tier: 400,
   session_dead: 401,
   policy_reject: 403,
   account_restricted: 403,
@@ -491,16 +476,6 @@ function writeJson(
     ...headers,
   })
   res.end(payload)
-}
-
-/** Keep account deadlines separate from the model-wide backoff. */
-function writeCascadePause(req: IncomingMessage, res: ServerResponse, pause: CascadePause): void {
-  const seconds = Math.max(1, Math.ceil((pause.until - Date.now()) / 1000))
-  recordWorkBuddyCooldown(req.headers[WORKBUDDY_CREDIT_HEADER], seconds * 1000)
-  writeOpenAIError(res, 429, 'soft_rate', pauseMessage(pause), undefined, {
-    'x-should-retry': 'false',
-    'retry-after': String(seconds),
-  })
 }
 
 /**
@@ -646,17 +621,7 @@ function readBody(req: IncomingMessage): Promise<Buffer> {
  *      half-frame left in `carry` when the upstream dies — is normalized in
  *      {@link consume}.
  */
-/** True for DOMException / Error objects whose `name` is `AbortError`. */
-function isAbortErrorName(error: unknown): boolean {
-  return typeof error === 'object' && error !== null
-    && (error as { name?: unknown }).name === 'AbortError'
-}
-
-/**
- * SSE framing + DSML recovery writer. Exported so the abort-vs-upstream-error
- * distinction (issue #523) can be tested directly without a socket.
- */
-export class RecoveryStream {
+class RecoveryStream {
   private carry = ''
   private readonly decoder = new TextDecoder('utf-8')
   /** Frames received after the hold began, in arrival order. */
@@ -730,14 +695,6 @@ export class RecoveryStream {
     private readonly onUsage?: (usage: WorkBuddyUsageCounts) => void,
     private readonly onStreamSummary?: (summary: WorkBuddyStreamSummary) => void,
     private readonly onCredit?: (credit: number) => void,
-    /**
-     * True when the CLIENT has gone away and aborted the upstream request
-     * (`res.on('close')` -> `controller.abort()`). A normal client disconnect
-     * makes `Readable.fromWeb(upstream.body)` reject with AbortError; that is
-     * not an upstream failure and must not be logged as a WARN on every turn
-     * (issue #523).
-     */
-    private readonly aborted?: () => boolean,
   ) {
     this.buffer = gate === undefined ? undefined : new DsmlStreamBuffer(gate)
     this.notice = notice
@@ -819,10 +776,6 @@ export class RecoveryStream {
     this.sawResidue ||= seen
   }
 
-  /** A partial reply may have visible content, but cannot promote a replacement account. */
-  private broken = false
-  get completed(): boolean { return !this.broken && this.delivered }
-
   /** Drain one upstream body into the client. */
   async consume(body: ReadableStream<Uint8Array> | null): Promise<void> {
     if (body === null) return
@@ -832,19 +785,8 @@ export class RecoveryStream {
         this.push(this.decoder.decode(chunk as Buffer, { stream: true }))
       }
     } catch (error: unknown) {
-      this.broken = true
       // The old pass-through logged the same way and let the response end with
       // a synthesized terminator; that behaviour is preserved by `finish()`.
-      //
-      // Issue #523: `res.on('close')` aborts the upstream controller when the
-      // client disconnects normally (including the host closing its own
-      // loopback response after a completed SSE stream). That surfaces here as
-      // `DOMException [AbortError]`, which was logged as a WARN on EVERY model
-      // request. When the abort was requested by the client, there is nobody to
-      // warn and nothing upstream broke — stay quiet. A genuine mid-flight
-      // upstream error while the client is still connected still warns.
-      const clientAborted = this.aborted?.() === true
-      if (clientAborted && isAbortErrorName(error)) return
       this.logger?.warn('dsh-workbuddy-account: upstream stream failed mid-flight', error)
     }
     const tail = this.carry
@@ -1362,8 +1304,6 @@ function failoverReasonText(failure: WorkBuddyChatResult): string {
       // text feeds only ever appears when the plugin DID switch accounts — which
       // it no longer does for this kind.
       return '该模型当前繁忙（不是账号问题）'
-    case 'model_tier':
-      return '账号套餐不含该模型（不是 API 密钥无效）'
     case 'session_dead':
       return '登录已失效'
     case 'policy_reject':
@@ -1993,7 +1933,7 @@ export function createWorkBuddyShim(options: WorkBuddyShimOptions): WorkBuddyShi
     // `model_not_found` joins them for the same reason as `model_busy`: every
     // account asks for the SAME retired model id and gets the same 11102, so
     // rotating only spends one real request per account to learn nothing (#379).
-    return kind !== 'client' && kind !== 'model_busy' && kind !== 'model_tier' && kind !== 'channel_reject'
+    return kind !== 'client' && kind !== 'model_busy' && kind !== 'channel_reject'
       && kind !== 'model_queue' && kind !== 'gateway_auth' && kind !== 'model_not_found'
   }
 
@@ -2015,40 +1955,18 @@ export function createWorkBuddyShim(options: WorkBuddyShimOptions): WorkBuddyShi
     // nothing.
     res.on('close', () => controller.abort())
 
-    const raw = (await readBody(req)).toString('utf8')
-    const prepared = rewriteSessionTitleModel(prepareChatBody(raw, {
-      keepPromptLast: keepPromptLastEnabled,
-      extraInjectedPrefixes,
-    }), sessionTitleOptions)
-    // The model this request is about, read from the body that goes upstream
-    // (issue #61). Read ONCE, so every attempt — the first and each failover
-    // retry — is remembered against the same model.
-    const requestModelId = modelIdOfBody(prepared)
-    const guard = requestModelId ? options.cascadeGuard?.() : undefined
-    const hold = requestModelId && guard ? await guard.check(requestModelId) : undefined
-    const retryAt = async (until: number) => {
-      const earliest = requestModelId ? await options.cascadeRetryAt?.(requestModelId).catch(() => undefined) : undefined
-      return Math.max(until, earliest ?? 0)
-    }
-    if (hold !== undefined) return writeCascadePause(req, res, { until: await retryAt(hold) })
-    // A deadline is a routing decision, not a selection error. Never fall back
-    // to the saved credential when every candidate is known to be cooling.
-    const session = accountSessionId(req.headers[WORKBUDDY_CREDIT_HEADER])
-    const route = session && options.sessionRoute
-      ? await options.sessionRoute(session, requestModelId, controller.signal).catch(() => null)
-      : undefined
-    if (controller.signal.aborted) return
-    if (route === null) return writeOpenAIError(res, 403, 'account_unavailable', 'WorkBuddy session account unavailable; check the account or pool.')
-    if (typeof route === 'number') return writeCascadePause(req, res, { until: route })
-    const until = route ? undefined : await prepareAccount?.(controller.signal, requestModelId).catch(error => {
+    // Let the plugin point the store at whoever the pool's ranking picks for
+    // this request BEFORE resolving. Failure is not fatal: the request then goes
+    // to whatever the store already had, which is the user's own account — the
+    // same behaviour as a plugin with no pool at all.
+    await prepareAccount?.(controller.signal).catch(error => {
       logger?.warn('dsh-workbuddy-account: pool account selection failed', error)
     })
     if (controller.signal.aborted) return
-    if (typeof until === 'number') return writeCascadePause(req, res, { until })
 
     let credential: WorkBuddyCredential
     try {
-      credential = route?.credential ?? await store.resolve()
+      credential = await store.resolve()
     } catch (error: unknown) {
       writeOpenAIError(res, 401, 'not_signed_in', String(error))
       return
@@ -2059,7 +1977,15 @@ export function createWorkBuddyShim(options: WorkBuddyShimOptions): WorkBuddyShi
     // ladder, and account failover) so the same logical request keeps one
     // conversation id no matter which rung answers it.
     const sessionConversationId = readSessionConversationId(req)
-
+    const raw = (await readBody(req)).toString('utf8')
+    const prepared = rewriteSessionTitleModel(prepareChatBody(raw, {
+      keepPromptLast: keepPromptLastEnabled,
+      extraInjectedPrefixes,
+    }), sessionTitleOptions)
+    // The model this request is about, read from the body that goes upstream
+    // (issue #61). Read ONCE, so every attempt — the first and each failover
+    // retry — is remembered against the same model.
+    const requestModelId = modelIdOfBody(prepared)
     // Issue #330: tell the plugin which model the user is actually on, so the
     // availability probe tests THAT one instead of a separate saved preference.
     // Undefined means the body carried no usable id; the probe then falls back
@@ -2072,8 +1998,8 @@ export function createWorkBuddyShim(options: WorkBuddyShimOptions): WorkBuddyShi
         logger?.warn('dsh-workbuddy-account: request-model report failed', error)
       }
     }
-    // Only eligible failures may replay the prepared body. A confirmed 6004
-    // under the CN guard ends this request, regardless of other candidates.
+    // Retry the SAME prepared body against the pool's other usable accounts,
+    // in the plugin's order, until one serves it or none is left.
     //
     // Only failures raised BEFORE the stream starts reach this loop: `!ok`
     // means the upstream answered non-2xx, so not one byte has been written to
@@ -2081,7 +2007,8 @@ export function createWorkBuddyShim(options: WorkBuddyShimOptions): WorkBuddyShi
     // that dies MID-flight (the `body.on('error')` path below) is deliberately
     // not retried — the client already received a partial answer, and
     // replaying it would duplicate output the model may already have acted on.
-    // Session routing and legacy resolution both use the store refresh pipeline.
+    // The first attempt always uses the store's own resolution, so a token
+    // refresh still happens exactly once, before any retry.
     /**
      * The body to send FIRST, which is the perturbed form once this process has
      * proven the gateway demands it, or when the user selected `always`.
@@ -2118,37 +2045,7 @@ export function createWorkBuddyShim(options: WorkBuddyShimOptions): WorkBuddyShi
         logger?.warn('dsh-workbuddy-account: body report failed', error)
       }
     }
-    // All attempts (including deferred stream recovery) go through the same gate.
-    // A blocked send is NOT a measurement of the account we would have used.
-    let pause: CascadePause | undefined
-    const sendChat = async (target: WorkBuddyCredential, body: string): Promise<WorkBuddyChatResult> => {
-      const signal = controller.signal
-      if (!guard || !requestModelId) return client.chatStream(target, body, signal, sessionConversationId)
-      const id = workbuddyAccountId(target)
-      const ticket = await guard.enter(requestModelId, id)
-      if ('until' in ticket) {
-        pause = { until: ticket.until }
-        return { ok: false, kind: 'soft_rate', status: 429, message: '' }
-      }
-      let success = false
-      let stopRenewing: (() => void) | undefined
-      try {
-        if (signal.aborted) return { ok: false, kind: 'server', status: 0, message: 'cancelled before send' }
-        if (ticket.lease) stopRenewing = ticket.keepAlive(signal)
-        const reply = await client.chatStream(target, body, signal, sessionConversationId)
-        success = reply.ok && !signal.aborted
-        if (!reply.ok && reply.kind === 'soft_rate' && businessCodeOf(reply.message) === 6004) {
-          const accountReset = rateResetAt(reply.message, reply.retryAfter, Date.now())
-          const until = await guard.limit(requestModelId, id, accountReset, 'chat')
-          pause = { until, accountReset }
-        }
-        return reply
-      } finally {
-        stopRenewing?.()
-        if (ticket.lease) await guard.finish(requestModelId, ticket.lease, success)
-      }
-    }
-    let result = await sendChat(credential, preferred)
+    let result = await client.chatStream(credential, preferred, controller.signal, sessionConversationId)
     // A refused system-forced body means the rule changed under us: clear the
     // learned rung and re-send the PLAIN form so the ladder can rediscover what
     // works. Without this a withdrawn rule could leave the plugin stuck
@@ -2343,7 +2240,7 @@ export function createWorkBuddyShim(options: WorkBuddyShimOptions): WorkBuddyShi
      */
     const failures: Array<{ accountId: string, failure: WorkBuddyChatResult }> = []
     const recordAttempt = (credential: WorkBuddyCredential, failure: WorkBuddyChatResult): void => {
-      if (failure.ok || (pause && pause.accountReset === undefined)) return
+      if (failure.ok) return
       failures.push({ accountId: workbuddyAccountId(credential), failure })
     }
     const reportFailures = (): void => {
@@ -2374,8 +2271,6 @@ export function createWorkBuddyShim(options: WorkBuddyShimOptions): WorkBuddyShi
             status: entry.failure.status,
             kind: entry.failure.kind,
             message: entry.failure.message,
-            ...pause?.accountReset !== undefined && businessCodeOf(entry.failure.message) === 6004
-              ? { retryAtMs: pause.accountReset } : {},
             ...requestModelId === undefined ? {} : { modelId: requestModelId },
           })
         } catch (error: unknown) {
@@ -2385,12 +2280,12 @@ export function createWorkBuddyShim(options: WorkBuddyShimOptions): WorkBuddyShi
       }
     }
 
-    while (!pause && !result.ok && isFailoverWorthy(result.kind) && failoverAccount !== undefined) {
+    while (!result.ok && isFailoverWorthy(result.kind) && failoverAccount !== undefined) {
       // A client that hung up is not waiting for a better account.
       if (controller.signal.aborted) break
       recordAttempt(credential, result)
       triedAccountIds.push(workbuddyAccountId(credential))
-      const next = await failoverAccount(triedAccountIds, requestModelId).catch(() => undefined)
+      const next = await failoverAccount(triedAccountIds).catch(() => undefined)
       if (next === undefined) break
       // The policy is expected to skip what was already tried, and the shim does
       // not rely on it: a candidate that repeats one of them would re-send the
@@ -2427,7 +2322,7 @@ export function createWorkBuddyShim(options: WorkBuddyShimOptions): WorkBuddyShi
       // learned perturbation (or `always`) was in force, the first account's
       // attempt already used it; re-sending the unperturbed bytes here would
       // knowingly walk into the gate the plugin already knows is closed.
-      result = await sendChat(credential, preferred)
+      result = await client.chatStream(credential, preferred, controller.signal, sessionConversationId)
       attemptCount += 1
     }
     // ISSUE #302 / #307: failover can END on a channel_reject even though it
@@ -2454,9 +2349,6 @@ export function createWorkBuddyShim(options: WorkBuddyShimOptions): WorkBuddyShi
       recordAttempt(credential, result)
     }
     reportFailures()
-    if (pause) {
-      return writeCascadePause(req, res, { ...pause, until: await retryAt(pause.until) })
-    }
 
     if (!result.ok) {
       // Say how many accounts were tried when more than one was: without it, a
@@ -2495,19 +2387,11 @@ export function createWorkBuddyShim(options: WorkBuddyShimOptions): WorkBuddyShi
         : rawShortfall
       const why = shortfall === undefined ? '' : `：${shortfall.message}`
       const transientPoolFailure = shortfall?.transient === true && result.kind === 'hard_credit'
-      const transportFailure = result.status === 0 && /transport error:.*fetch failed/iu.test(result.message)
-      const localOversize = isLocalBodyOversizeRefusal(result.message)
-      const localContextPriced = isLocalContextPricedRefusal(result.message)
-      const bodyOversize = isBodyOversizeRefusal(result.message)
       const responseKind = transientPoolFailure ? 'server' : result.kind
       const responseStatus = transientPoolFailure ? 502 : KIND_STATUS[result.kind]
       const failureHeadline = transientPoolFailure
         ? `池内账号暂时不可用，请稍后重试（最后尝试账号返回 ${hostErrorCode(result.kind) ?? result.kind}）`
-        : localOversize
-          ? '本地网关在发往 WorkBuddy 前按字节上限拒绝（不是 WorkBuddy 上游错误）'
-          : localContextPriced
-            ? '本地网关在发往 WorkBuddy 前按保守文本计价拒绝（不是 WorkBuddy 上游错误）'
-            : failoverReasonText(result)
+        : failoverReasonText(result)
       // Emit what the reply is about to say BEFORE the branches, so the model
       // card can show "this model was refused on `off`" even when the caller
       // (compaction, for one) swallows the reply text (issue #83).
@@ -2769,13 +2653,8 @@ export function createWorkBuddyShim(options: WorkBuddyShimOptions): WorkBuddyShi
       // so the advice must not imply an account problem at all: the same request
       // is refused by every account, and the fix is in the request or the model.
       // The pool sentence is emitted only when a search really produced a verdict.
-      const advice = localContextPriced
-        // This is a LOCAL gateway refusal, not a WorkBuddy parameter rejection.
-        // Skipping the generic client advice prevents the final message from
-        // claiming "该请求被上游按参数拒绝" while the headline says "不是 WorkBuddy 上游错误".
-        ? ''
-        : refusedTier !== undefined
-          ? '这不是账号或网络问题：该模型实测拒绝「off」推理档位，请到模型卡片里取消该行的「可关闭思考」勾选后重试'
+      const advice = refusedTier !== undefined
+        ? '这不是账号或网络问题：该模型实测拒绝「off」推理档位，请到模型卡片里取消该行的「可关闭思考」勾选后重试'
         : toolSchemaRefused
           // The upstream's own tips ("请新建任务，或换个模型") are REPLACED for
           // this family: they send the reader to two remedies that cannot work,
@@ -2795,12 +2674,7 @@ export function createWorkBuddyShim(options: WorkBuddyShimOptions): WorkBuddyShi
                 // text that does not exist (caught by this file's own test).
                 ? '这是一次边缘拒绝，插件无法据此判定账号或参数有问题'
                 : '这是一次边缘拒绝，插件无法据此判定账号或参数有问题；请把上面「凭据来源」那行连同本段一起反馈')
-              : transportFailure
-                // A connect/DNS/TLS timeout says nothing about this account's
-                // quota. The old sentence sent users to wait for a balance
-                // reset that does not exist (issue #543).
-                ? '这是网络连接失败，不是账号额度问题；请检查网络、代理或 DNS，稍后重试'
-                : shortfall === undefined
+              : shortfall === undefined
               ? ''
               : '建议换一个模型继续，或稍后等待该账号的额度恢复'
       // `displayTips` and most `msg` bodies already end in a full stop, so gluing
@@ -2830,22 +2704,13 @@ export function createWorkBuddyShim(options: WorkBuddyShimOptions): WorkBuddyShi
       // The upstream's own sentence is still the receipt right after it (see
       // `receipt` above), so nothing is rewritten or disguised: the marker is an
       // ADDITIONAL clause, and the real cause stays readable.
+      const bodyOversize = isBodyOversizeRefusal(result.message)
       const overflow = isContextTooLongBody(result.message)
         ? `${CONTEXT_OVERFLOW_MARKER}。`
         : bodyOversize
           ? `${BODY_OVERSIZE_MARKER}。`
           : ''
-      const oversizeAdvice = localOversize
-        ? '。请求未到达 WorkBuddy；可把 `imageRequestBudgetMiB` 设为 5 后重试，或新开会话继续'
-        : localContextPriced
-          ? '请求未到达 WorkBuddy；请压缩或精简历史正文、修正宿主声明的模型窗口后重启，或新开会话继续（调整 `imageRequestBudgetMiB` 对本类拒绝无效）。pi-ai 当前不把这类 priced-over 文案识别为上下文溢出，宿主不会自动折叠历史'
-          : ''
-      // The local conservative-token refusal owns its FULL wording: no
-      // "workbuddy 上游失败：" wrapper, no generic client parameter advice, and
-      // no false promise of host-side compaction rescue.
-      const body = localContextPriced
-        ? oversizeAdvice
-        : `${overflow}${advice === '' ? receipt : `${receipt.replace(/[。.]$/u, '')}。${advice}`}${oversizeAdvice}`
+      const body = `${overflow}${advice === '' ? receipt : `${receipt.replace(/[。.]$/u, '')}。${advice}`}`
       // ISSUE #316: which credential this request used. Only for kinds where the
       // question "was it this file or another copy of the same account" is live —
       // a `gateway_auth` edge refusal, and a credential rejection. Adding it to
@@ -2858,9 +2723,7 @@ export function createWorkBuddyShim(options: WorkBuddyShimOptions): WorkBuddyShi
         res,
         responseStatus,
         responseKind,
-        localContextPriced
-          ? `${failureHeadline}（http ${result.status}）${note}${why}${stamp}。${body}${provenance}`
-          : `workbuddy 上游失败：${failureHeadline}（http ${result.status}）${note}${why}${stamp}。${body}${provenance}`,
+        `workbuddy 上游失败：${failureHeadline}（http ${result.status}）${note}${why}${stamp}。${body}${provenance}`,
         hostErrorCode(responseKind),
         result.kind === 'soft_rate' ? softRateErrorHeaders(result.message) : undefined,
       )
@@ -2907,18 +2770,7 @@ export function createWorkBuddyShim(options: WorkBuddyShimOptions): WorkBuddyShi
     // upstream headers and never forwards the loopback request headers.
     const creditRequest = req.headers[WORKBUDDY_CREDIT_HEADER]
     const onCredit = creditRequest === undefined ? undefined : (credit: number) => recordWorkBuddyCredit(creditRequest, credit)
-    const confirm = async (target: WorkBuddyCredential) => {
-      if (controller.signal.aborted) return
-      const actual = workbuddyAccountId(target)
-      try {
-        if (session) await options.onSessionServed?.(session, actual)
-        await route?.confirm(actual)
-      } catch {
-        logger?.warn('dsh-workbuddy-account: could not persist session affinity')
-      }
-    }
-    const usage = (counts: WorkBuddyUsageCounts) => onUpstreamUsage?.(counts, workbuddyAccountId(credential))
-    const writer = new RecoveryStream(res, gate, logger, notice, onUpstreamUsage && usage, onStreamSummary, onCredit, () => controller.signal.aborted)
+    const writer = new RecoveryStream(res, gate, logger, notice, onUpstreamUsage, onStreamSummary, onCredit)
     await writer.consume(result.response.body)
 
     // The one outcome that can only be recognised AFTER the stream: the turn
@@ -2931,23 +2783,22 @@ export function createWorkBuddyShim(options: WorkBuddyShimOptions): WorkBuddyShi
       const retryTried = [...triedAccountIds, workbuddyAccountId(credential)]
       let retryCredential = credential
       for (;;) {
-        const attempt = await sendChat(retryCredential, prepared)
+        const attempt = await client.chatStream(retryCredential, prepared, controller.signal, sessionConversationId)
         if (attempt.ok) {
           // The first attempt's held bytes are dropped, not shown: showing them
           // and then the retry would be the two-answers-spliced-together failure
           // the failover loop refuses to risk.
           writer.discard()
-          const retried = new RecoveryStream(res, gate, logger, undefined, undefined, onStreamSummary, onCredit, () => controller.signal.aborted)
+          const retried = new RecoveryStream(res, gate, logger, undefined, undefined, onStreamSummary, onCredit)
           await retried.consume(attempt.response.body)
-          if (retried.completed) await confirm(retryCredential)
           retried.finish()
           reportFailures()
           return
         }
         recordAttempt(retryCredential, attempt)
-        if (pause || !isFailoverWorthy(attempt.kind) || failoverAccount === undefined) break
+        if (!isFailoverWorthy(attempt.kind) || failoverAccount === undefined) break
         if (controller.signal.aborted) break
-        const next = await failoverAccount(retryTried, requestModelId).catch(() => undefined)
+        const next = await failoverAccount(retryTried).catch(() => undefined)
         if (next === undefined) break
         if (retryTried.includes(workbuddyAccountId(next))) break
         retryTried.push(workbuddyAccountId(next))
@@ -2958,7 +2809,6 @@ export function createWorkBuddyShim(options: WorkBuddyShimOptions): WorkBuddyShi
       logger?.warn('dsh-workbuddy-account: markup-only retry did not start; showing the original text')
     }
 
-    if (writer.completed) await confirm(credential)
     writer.finish()
     reportFailures()
   }

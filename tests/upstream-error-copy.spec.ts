@@ -21,12 +21,12 @@
  * `parseUpstreamErrorDetail` so parsing and rendering are covered together — a
  * fixture that hand-built `detail` could pass while parsing stayed broken.
  */
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 import { WorkBuddyCatalog } from '../src/catalog.ts'
 import { createWorkBuddyShim } from '../src/shim.ts'
 import type { WorkBuddyShim } from '../src/shim.ts'
 import type { WorkBuddyCredential } from '../src/auth.ts'
-import { classifyUpstreamError, isLocalBodyOversizeRefusal, isLocalContextPricedRefusal, parseUpstreamErrorDetail } from '../src/upstream.ts'
+import { parseUpstreamErrorDetail } from '../src/upstream.ts'
 import type { WorkBuddyChatResult, WorkBuddyUpstreamClient } from '../src/upstream.ts'
 
 let shim: WorkBuddyShim | undefined
@@ -60,7 +60,7 @@ const PARAMS_REJECTED_BODY = '{"code":11133,"msg":"the request parameters were r
 /** A failed upstream body as the client would classify it, with detail parsed for real. */
 function failure(
   status: number,
-  kind: 'client' | 'soft_rate' | 'policy_reject' | 'model_busy' | 'model_tier' | 'hard_credit' | 'server' | 'not_found' | 'session_dead',
+  kind: 'client' | 'soft_rate' | 'policy_reject' | 'model_busy' | 'hard_credit' | 'server' | 'not_found' | 'session_dead',
   body: string,
 ): WorkBuddyChatResult {
   return { ok: false, status, kind, message: body, detail: parseUpstreamErrorDetail(body) }
@@ -277,31 +277,6 @@ describe('issue #78: a parameter rejection must not read as an exhausted pool', 
   })
 })
 
-describe('issue #503: 11158 is a model entitlement failure, not an API-key failure', () => {
-  const body = '{"code":11158,"msg":"model not included in this account plan","requestId":"req-11158"}'
-
-  it('classifies by business code across statuses without matching a request id', () => {
-    expect(classifyUpstreamError(400, body)).toBe('model_tier')
-    expect(classifyUpstreamError(200, body)).toBe('model_tier')
-    expect(classifyUpstreamError(400, '{"requestId":"11158"}')).not.toBe('model_tier')
-  })
-
-  it('renders an actionable 400 and never fails over or blames the credential', async () => {
-    let failovers = 0
-    shim = mount({
-      result: failure(400, 'model_tier', body),
-      failover: async () => { failovers += 1; return undefined },
-    })
-    await shim.ready
-    const { status, message, type } = await messageOf(shim)
-    expect(status).toBe(400)
-    expect(type).toBe('model_tier')
-    expect(message).toContain('账号套餐不含该模型')
-    expect(message).toContain('不是 API 密钥无效')
-    expect(failovers).toBe(0)
-  })
-})
-
 describe('issue #78: displayTips is parsed as data', () => {
   // Parsing is tested separately from rendering because the two can regress
   // independently: a caller that ignores `tips` would leave these green, and a
@@ -515,94 +490,5 @@ describe('issue #258: a body-size refusal is marked as recoverable overflow', ()
 
     const { message } = await messageOf(shim)
     expect(message).not.toContain('prompt is too long')
-  })
-})
-
-describe('issue #498: a local byte-gate refusal must not blame the WorkBuddy upstream', () => {
-  it('names the local gate and gives the image-budget/new-session recovery path', async () => {
-    const body = 'prompt is too long (request body exceeded the local byte limit). '
-      + 'billion-context refused this request locally: it is not attributed to a bili-managed session '
-      + 'and its body (10,015,717 B) is larger than the silent-direct byte ceiling (8,388,608 B)'
-    shim = mount({ result: failure(400, 'client', body) })
-    await shim.ready
-    const { status, message } = await messageOf(shim)
-    expect(status).toBe(400)
-    expect(message).toContain('本地网关在发往 WorkBuddy 前按字节上限拒绝')
-    expect(message).toContain('请求未到达 WorkBuddy')
-    expect(message).toContain('imageRequestBudgetMiB')
-    expect(message).toContain('新开会话')
-    expect(message).toContain('prompt is too long')
-  })
-
-  it('does not attribute a generic upstream byte limit to a local gateway', async () => {
-    const body = 'request body limit exceeded: serialized body exceeded its byte ceiling'
-    shim = mount({ result: failure(400, 'client', body) })
-    await shim.ready
-    const { message } = await messageOf(shim)
-    expect(message).not.toContain('本地网关')
-    expect(message).not.toContain('请求未到达 WorkBuddy')
-    expect(message).toContain('prompt is too long')
-  })
-})
-
-describe('issue #519: local conservative-token refusal owns its full wording', () => {
-  const BILI_TOKEN_PRICED = JSON.stringify({
-    error: {
-      type: 'server_error',
-      code: 'bili_gate_oversize_refusal_unattributed',
-      message: "billion-context refused this request locally: it is not attributed to any bili-managed session, and its core text is priced over the model's context window (conservative text pricing — every declared byte of prompt mass counts as text) — sending it directly to the provider can only be rejected (every retry re-sends the same oversized history). If the model's real window is larger than the client host declared, fix the host's model declaration and restart. Otherwise, route the conversation through a bili-managed session so it can be compressed, or trim/remove the oversized content, or start a fresh session.",
-      retryable: false,
-    },
-  }, null, 2)
-
-  it('names the local gateway with non-contradictory copy and no failover', async () => {
-    let calls = 0
-    const result = failure(422, 'client', BILI_TOKEN_PRICED)
-    const client = { chatStream: async () => { calls += 1; return result } } as unknown as WorkBuddyUpstreamClient
-    const failover = vi.fn(async () => undefined)
-    shim = createWorkBuddyShim({ store, client, catalog: new WorkBuddyCatalog(), failoverAccount: failover })
-    await shim.ready
-    const { status, message, type } = await messageOf(shim)
-    expect(status).toBe(400)
-    expect(type).toBe('client')
-    expect(calls).toBe(1)
-    expect(failover).not.toHaveBeenCalled()
-    expect(message).toContain('本地网关在发往 WorkBuddy 前按保守文本计价拒绝')
-    expect(message).toContain('请求未到达 WorkBuddy')
-    expect(message).toContain('新开会话')
-    expect(message).toContain('imageRequestBudgetMiB')
-    expect(message).toContain('对本类拒绝无效')
-    // The old generic upstream attribution must be completely gone.
-    expect(message).not.toContain('workbuddy 上游失败')
-    expect(message).not.toContain('该请求被上游按参数拒绝')
-    expect(message).not.toContain('prompt is too long')
-    // No account switch or retry can change this request's local size verdict.
-    expect(message).not.toContain('换账号')
-    expect(message).not.toContain('重试')
-    expect(message).toContain('宿主不会自动折叠历史')
-  })
-
-  it.each([
-    ['pretty JSON', BILI_TOKEN_PRICED],
-    ['compact JSON', '{"error":{"code":"bili_gate_oversize_refusal_unattributed"}}'],
-    ['spaced JSON', '{"error": { "code" : "bili_gate_oversize_refusal_unattributed" }}'],
-    ['single-quoted JSON-like text', "{'code': 'bili_gate_oversize_refusal_unattributed'}"],
-  ])('reads the exact code from %s', (_name, body) => {
-    expect(isLocalContextPricedRefusal(body)).toBe(true)
-  })
-
-  it.each([
-    ['the byte-refusal sibling code', '{"code":"bili_gate_oversize_refusal_unattributed_bytes"}'],
-    ['an unrelated root field', '{"metadata":{"code":"bili_gate_oversize_refusal_unattributed"}}'],
-    ['an unrelated nested field', '{"error":{"metadata":{"code":"bili_gate_oversize_refusal_unattributed"}}}'],
-    ['a different error code', '{"error":{"code":"some_other_refusal"}}'],
-    ['generic token wording', 'request body limit exceeded: token count is too high'],
-  ])('does not match %s', (_name, body) => {
-    expect(isLocalContextPricedRefusal(body)).toBe(false)
-  })
-
-  it('does not widen the byte matcher into conservative token wording', () => {
-    expect(isLocalBodyOversizeRefusal(BILI_TOKEN_PRICED)).toBe(false)
-    expect(isLocalBodyOversizeRefusal('request body limit exceeded: token count is too high')).toBe(false)
   })
 })

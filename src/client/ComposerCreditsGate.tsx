@@ -46,8 +46,8 @@ import type { WorkBuddyCardInjected } from './WorkBuddyCard.tsx'
 
 /** The slice of the `modelSelection` projection this decision needs. */
 export interface ModelSelectionProjectionLike {
-  lastUsed?: { provider?: unknown; model?: unknown } | null
-  next?: { provider?: unknown; model?: unknown } | null
+  lastUsed?: { provider?: unknown } | null
+  next?: { provider?: unknown } | null
 }
 
 /**

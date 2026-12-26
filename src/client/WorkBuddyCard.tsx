@@ -28,8 +28,6 @@ import { formatSpent } from './credit-format.ts'
 import { lapsingOf } from './credit-lapse.ts'
 import { Component, useCallback, useEffect, useRef, useState } from 'react'
 import { createElement as h } from 'react'
-import { AccountChoices } from './SessionAccount.tsx'
-import { accountDisplayLabel, accountDisplayLabels } from './account-labels.ts'
 import type { ErrorInfo, ReactElement, ReactNode } from 'react'
 import {
   nextRegionCnBase,
@@ -609,7 +607,7 @@ export function tpsResultView(
 /** Runs a complete measurement takes; below this the row says "n runs". */
 const TPS_EXPECTED_RUNS = 3
 
-export function probeResultView(
+function probeResultView(
   result: WorkBuddyWebProbeResult,
   t: Translate,
   nowMs: number = Date.now(),
@@ -660,22 +658,9 @@ export function probeResultView(
     // #379: `warn`, not `bad` — the model id is retired upstream, every account
     // would get the same answer, and the remedy is to pick a live test model.
     case 'model-not-found': return { text: t('row.probeModelNotFound'), tone: 'warn' }
-    case 'model-tier': return { text: t('row.probeModelTier'), tone: 'warn' }
     case 'not-found': return { text: t('row.probeNotFound'), tone: 'bad' }
     case 'unavailable': return { text: t('row.probeUnavailable'), tone: 'bad' }
-    // #537: prefer the Host's specific reason ("chat probe skipped so the
-    // WorkBuddy app is not signed out") over the generic fallback, so the test
-    // button does not imply the user's whole account is unusable or that they
-    // must re-login in the WorkBuddy app just to run a diagnostic.
-    case 'skipped': {
-      const fallback = t('row.probeSkipped')
-      return {
-        text: result.message === undefined || result.message === ''
-          ? fallback
-          : `${fallback} · ${result.message}`,
-        tone: 'warn',
-      }
-    }
+    case 'skipped': return { text: t('row.probeSkipped'), tone: 'warn' }
     default:
       return {
         text: result.status === undefined
@@ -684,29 +669,6 @@ export function probeResultView(
         tone: 'bad',
       }
   }
-}
-
-/**
- * The model row's probe verdict. Kept as a component so the actual DOM can be
- * tested: the old inline renderer appended `inlineProbeReason` even after the
- * Host message had already become the main text, printing the same English
- * sentence twice (issue #537 review).
- */
-export function ProbeResultLine({ result, t }: {
-  result: WorkBuddyWebProbeResult
-  t: Translate
-}): ReturnType<typeof h> {
-  const view = probeResultView(result, t)
-  const reason = result.outcome === 'skipped'
-    ? undefined
-    : inlineProbeReason(result.outcome, result.message)
-  return h('p', {
-    className: `dsm-workbuddy-model-probe-result dsm-workbuddy-model-probe-result-${view.tone}`,
-    role: 'status',
-    // The full upstream text stays reachable even when the visible line is
-    // localized or shortened.
-    ...result.message === undefined ? {} : { title: result.message },
-  }, view.text, reason === undefined ? null : ' · ' + reason)
 }
 
 /**
@@ -3046,20 +3008,6 @@ function WorkBuddyCardBody({
    * placeholder says the honest thing instead.
    */
   const nameOf = (value: string): string => value === '' ? t('row.accountUnnamed') : value
-  /** Alias-aware labels for every account this document lists (#541). */
-  const accountLabels = accountDisplayLabels(status.status === 'error' ? [] : status.accounts.map(account => ({
-    id: account.id,
-    accountName: account.accountName,
-    ...account.alias === undefined ? {} : { alias: account.alias },
-    ...account.ordinal === undefined ? {} : { ordinal: account.ordinal },
-  })), t)
-  const accountLabelOf = (id: string | undefined, fallbackName: string | undefined): string =>
-    accountDisplayLabel(accountLabels, id, fallbackName, t)
-  // Alias edits change menu labels in the session-account panel; remount it
-  // when the Host's alias snapshot changes so its cached menu refetches (#541).
-  const accountAliasKey = status.status === 'error'
-    ? ''
-    : status.accounts.map(account => `${account.id}:${account.alias ?? ''}`).join('|')
   /** The saved choice no longer matches a local sign-in (tokens are fine). */
   const selectionLost = status.status === 'signed-out' && status.selectionLost === true
   const selectionLostAccounts = status.status === 'signed-out' ? status.accounts : []
@@ -3112,12 +3060,9 @@ function WorkBuddyCardBody({
    */
   const credentialRejected = status.status !== 'error' && status.credentialRejected === true
   const rejectedAccountName = status.status === 'signed-in'
-    ? accountLabelOf(status.accountId, status.accountName)
+    ? status.accountName
     : status.status === 'signed-out'
-      ? accountLabelOf(
-          status.accounts.find(account => account.selected)?.id,
-          status.accounts.find(account => account.selected)?.accountName ?? '',
-        )
+      ? nameOf(status.accounts.find(account => account.selected)?.accountName ?? '')
       : ''
   const recovery = status.status === 'error' ? undefined : status.recovery
   // What this region's ACTIVE account is about to lose, from the rule all three
@@ -3132,7 +3077,7 @@ function WorkBuddyCardBody({
       <strong>{t('row.credentialRejectedTitle')}</strong>
       <p>{t('row.credentialRejectedIntro', { accountName: nameOf(rejectedAccountName) })}</p>
       {recovery?.usableAccount !== undefined
-        ? <p>{t('row.credentialRejectedSwitch', { accountName: accountLabelOf(recovery.usableAccount.accountId, recovery.usableAccount.accountName) })}</p>
+        ? <p>{t('row.credentialRejectedSwitch', { accountName: nameOf(recovery.usableAccount.accountName) })}</p>
         : recovery?.reloginRequired === true
           ? <p>{t('row.credentialRejectedRelogin')}</p>
           : <p>{t('row.credentialRejectedChoose')}</p>}
@@ -3149,7 +3094,7 @@ function WorkBuddyCardBody({
           >
             {switchingAccount
               ? t('row.accountsScanning')
-              : t('row.credentialRejectedSwitchAction', { accountName: accountLabelOf(recovery.usableAccount.accountId, recovery.usableAccount.accountName) })}
+              : t('row.credentialRejectedSwitchAction', { accountName: nameOf(recovery.usableAccount.accountName) })}
           </button>}
     </section>
   )
@@ -3185,13 +3130,13 @@ function WorkBuddyCardBody({
         // without inventing a fallback that could only ever be wrong.
         accounts={status.status === 'error'
           ? []
-          : status.accounts.map(account => ({ id: account.id, accountName: accountLabelOf(account.id, account.accountName) }))}
+          : status.accounts.map(account => ({ id: account.id, accountName: account.accountName }))}
         allAccounts={(() => {
           const merged = WORKBUDDY_REGIONS.flatMap(item => {
             const snapshot = statusByRegion[item]
             return snapshot === undefined || snapshot.status === 'error'
               ? []
-              : snapshot.accounts.map(account => ({ id: account.id, accountName: accountLabelOf(account.id, account.accountName), region: item }))
+              : snapshot.accounts.map(account => ({ id: account.id, accountName: account.accountName, region: item }))
           })
           // Dedupe by account id: one sign-in can appear in more than one
           // region's snapshot and must count once in the export dialog.
@@ -4422,7 +4367,7 @@ function WorkBuddyCardBody({
                             <option value="" disabled>{t('row.selectionLostPlaceholder')}</option>
                             {selectionLostAccounts.map(account => (
                               <option key={account.id} value={account.id}>
-                                {accountLabelOf(account.id, account.accountName)}
+                                {nameOf(account.accountName)}
                               </option>
                             ))}
                           </select>
@@ -4471,7 +4416,7 @@ function WorkBuddyCardBody({
                       : <p className="dsm-workbuddy-expiry" role="status">
                           <strong>
                             {t('row.creditExpirySoon', {
-                              accountName: accountLabelOf(status.accountId, status.accountName),
+                              accountName: nameOf(status.accountName),
                               count: formatNumber(lapse.amount),
                             })}
                           </strong>
@@ -4493,7 +4438,6 @@ function WorkBuddyCardBody({
                         `onBusyChange`): both write into ONE region slot and the
                         Host merges per-region, so concurrent saves could revert
                         each other. */}
-                    <AccountChoices key={`${activeRegion}|${accountAliasKey}`} region={activeRegion} t={t} />
                     <AccountPool
                       t={t}
                       region={activeRegion}
@@ -5091,7 +5035,21 @@ function WorkBuddyCardBody({
                               </div>
                               {(() => {
                                 const result = probes[activeRegion]?.[model.id]
-                                return result === undefined ? null : <ProbeResultLine result={result} t={t} />
+                                if (result === undefined) return null
+                                const view = probeResultView(result, t)
+                                const reason = inlineProbeReason(result.outcome, result.message)
+                                return (
+                                  <p
+                                    className={`dsm-workbuddy-model-probe-result dsm-workbuddy-model-probe-result-${view.tone}`}
+                                    role="status"
+                                    // The full upstream text, kept reachable even
+                                    // when the line below shortens or drops it.
+                                    {...result.message === undefined ? {} : { title: result.message }}
+                                  >
+                                    {view.text}
+                                    {reason === undefined ? null : ' · ' + reason}
+                                  </p>
+                                )
                               })()}
                               {/* Speed sits on its OWN line, below the
                                   availability verdict: the two are independent
@@ -5173,7 +5131,7 @@ function WorkBuddyCardBody({
                           : null}
                         <div className="dsm-workbuddy-diag-row">
                           <span className="dsm-workbuddy-diag-label">{t('row.diagAccount')}</span>
-                          <span className="dsm-workbuddy-diag-value">{accountLabelOf(status.accountId, status.accountName)}</span>
+                          <span className="dsm-workbuddy-diag-value">{nameOf(status.accountName)}</span>
                         </div>
                         <div className="dsm-workbuddy-diag-row">
                           <span className="dsm-workbuddy-diag-label">{t('row.diagToken')}</span>

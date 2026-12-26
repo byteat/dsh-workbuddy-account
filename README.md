@@ -50,7 +50,7 @@
 dsh plugin --profile desktop add github:byteat/dsh-workbuddy-account
 
 # 或安装对应版本的 Release 预构建包（安装后需重启 DSH）
-dsh plugin --profile desktop add https://github.com/byteat/dsh-workbuddy-account/releases/download/v1.5.0/dsh-workbuddy-account-1.5.0.tgz
+dsh plugin --profile desktop add https://github.com/byteat/dsh-workbuddy-account/releases/download/v1.1.1/dsh-workbuddy-account-1.1.1.tgz
 
 dsh plugin --profile desktop exec dsh-workbuddy-account doctor   # 第一行确认版本
 ```
@@ -59,7 +59,7 @@ dsh plugin --profile desktop exec dsh-workbuddy-account doctor   # 第一行确�
 
 ### 受支持的宿主范围
 
-本插件要求 DSH `0.1.7-rc.1` 及以上，上界为 `<0.5.0-0`（`0.5.0` 线明确拒绝；`0.3.0-rc.1` 已真机复核；`0.4.0-alpha.1` 已由上游在官方 npm 宿主复核，本 fork 继承范围与事件兼容并跑通离线套件）。
+本插件要求 DSH `0.1.7-rc.1` 及以上，上界为 `<0.4.0-0`（`0.4.0` 线明确拒绝；`0.3.0-rc.1` 已真机复核）。
 随包门禁逐条核对 `dsh-*` peer 范围，任一条不满足就会跳过整个组合包。
 完整版本判定表与预发布说明见[安装 · 受支持的宿主范围](docs/README/07-安装.md)。
 
@@ -70,7 +70,7 @@ dsh plugin --profile desktop exec dsh-workbuddy-account doctor   # 第一行确�
 | 双供应商并行 | 国内版 `workbuddy` / 国际版 `workbuddy-global`，可同时在线，按 tab 分栏管理 | [功能特性](docs/README/02-功能特性.md) |
 | 模型管理 | 刷新目录、逐项勾选（草稿需保存）、默认推理档、图片输入、可关闭思考、活动徽标与繁忙度 | [功能特性](docs/README/02-功能特性.md) |
 | 自动刷新倍率 | 默认开启、每 6 小时只读重读已保存行的价格与活动徽标，不增删模型；带抖动、失败退避与 429 处理 | [功能特性](docs/README/02-功能特性.md) |
-| 账号池 | 多选账号、批量签到/测试、开启后自动换号；成长中心（连签兑换、今日活跃、国内版猫猫旅行，均默认关闭）；成员默认空、显式勾选；每区独立的「自动刷新即将过期的登录」开关 | [账号池](docs/README/06-账号池.md) |
+| 账号池 | 多选账号、批量签到/测试、开启后自动换号；成员默认空、显式勾选；每区独立的「自动刷新即将过期的登录」开关 | [账号池](docs/README/06-账号池.md) |
 | 只读积分读数 | 卡片与输入框胶囊显示余额，按会话模型自动切区，每 5 分钟刷新 | [功能特性](docs/README/02-功能特性.md) |
 | 国际版全账号每日签到 | 设置 →「WorkBuddy」→「国际版」区域，页头「每天自动签到」开关与信息卡片；±30 分钟随机时刻、启动补签、失败重试、已签即止；工具 `dsh_workbuddy_account` 与 CLI `checkin` | [GLOBAL-CHECKIN](docs/GLOBAL-CHECKIN.md) |
 | 生图 / 生视频 | `workbuddy_draw_image` / `workbuddy_draw_video`，默认关闭、逐区授权，**会真实扣费** | [功能特性](docs/README/02-功能特性.md) |
@@ -79,15 +79,6 @@ dsh plugin --profile desktop exec dsh-workbuddy-account doctor   # 第一行确�
 | 命令行诊断 | `status` / `doctor` / `checkin` / `logout`，无需浏览器确认状态 | [命令行](docs/README/11-命令行.md) |
 
 更多能力（模型可用性测试、排队位次、福利领取、网页登录、凭据导入导出、渠道校验兜底等）见[功能特性全文](docs/README/02-功能特性.md)。
-
-**会话账号**：在模型菜单里选择「跟随全局」（默认）、本区首选账号，或在开池时选「自动推荐并保持」。推荐沿用账号池排序，后续不会仅因排名变化迁移；再次点「重新推荐」会让下次请求重新选号。手动首选在恢复可用后优先使用；自动模式记住成功转移后的账号。池成员、积分安全线及共享冷却优先。关池时不启用自动轮换。账号页的「会话账号」可分别设置新会话和子任务默认值；子任务还可继承父会话最近实际使用的本区账号。仅影响模型请求，不修改全局选择或媒体工具。
-
-**账号别名**：账号页可为本机每个账号设置仅保存在本机的显示别名（按区域与稳定账号 id 保存，默认权限 0600）。保存前会去掉首尾空白，只接受 1–32 个可见字符，拒绝控制字符、不可见格式字符和双向文本覆盖字符；重名时自动追加编号。账号列表、账号池、主会话与子任务选项显示完整的上游账号名（不再打码）；设置别名后显示「别名 · 完整账号名」，清除别名即恢复；只有上游名称为空时才用「账号 1 / 账号 2」按账号管理列表顺序兜底（不跟随池排序）。删除账号会清理其别名，登录续期保留别名。别名不会写入上游账号或凭据，不改变选中账号与账号池排序，也不会发送给 WorkBuddy 或模型。
-
-**国内账号池的限流保护**：在账号池里调整后点「保存」。两个开关只在国内版显示，不影响国际版或手动选号。
-
-- **限流时暂停换号**（`regions.cn.pool.cascadeGuard`，默认开启）：对话首次明确返回 `6004` 时，全池暂停使用该模型 5 分钟，不立即换到下一个账号。30 分钟内每多一个不同账号触发，暂停时间依次升至 10、20、40、60 分钟。受限账号的重试时间以服务端给出的重置时间为下限，池子恢复不代表该账号已解限。
-- **自动等待冷却结束再重试**（`regions.cn.pool.autoWaitForReset`，默认关闭）：需同时开启账号池和上述保护。每步最多等待一次，最长 5 小时，可随时取消。
 
 **图标样式**：在设置页「通用设置」中选择，默认是 Claude 风格图标，另一个选项是本插件原图标；选择立即应用到侧边栏、页头和面板，保存在当前浏览器（其他浏览器需单独设置）。
 

@@ -42,7 +42,6 @@ import type {
   WorkBuddyWebProbeOutcome,
   WorkBuddyWebRegion,
 } from '../status-paths.ts'
-import type { TravelRow as WorkBuddyWebPoolTravelRow } from '../growth-travel.ts'
 import { exclusionText } from './exclusion-text.ts'
 import { availabilityLine, formatShortClock, outcomeOk, outcomeText, stateColor } from './account-state.ts'
 import { formatCredits } from './credit-format.ts'
@@ -72,8 +71,6 @@ import {
 import { isFileContentionWriteError, writePoolPreferences } from './account-selection.ts'
 import type { WorkBuddyAccountScope } from './account-selection.ts'
 import { regionsMapOf } from '../status-paths.ts'
-import { AccountAliasEditor } from './AccountAliasEditor.tsx'
-import { accountDisplayLabel, accountDisplayLabels } from './account-labels.ts'
 
 /** One line in the pool's activity log. */
 interface PoolLogEntry {
@@ -87,8 +84,6 @@ interface PoolLogEntry {
 /** The preferences the card edits as a draft. */
 export interface PoolPreferences {
   enabled: boolean
-  cascadeGuard: boolean
-  autoWaitForReset: boolean
   targetModelId: string
   /**
    * Tokens each test probe sends; `0` means the host's measured default.
@@ -134,8 +129,6 @@ export interface PoolPreferences {
   growthRedeem: boolean
   /** Auto-light "active today" via ACP (issue #286). Draft, opt-in. */
   growthActivity: boolean
-  /** Auto-advance domestic Buddy cat travel (issue #463). Draft, opt-in. */
-  growthTravel: boolean
   /**
    * Refresh this region's logins EARLY while they are close to expiring. Draft, opt-OUT.
    *
@@ -437,34 +430,12 @@ export function AccountPool(props: AccountPoolProps): ReturnType<typeof h> | nul
   /** 当前正停在「真实值」但它已经不可用：把说明换成"用不了"，而不是宣传语。 */
   const modeHintBlocked = realTierUsable === false && deviceMode === 'real'
   const [draft, setDraft] = useState<PoolPreferences | null>(null)
-  /**
-   * Alias values written from this page, applied immediately until the Host
-   * catches up. `base` is the prop value at write time: while the Host still
-   * reports that value the override stays visible; once it reports the stored
-   * value (or any newer external value) the override retires (#541).
-   * `null` = cleared (fall back to the full name / numbered default).
-   */
-  const [aliasOverrides, setAliasOverrides] = useState<Record<string, { value: string | null; base: string | undefined }>>({})
-  useEffect(() => { setAliasOverrides({}) }, [region])
-  useEffect(() => {
-    setAliasOverrides(previous => {
-      let changed = false
-      const next = { ...previous }
-      for (const [accountId, override] of Object.entries(previous)) {
-        const current = pool?.accounts.find(account => account.accountId === accountId)?.alias
-        if (current === override.base) continue
-        delete next[accountId]
-        changed = true
-      }
-      return changed ? next : previous
-    })
-  }, [pool?.accounts])
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState<string | undefined>(undefined)
   // A stale re-read after a VERIFIED write — a different fact from a failed
   // save, and it must not borrow the 「保存失败：」 framing (issue #131).
   const [staleNotice, setStaleNotice] = useState<string | undefined>(undefined)
-  const [busy, setBusy] = useState<'checkin' | 'test' | 'growth-redeem' | 'growth-activity' | 'travel' | undefined>(undefined)
+  const [busy, setBusy] = useState<'checkin' | 'test' | 'growth-redeem' | 'growth-activity' | undefined>(undefined)
   const [actionError, setActionError] = useState<string | undefined>(undefined)
   // Which region the drafts belong to. Switching tabs must not carry one
   // region's unsaved edits onto the other, and the two pools are independent.
@@ -487,43 +458,8 @@ export function AccountPool(props: AccountPoolProps): ReturnType<typeof h> | nul
     return () => { mounted.current = false }
   }, [])
 
-  // Labels for every surface in this section (#541): full upstream name, or
-  // 「alias · full name」 when a private alias is set; numbered fallback only
-  // when the upstream name is empty. Aliases from a just-saved edit overlay
-  // the props until the next usage read arrives.
-  const mergedAccounts: WorkBuddyWebPoolAccount[] = (pool?.accounts ?? []).map(account => {
-    const override = aliasOverrides[account.accountId]
-    if (override === undefined) return account
-    // Empty string = cleared; the label helper treats it as no alias.
-    return { ...account, alias: override.value ?? '' }
-  })
-  const accountLabels = accountDisplayLabels(
-    mergedAccounts.map(account => ({
-      id: account.accountId,
-      accountName: account.accountName,
-      ...account.alias === undefined ? {} : { alias: account.alias },
-      ...account.ordinal === undefined ? {} : { ordinal: account.ordinal },
-    })),
-    t,
-  )
-  const labelFor = (accountId: string | undefined, fallbackName?: string): string =>
-    accountDisplayLabel(accountLabels, accountId, fallbackName, t)
-  const labelsRef = useRef(accountLabels)
-  useLayoutEffect(() => { labelsRef.current = accountLabels })
-  /** Current label for callbacks created earlier in the render (log rows etc.). */
-  const labelForRow = (accountId: string | undefined, fallbackName: string | undefined): string => {
-    if (accountId !== undefined) {
-      const found = labelsRef.current.get(accountId)
-      if (found !== undefined && found !== '') return found
-    }
-    const name = typeof fallbackName === 'string' ? fallbackName.trim() : ''
-    return name === '' ? t('row.accountUnnamed') : name
-  }
-
   const saved: PoolPreferences = {
     enabled: pool?.enabled ?? false,
-    cascadeGuard: pool?.cascadeGuard !== false,
-    autoWaitForReset: pool?.autoWaitForReset === true,
     // Read the RAW stored preference from the settings scope, not the Host's
     // resolved `pool.targetModelId`.
     //
@@ -569,7 +505,6 @@ export function AccountPool(props: AccountPoolProps): ReturnType<typeof h> | nul
     autoCheckin: pool?.autoCheckin === true,
     growthRedeem: pool?.growthRedeem === true,
     growthActivity: pool?.growthActivity === true,
-    growthTravel: pool?.growthTravel === true,
     // `!== false`, not `=== true`: this one is opt-OUT, so an absent key (an
     // older Host, or a profile written before the field existed) must read as
     // ON — the same value the config schema defaults to.
@@ -600,8 +535,6 @@ export function AccountPool(props: AccountPoolProps): ReturnType<typeof h> | nul
   const poolRunning = saved.enabled
   const dirty = draftRegion === region && draft !== null && (
     draft.enabled !== saved.enabled
-    || draft.cascadeGuard !== saved.cascadeGuard
-    || draft.autoWaitForReset !== saved.autoWaitForReset
     || draft.targetModelId !== saved.targetModelId
     || draft.probeInputTokens !== saved.probeInputTokens
     // By content, key-sorted: a re-picked model is a change, and so is a
@@ -621,7 +554,6 @@ export function AccountPool(props: AccountPoolProps): ReturnType<typeof h> | nul
     || draft.autoCheckin !== saved.autoCheckin
     || draft.growthRedeem !== saved.growthRedeem
     || draft.growthActivity !== saved.growthActivity
-    || draft.growthTravel !== saved.growthTravel
     || draft.refreshCredentials !== saved.refreshCredentials
   )
 
@@ -692,7 +624,8 @@ export function AccountPool(props: AccountPoolProps): ReturnType<typeof h> | nul
   const allCheckedInToday = (() => {
     const targets = effectiveMembers
       .map(id => pool?.accounts.find(account => account.accountId === id))
-      .filter((account): account is WorkBuddyWebPoolAccount => account !== undefined)
+      .filter((account): account is WorkBuddyWebPoolAccount =>
+        account !== undefined && account.enterprise !== true)
     return targets.length > 0 && targets.every(account => account.checkedInToday === true)
   })()
   /**
@@ -703,7 +636,7 @@ export function AccountPool(props: AccountPoolProps): ReturnType<typeof h> | nul
    * only be absent for an older Host or an account never measured, and the
    * helper then falls back to an id prefix instead of a blank.
    */
-  const ghostMembers = ghostMemberLabels(active.memberAccountIds, listedIds, pool?.memberNames ?? {}, t('row.accountUnnamed'))
+  const ghostMembers = ghostMemberLabels(active.memberAccountIds, listedIds, pool?.memberNames ?? {})
 
   /**
    * Pool MEMBERS that can serve right now.
@@ -956,7 +889,7 @@ export function AccountPool(props: AccountPoolProps): ReturnType<typeof h> | nul
   }, [editDraft, pool])
 
   /** Run one batch action against the Host. */
-  const runAction = useCallback(async (action: 'checkin' | 'test' | 'growth-redeem' | 'growth-activity' | 'travel', scopeAll = false): Promise<void> => {
+  const runAction = useCallback(async (action: 'checkin' | 'test' | 'growth-redeem' | 'growth-activity', scopeAll = false): Promise<void> => {
     setBusy(action)
     setActionError(undefined)
     // Count what the batch will ACTUALLY run on — the same set the Host itself
@@ -986,9 +919,7 @@ export function AccountPool(props: AccountPoolProps): ReturnType<typeof h> | nul
           ? t('row.poolLogGrowthRedeemStart', { count: memberCount })
           : action === 'growth-activity'
             ? t('row.poolLogGrowthActivityStart', { count: memberCount })
-            : action === 'travel'
-              ? t('row.poolLogTravelStart', { count: memberCount })
-              : t('row.poolLogTestStart', { count: memberCount, model: pool?.targetModelId ?? '' }),
+            : t('row.poolLogTestStart', { count: memberCount, model: pool?.targetModelId ?? '' }),
       'info',
     )
     /**
@@ -1007,12 +938,14 @@ export function AccountPool(props: AccountPoolProps): ReturnType<typeof h> | nul
       const outcome = row?.result?.outcome
       if (outcome === undefined) {
         appendLog(t('row.poolLogTestRowMalformed', {
-          accountName: labelForRow(row?.accountId, row?.accountName),
+          accountName: row?.accountName === '' || row?.accountName === undefined
+            ? t('row.accountUnnamed')
+            : row.accountName,
         }), 'warn')
         return
       }
       appendLog(t('row.poolLogTestRow', {
-        accountName: labelForRow(row.accountId, row.accountName),
+        accountName: row.accountName === '' ? t('row.accountUnnamed') : row.accountName,
         outcome: outcomeText(t, outcome),
       }), outcomeOk(outcome) ? 'ok' : 'warn')
     }
@@ -1096,7 +1029,9 @@ export function AccountPool(props: AccountPoolProps): ReturnType<typeof h> | nul
         if (!mounted.current) return
         if (action === 'growth-redeem' || action === 'growth-activity') {
           for (const row of (body?.rows ?? []) as WorkBuddyWebPoolCheckinRow[]) {
-            const name = labelForRow(row.accountId, row.accountName)
+            const name = row.accountName === '' || row.accountName === undefined
+              ? t('row.accountUnnamed')
+              : row.accountName
             if (row.status === 'claimed') {
               appendLog(t(action === 'growth-redeem' ? 'row.poolLogGrowthRedeemDone' : 'row.poolLogGrowthActivityDone', {
                 accountName: name,
@@ -1105,86 +1040,41 @@ export function AccountPool(props: AccountPoolProps): ReturnType<typeof h> | nul
             } else if (row.status === 'already') {
               appendLog(t('row.poolLogGrowthAlready', { accountName: name }), 'info')
             } else if (row.status === 'skipped') {
-              if (typeof row.message === 'string' && row.message.includes('read-only')) {
-                appendLog(t('row.poolLogReadonlySkipped', { accountName: name }), 'info')
-              } else {
-                const skipped = t('row.poolLogGrowthSkipped', { accountName: name })
-                appendLog(row.message === undefined || row.message === '' ? skipped : `${skipped}：${row.message}`, 'info')
-              }
+              // #501: a read-only credential skip must say WHY, not just
+              // "nothing to do" — that wording made the button look dead.
+              appendLog(
+                typeof row.message === 'string' && row.message.includes('read-only')
+                  ? t('row.poolLogReadonlySkipped', { accountName: name })
+                  : t('row.poolLogGrowthSkipped', { accountName: name }),
+                'info',
+              )
             } else {
               appendLog(t('row.poolLogGrowthFailed', { accountName: name, message: row.message ?? t('row.requestFailed') }), 'error')
             }
           }
           appendLog(t(action === 'growth-redeem' ? 'row.poolLogGrowthRedeemBatchDone' : 'row.poolLogGrowthActivityBatchDone'), 'ok')
-        } else if (action === 'travel') {
-          // CN cat-travel rows (issue #463). Rows carry structured facts
-          // (status / location / server ETA / credit) and the card renders
-          // them in the active locale, exactly like the two growth batches.
-          const etaText = (row: WorkBuddyWebPoolTravelRow): string =>
-            row.remainingMs !== undefined
-              ? t('row.poolTravelEtaMinutes', { minutes: String(Math.max(1, Math.round(row.remainingMs / 60_000))) })
-              : row.arriveAtMs !== undefined
-                ? formatShortClock(row.arriveAtMs)
-                : t('row.poolTravelEtaUnknown')
-          for (const row of (body?.rows ?? []) as WorkBuddyWebPoolTravelRow[]) {
-            const name = labelForRow(row.accountId, row.accountName)
-            const location = row.location === undefined || row.location === ''
-              ? t('row.poolTravelUnknownPlace')
-              : row.location
-            const eta = etaText(row)
-            const credit = String(row.credit ?? 0)
-            if (row.status === 'departed') {
-              appendLog(t('row.poolLogTravelDeparted', { accountName: name, location, eta }), 'ok')
-            } else if (row.status === 'claimed') {
-              if (row.location !== undefined && row.location !== '') {
-                appendLog(t('row.poolLogTravelClaimedAndDeparted', { accountName: name, credit, location, eta }), 'ok')
-              } else if (row.message !== undefined && row.message !== '') {
-                appendLog(t('row.poolLogTravelClaimedNote', { accountName: name, credit, message: row.message }), 'ok')
-              } else {
-                appendLog(t('row.poolLogTravelClaimed', { accountName: name, credit }), 'ok')
-              }
-            } else if (row.status === 'traveling') {
-              appendLog(t('row.poolLogTravelTraveling', { accountName: name, location, eta }), 'info')
-            } else if (row.status === 'skipped') {
-              if (row.reason === 'no-active-buddy') {
-                appendLog(t('row.poolLogTravelNoBuddy', { accountName: name }), 'info')
-              } else if (row.reason === 'daily-limit-reached') {
-                appendLog(t('row.poolLogTravelDailyLimit', { accountName: name }), 'info')
-              } else {
-                appendLog(t('row.poolLogGrowthSkipped', { accountName: name }), 'info')
-              }
-            } else {
-              appendLog(t('row.poolLogTravelFailed', {
-                accountName: name,
-                message: row.message ?? t('row.requestFailed'),
-              }), 'error')
-            }
-          }
-          appendLog(t('row.poolLogTravelBatchDone'), 'ok')
         } else if (action === 'checkin') {
           const checkinRows = (body?.rows ?? []) as WorkBuddyWebPoolCheckinRow[]
           reportedRows += checkinRows.length
           for (const row of checkinRows) {
             if (row.status === 'claimed') {
               appendLog(t('row.poolLogCheckinClaimed', {
-                accountName: labelForRow(row.accountId, row.accountName),
+                accountName: row.accountName === '' ? t('row.accountUnnamed') : row.accountName,
                 credit: String(row.credit ?? 0),
               }), 'ok')
             } else if (row.status === 'already') {
               appendLog(t('row.poolLogCheckinAlready', {
-                accountName: labelForRow(row.accountId, row.accountName),
+                accountName: row.accountName === '' ? t('row.accountUnnamed') : row.accountName,
               }), 'info')
             } else if (row.status === 'skipped') {
-              // Read-only or upstream-unsupported account: neutral wording,
-              // nothing is wrong with the account itself.
-              appendLog(row.message === undefined || row.message === ''
-                ? t('row.poolLogCheckinSkipped', {
-                    accountName: labelForRow(row.accountId, row.accountName),
-                  })
-                : row.message, 'info')
+              // An enterprise account has no consumer check-in (issue #124).
+              // Neutral wording: nothing is wrong with the account.
+              appendLog(t('row.poolLogCheckinSkipped', {
+                accountName: row.accountName === '' ? t('row.accountUnnamed') : row.accountName,
+              }), 'info')
             } else {
               appendLog(t('row.poolLogCheckinFailed', {
-                accountName: labelForRow(row.accountId, row.accountName),
+                accountName: row.accountName === '' ? t('row.accountUnnamed') : row.accountName,
                 message: row.message ?? t('row.requestFailed'),
               }), 'error')
             }
@@ -1283,17 +1173,17 @@ export function AccountPool(props: AccountPoolProps): ReturnType<typeof h> | nul
       if (!mounted.current) return
       const row = body?.rows?.[0]
       if (row === undefined) {
-        setActionError(t('row.poolLogTestRowMalformed', { accountName: labelForRow(accountId, undefined) }))
+        setActionError(t('row.poolLogTestRowMalformed', { accountName: t('row.accountUnnamed') }))
         return
       }
       const outcome = row.result?.outcome
       if (outcome === undefined) {
         appendLog(t('row.poolLogTestRowMalformed', {
-          accountName: labelForRow(accountId, row.accountName),
+          accountName: row.accountName === '' ? t('row.accountUnnamed') : row.accountName,
         }), 'warn')
       } else {
         appendLog(t('row.poolLogTestRow', {
-          accountName: labelForRow(accountId, row.accountName),
+          accountName: row.accountName === '' ? t('row.accountUnnamed') : row.accountName,
           outcome: outcomeText(t, outcome),
         }), outcomeOk(outcome) ? 'ok' : 'warn')
       }
@@ -1415,7 +1305,7 @@ export function AccountPool(props: AccountPoolProps): ReturnType<typeof h> | nul
     title: string,
     creditNum: number,
   ): Promise<void> => {
-    const name = labelForRow(accountId, accountName)
+    const name = accountName === '' ? t('row.accountUnnamed') : accountName
     setRowBusyAccountId(accountId)
     setRowBusyAction('claim')
     setActionError(undefined)
@@ -1480,7 +1370,6 @@ export function AccountPool(props: AccountPoolProps): ReturnType<typeof h> | nul
    * comes from the app itself rather than from an OAuth sign-in or an import.
    */
   const runRowRemove = useCallback(async (accountId: string, accountName: string): Promise<void> => {
-    const name = labelForRow(accountId, accountName)
     setRowBusyAccountId(accountId)
     setRowBusyAction('remove')
     setActionError(undefined)
@@ -1508,9 +1397,9 @@ export function AccountPool(props: AccountPoolProps): ReturnType<typeof h> | nul
       if (!mounted.current) return
       appendLog(
         body?.removed === true
-          ? t('row.poolRowRemoved', { accountName: name })
+          ? t('row.poolRowRemoved', { accountName: accountName === '' ? t('row.accountUnnamed') : accountName })
           : t('row.poolRowRemoveDesktopOnly', {
-              accountName: name,
+              accountName: accountName === '' ? t('row.accountUnnamed') : accountName,
             }),
         body?.removed === true ? 'ok' : 'info',
       )
@@ -1574,7 +1463,7 @@ export function AccountPool(props: AccountPoolProps): ReturnType<typeof h> | nul
   const currentAccount = pool.accounts.find(account => account.current)
   const currentName = currentAccount === undefined
     ? undefined
-    : labelFor(currentAccount.accountId, currentAccount.accountName)
+    : currentAccount.accountName === '' ? t('row.accountUnnamed') : currentAccount.accountName
 
   /**
    * The manual-mode picker: CN-only. The international gateway has no settings
@@ -1603,7 +1492,7 @@ export function AccountPool(props: AccountPoolProps): ReturnType<typeof h> | nul
             : h('option', { value: '', disabled: true }, t('row.poolManualAccountNone')),
           ...pool.accounts.map(account =>
             h('option', { key: account.accountId, value: account.accountId },
-              labelFor(account.accountId, account.accountName))),
+              account.accountName === '' ? t('row.accountUnnamed') : account.accountName)),
         ),
       )
     : null
@@ -1824,15 +1713,6 @@ export function AccountPool(props: AccountPoolProps): ReturnType<typeof h> | nul
             title: t('row.poolGrowthActivityRunHint'),
             onClick: () => { void runAction('growth-activity') },
           }, busy === 'growth-activity' ? t('row.poolGrowthActivityRunning') : t('row.poolGrowthActivityRun')),
-          pool.travelSupported === true && batchButtonsHoisted !== true
-            ? h('button', {
-                type: 'button',
-                className: 'dsm-btn dsm-btn-outline',
-                disabled: busy !== undefined || effectiveMembers.length === 0,
-                title: t('row.poolTravelRunHint'),
-                onClick: () => { void runAction('travel') },
-              }, busy === 'travel' ? t('row.poolTravelRunning') : t('row.poolTravelRun'))
-            : null,
           batchButtonsHoisted === true ? null : h('button', {
             type: 'button',
             className: 'dsm-btn dsm-btn-outline',
@@ -1917,37 +1797,12 @@ export function AccountPool(props: AccountPoolProps): ReturnType<typeof h> | nul
                 : deviceMode === 'real' ? t('row.deviceModeHintReal') : t('row.deviceModeHintVirtual')),
           ),
 
-      // Account-page alias editor (#541): original full upstream identity on
-      // the left, private local alias on the right; clearing restores the
-      // full name (or numbered default when the upstream name is empty).
-      h(AccountAliasEditor, {
-        t,
-        region,
-        accounts: mergedAccounts
-          .map((account, index) => ({ account, index }))
-          .sort((left, right) => {
-            const lo = typeof left.account.ordinal === 'number' ? left.account.ordinal : Number.MAX_SAFE_INTEGER
-            const ro = typeof right.account.ordinal === 'number' ? right.account.ordinal : Number.MAX_SAFE_INTEGER
-            return lo - ro || left.index - right.index
-          })
-          .map(({ account }) => ({
-            accountId: account.accountId,
-            accountName: account.accountName,
-            ...account.alias === undefined || account.alias === '' ? {} : { alias: account.alias },
-            ...account.ordinal === undefined ? {} : { ordinal: account.ordinal },
-          })),
-        onChanged: (accountId, alias) => {
-          const base = pool?.accounts.find(account => account.accountId === accountId)?.alias
-          setAliasOverrides(previous => ({ ...previous, [accountId]: { value: alias, base } }))
-        },
-        ...onRefresh === undefined ? {} : { onRefresh },
-      }),
       h('div', { className: `dsm-workbuddy-pool-table${pool.checkinSupported ? ' dsm-workbuddy-pool-table-checkin' : ''}` },
         // No column header (#313): the two-line grid read as a broken header in
         // the card. The values are self-describing (checkbox + name, credits
         // figure, verdict line, buttons), so the table goes straight to rows.
         ...(() => {
-          const ordered = sortAccountsByOrder(mergedAccounts, orderIds)
+          const ordered = sortAccountsByOrder(pool.accounts, orderIds)
           // `memberSeen` counts how many member rows we've emitted so far, 0-based
           // among members (not among all rows). The first/last member row needs to
           // know where it sits to disable the ↑ on the first and ↓ on the last.
@@ -1964,7 +1819,6 @@ export function AccountPool(props: AccountPoolProps): ReturnType<typeof h> | nul
             return renderAccountRow({
               t,
               account,
-              displayName: labelFor(account.accountId, account.accountName),
               checked: isMember,
               canEdit: canEditPool,
               checkinSupported: pool.checkinSupported,
@@ -1995,7 +1849,7 @@ export function AccountPool(props: AccountPoolProps): ReturnType<typeof h> | nul
                     return
                   }
                   setDeviceError(undefined)
-                  setDeviceEditing({ accountId: account.accountId, name: labelFor(account.accountId, account.accountName) })
+                  setDeviceEditing({ accountId: account.accountId, name: account.accountName })
                 },
               },
               deviceGearBlocked: deviceMode === 'real',
@@ -2177,10 +2031,11 @@ export function AccountPool(props: AccountPoolProps): ReturnType<typeof h> | nul
           )
         : null,
       // CREDENTIAL RENEWAL: a PEER of the three reward jobs, not a sub-option of
-      // any of them. Reward capability is decided by the upstream activity status,
-      // not by a stale enterpriseId hint (#504), while renewal is about keeping a
-      // credential sendable, which every renewable pool member needs;
-      // desktop/import credentials stay read-only while unknown legacy records are renewable. Its own clock, so it also keeps running on days when
+      // any of them. The reward jobs all target consumer accounts (an enterprise
+      // account has no check-in — that is exactly what `enterprise` in the auth
+      // store means), while renewal is about keeping a credential sendable, which
+      // every renewable pool member needs; desktop/import credentials stay
+      // read-only while unknown legacy records are renewable. Its own clock, so it also keeps running on days when
       // every reward was already settled. Off disables EARLY refresh on every
       // path of this region (the background pass and use-driven hand-outs
       // alike); an expired plugin login still refreshes on demand when next used.
@@ -2244,56 +2099,7 @@ export function AccountPool(props: AccountPoolProps): ReturnType<typeof h> | nul
           h('b', { className: 'dsm-workbuddy-pool-modebar-label' }, t('row.poolGrowthActivity')),
         ),
         h('p', { className: 'dsm-workbuddy-pool-note' }, t('row.poolGrowthActivityHint')),
-        // Cat travel is CN-only (issue #463): the Host reports support per
-        // region, so a global card never offers a control it would refuse.
-        pool.travelSupported === true
-          ? h('div', { className: 'dsm-workbuddy-pool-switchrow' },
-              h('label', { className: 'sw' },
-                h('input', {
-                  type: 'checkbox',
-                  'aria-label': t('row.poolGrowthTravel'),
-                  checked: active.growthTravel,
-                  disabled: !canEditPool,
-                  onChange: (event: { currentTarget: { checked: boolean } }) => {
-                    const next = event.currentTarget.checked
-                    editDraft(current => ({ ...current, growthTravel: next }))
-                  },
-                }),
-                h('span', { className: 'sw-track' }),
-              ),
-              h('b', { className: 'dsm-workbuddy-pool-modebar-label' }, t('row.poolGrowthTravel')),
-            )
-          : null,
-        pool.travelSupported === true
-          ? h('p', { className: 'dsm-workbuddy-pool-note' }, t('row.poolGrowthTravelHint'))
-          : null,
       ),
-      // CN-only rate-limit protection (issue #506). Editable even while the
-      // pool is inactive, so a user can configure the pool and its cooldown
-      // policy in a single Save. Both switches default as the Host reports:
-      // cascadeGuard on, autoWaitForReset off.
-      region === 'cn' ? ([
-        ['cascadeGuard', 'row.poolCascadeGuard', 'row.poolCascadeGuardHint'],
-        ['autoWaitForReset', 'row.poolAutoWaitForReset', 'row.poolAutoWaitForResetHint'],
-      ] as const).flatMap(([field, label, hint]) => [
-        h('div', { className: 'dsm-workbuddy-pool-switchrow', key: field },
-          h('label', { className: 'sw' },
-            h('input', {
-              type: 'checkbox',
-              'aria-label': t(label),
-              checked: active[field],
-              disabled: !canEditPool || saving,
-              onChange: (event: { currentTarget: { checked: boolean } }) => {
-                const next = event.currentTarget.checked
-                editDraft(current => ({ ...current, [field]: next }))
-              },
-            }),
-            h('span', { className: 'sw-track' }),
-          ),
-          h('b', { className: 'dsm-workbuddy-pool-modebar-label' }, t(label)),
-        ),
-        h('p', { className: 'dsm-workbuddy-pool-note', key: hint }, t(hint)),
-      ]) : null,
     ),
 
     // "In use" and "in the pool" are orthogonal, and the row cannot say both
@@ -2416,8 +2222,6 @@ function nameOf(accountId: string, pool: WorkBuddyWebPool | undefined): string |
 function renderAccountRow(input: {
   t: Translate
   account: WorkBuddyWebPoolAccount
-  /** Alias-aware label: 「alias · full name」 / full name / numbered default. */
-  displayName: string
   checked: boolean
   canEdit: boolean
   /** Whether this region has a check-in at all; the column is omitted when not. */
@@ -2485,12 +2289,12 @@ function renderAccountRow(input: {
   deviceGearBlocked: boolean
 }): ReturnType<typeof h> {
   const {
-    t, account, displayName, checked, canEdit, checkinSupported, onToggle, busy, rowBusy, testDisabled,
+    t, account, checked, canEdit, checkinSupported, onToggle, busy, rowBusy, testDisabled,
     targetHint, onTest, onRemove, onClaim, rowBusyAction, claimBusy, orderIndex, orderIsManual, moveEnabled,
     onMoveUp, onMoveDown, moveUpDisabled, moveDownDisabled, poolModelId,
     onEditDevice, deviceGearBlocked,
   } = input
-  const name = displayName
+  const name = account.accountName === '' ? t('row.accountUnnamed') : account.accountName
   const excluded = exclusionText(t, account.excludedBy)
   // What is about to be lost, from the ONE rule the composer row and the card
   // banner share (`credit-lapse.ts`, issue #346): one-off expiries plus monthly
@@ -2721,7 +2525,7 @@ function renderAccountRow(input: {
       // away from the number it describes, and the user saw 「未签到」 detached.
       // Only the pending text moves: the unread dash and the enterprise label
       // stay in the check-in cell, which is sized for the longer label.
-      checkinSupported && account.checkedInToday === false
+      checkinSupported && account.enterprise !== true && account.checkedInToday === false
         ? h('span', { className: 'dsm-workbuddy-pool-not-checked' }, t('row.poolNotCheckedIn'))
         : null,
       account.credits === undefined
@@ -2962,14 +2766,16 @@ function renderAccountRow(input: {
     // the successful 已签到 stamp now lives with the other two in the credits
     // column — the user asked for all three state stamps together, beside the
     // credits. The pending 「未签到」 hint sits there as well, before the figure.
-    // What remains here is only the unread dash. enterpriseId is not an
-    // authoritative check-in capability flag (#504).
+    // What remains here is only the unread dash and the enterprise label, which
+    // are states rather than duplicate stamps.
     checkinSupported
       ? h('span', { className: 'dsm-workbuddy-pool-checkin' },
-          account.checkedInToday === undefined
-            ? h('span', { className: 'dsm-workbuddy-pool-unknown', title: t('row.poolNeverTested') },
-                t('row.poolCheckinUnknown'))
-            : null,
+          account.enterprise === true
+            ? h('span', { className: 'dsm-workbuddy-pool-unknown' }, t('row.poolCheckinEnterprise'))
+            : account.checkedInToday === undefined
+              ? h('span', { className: 'dsm-workbuddy-pool-unknown', title: t('row.poolNeverTested') },
+                  t('row.poolCheckinUnknown'))
+              : null,
         )
       : null,
     // Per-row actions, LAST cell of the row: test this one account, and forget

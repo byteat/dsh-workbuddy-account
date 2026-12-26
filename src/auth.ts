@@ -1526,25 +1526,6 @@ type AuthFileProbe =
  * child process. `resolveAtRestKey` is injectable so the encrypted path is
  * testable without a real desktop install.
  */
-/**
- * Node's fs error messages repeat the path on newer runtimes (Node 26 emits
- * `EISDIR: illegal operation on a directory, open '<path>'`). Diagnostics
- * already print the path on its own line, so strip the redundant `, open
- * '<path>'` clause and any remaining occurrence before showing the message.
- * The error code and its actual reason (EISDIR / EACCES / …) are preserved.
- */
-function readErrorMessageWithoutPath(error: unknown, path: string): string {
-  const raw = error instanceof Error ? error.message : String(error)
-  if (path === '') return raw
-  const escaped = path.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-  return raw
-    .replace(new RegExp(`,\\s*open\\s*(['"]?)${escaped}\\1`, 'gi'), '')
-    .split(path).join('')
-    .replace(/\s{2,}/g, ' ')
-    .replace(/[,\s]+$/u, '')
-    .trim()
-}
-
 async function probeAuthFile(
   path: string,
   resolveAtRestKey: () => Promise<Buffer | undefined>,
@@ -1561,9 +1542,8 @@ async function probeAuthFile(
         // file or directory, open '<path>'"), and the card already prints that
         // path on its own line — carrying it here rendered the same string
         // twice in a row. A genuine read error (EACCES, EISDIR) says something
-        // the reason alone does not, so only that one is kept — WITHOUT echoing
-        // the path, which Node 26 started including for EISDIR/EACCES too.
-        ...missing ? {} : { message: readErrorMessageWithoutPath(error, path) },
+        // the reason alone does not, so only that one is kept.
+        ...missing ? {} : { message: error instanceof Error ? error.message : String(error) },
       },
     }
   }
@@ -2951,7 +2931,7 @@ export class WorkBuddyCredentialStore {
           path,
           source: 'dsh',
           reason: 'unreadable',
-          message: readErrorMessageWithoutPath(error, path),
+          message: error instanceof Error ? error.message : String(error),
         })
         continue
       }
@@ -2987,7 +2967,7 @@ export class WorkBuddyCredentialStore {
               path,
               source: 'dsh',
               reason: 'unreadable',
-              message: readErrorMessageWithoutPath(error, path),
+              message: error instanceof Error ? error.message : String(error),
             })
           }
           continue

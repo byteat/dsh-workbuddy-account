@@ -43,7 +43,6 @@ import {
   type WorkBuddyCredential,
 } from './auth.ts'
 import { isRenewableCredentialOwner } from './credential-owner.ts'
-import { accountAliases } from './account-alias-store.ts'
 import { deriveCatalog, fallbackModelsFor, withoutRouters, WorkBuddyCatalog } from './catalog.ts'
 import type { WorkBuddyContextBudget, WorkBuddyModelInfo } from './catalog.ts'
 import {
@@ -158,9 +157,6 @@ import type {
 } from './cli-bridge/services.ts'
 import { recordBodyReport, type WorkBuddyBodyReportHandle, type WorkBuddyUsageCounts } from './body-report.ts'
 import { cooldownOf, outcomeOfFailure, parseUpstreamResetAt, probeModel, redactUpstreamText, resolveProbeInputTokens } from './probe.ts'
-import { createCascadeGuard } from './cascade-guard.ts'
-import { chatPoolView, rateResetAt } from './cascade-policy.ts'
-import { registerCascadeWait } from './cascade-wait.ts'
 import { measureTps } from './tps.ts'
 import type { UpstreamErrorKind, WorkBuddyCatalogRead } from './upstream.ts'
 import {
@@ -223,18 +219,14 @@ import {
 import type { GrowthTarget } from './growth-run.ts'
 import { readGrowthState, writeGrowthState } from './growth-state-store.ts'
 import type { GrowthCapability } from './growth-state-store.ts'
-import { runTravelAll, TRAVEL_IDLE_MS } from './growth-travel.ts'
-import type { TravelRow, TravelTarget } from './growth-travel.ts'
 import { createFileRosterSeenStore } from './roster-seen-store.ts'
 import type { RosterSeenStore } from './roster-seen-store.ts'
 import type { WorkBuddyShim } from './shim.ts'
-import { WorkBuddyUpstreamClient, APP_VERSION, businessCodeOf, knownRegionOf, regionOf, growthHostOf, isTravelNoBuddyError, WorkBuddyUpstreamError, upstreamBodyOf } from './upstream.ts'
+import { WorkBuddyUpstreamClient, APP_VERSION, knownRegionOf, regionOf, growthHostOf, WorkBuddyUpstreamError, upstreamBodyOf } from './upstream.ts'
 import type { WorkBuddyRegion } from './upstream.ts'
 import { attachBusyLevels } from './busy.ts'
 import type { WorkBuddyBusyLevel } from './busy.ts'
 import { registerWorkBuddyStatusRoute } from './web-status.ts'
-import { sessionAccountCandidates, sessionAccounts, sessionForAccountRoute, type AccountSession } from './session-accounts.ts'
-import { sessionAccountAvailability } from './session-account-availability.ts'
 import { assertTrustedAuthority } from './loopback.ts'
 import { clearHostHeartbeat, writeHostHeartbeat, type WorkBuddyHostHeartbeatOwner } from './host-heartbeat.ts'
 
@@ -378,7 +370,6 @@ export {
   type WorkBuddyStatusRouteOptions,
 } from './web-status.ts'
 import {
-  ACCOUNT_ALIAS_PATH,
   WORKBUDDY_ACCOUNTS_REFRESH_PATH,
   WORKBUDDY_CHECKIN_PATH,
   WORKBUDDY_MODELS_REFRESH_PATH,
@@ -424,7 +415,6 @@ import {
   type WorkBuddyCreditPosition,
 } from './status-paths.ts'
 export {
-  ACCOUNT_ALIAS_PATH,
   WORKBUDDY_ACCOUNTS_REFRESH_PATH,
   WORKBUDDY_CHECKIN_PATH,
   WORKBUDDY_MODELS_REFRESH_PATH,
@@ -692,7 +682,7 @@ export interface WorkBuddyPoolPreferences {
    * Whether the pool is active for this region — which now means the
    * FAILOVER switch, not a credit ranking.
    *
-   * Opt-in: default false. While on, an eligible failed chat request is
+   * Opt-in: default false. While on, a chat request that fails upstream is
    * retried against the other usable members of this region's pool, in order,
    * until one serves it or none is left (see `src/shim.ts`). While off the
    * plugin behaves exactly as it did before the pool existed: the account the
@@ -708,10 +698,6 @@ export interface WorkBuddyPoolPreferences {
    * started ranking on every request; what never changes is the saved choice.)
    */
   enabled?: boolean
-  /** CN only: stop failover on confirmed 6004 and coordinate across sessions. */
-  cascadeGuard?: boolean
-  /** Opt in to one cancellable retry after a guarded cooldown (at most five hours). */
-  autoWaitForReset?: boolean
   /** Model id to test; `''` means auto-pick a free model from this region. */
   targetModelId?: string
   /**
@@ -804,25 +790,10 @@ export interface WorkBuddyPoolPreferences {
    */
   growthActivity?: boolean
   /**
-   * Whether the plugin advances domestic Buddy cat travel automatically
-   * (issue #463).
-   *
-   * OFF by default, like the other reward switches: claiming a trip reward and
-   * dispatching a new trip are real WRITES on the account. Only CN has the
-   * Buddy travel module — the international gateway answers an empty data
-   * object — so the card hides this switch elsewhere and the Host neither arms
-   * a timer nor accepts the manual action for global.
-   *
-   * The first phase is only the travel state machine (claim / dispatch /
-   * observe). It never adopts a Buddy, opens the energy blind box, or touches
-   * a trip that is already in flight.
-   */
-  growthTravel?: boolean
-  /**
    * Whether the plugin refreshes this region's logins EARLY while they are close
    * to expiring.
    *
-   * A PEER of the switches above, not a sub-option of any of them. Renewal
+   * A PEER of the three switches above, not a sub-option of any of them. Renewal
    * is about keeping an account usable, which is orthogonal to claiming a reward:
    * the background pass covers every renewable pool member — consumer AND
    * enterprise — and the on-use gate covers every renewable account in the
@@ -961,13 +932,6 @@ export interface Config {
    * 而不必先回滚一个版本。
    */
   wireProfile?: 'conservative' | 'balanced'
-  /**
-   * Global `/v3/config` catalog strategy (issue #528). `desktop` (default)
-   * uses the installed WorkBuddy AI 5.13.x UA and its strict `agents[cli].models`
-   * roster, de-duplicated by display name, with the CLI document as a settled-
-   * price overlay. `legacy` restores the older two-channel merge for rollback.
-   */
-  globalCatalogMode?: 'desktop' | 'legacy'
   /**
    * How often the card refreshes its account table, in milliseconds.
    *
@@ -1168,9 +1132,7 @@ const modelConfig = z.object({
  * one "Save" press overwrite results the timer had just written.
  */
 const poolConfig = z.object({
-  enabled: z.boolean().default(false).description('Whether this region\'s account pool is active (opt-in). While on, an eligible failed chat request is retried against the other usable pool members before the error is reported.'),
-  cascadeGuard: z.boolean().default(true).description('CN pool: pause this model across sessions after a confirmed 6004 instead of replaying the request.'),
-  autoWaitForReset: z.boolean().default(false).description('CN cascade guard: wait up to 5 hours and retry once (opt-in).'),
+  enabled: z.boolean().default(false).description('Whether this region\'s account pool is active (opt-in). While on, a failed chat request is retried against the other usable pool members before the error is reported.'),
   targetModelId: z.string().default('').description('Model id to test; empty means pick a zero-multiplier model from this region\'s catalog'),
   /**
    * Sizing of the test probe, as a token count the user picks from a fixed set.
@@ -1212,7 +1174,6 @@ const poolConfig = z.object({
   autoCheckin: z.boolean().default(false).description('Claim the daily check-in automatically for the accounts checked into this pool (opt-in). Idempotent: an account already checked in today is reported, never re-claimed. Only the CN region has a daily check-in.'),
   growthRedeem: z.boolean().default(false).description('Redeem claimable streak-growth tiers automatically (opt-in, both regions). Only tiers the gateway marks available are written; a locked tier is skipped. Idempotent across repeat runs.'),
   growthActivity: z.boolean().default(false).description('Light up "active today" via one console ACP session per account per day (opt-in, both regions). Spends a small amount of credit. Idempotent: an already-active account sends no session.'),
-  growthTravel: z.boolean().default(false).description('Claim finished Buddy trips and dispatch idle Buddies again automatically (opt-in, CN only). Checked every 30 minutes. Never writes while a trip is traveling, never dispatches after a failed claim, and never bypasses the server daily quota. A Buddy not adopted yet is skipped.'),
   /**
    * Whether the plugin performs EARLY renewal of this region's credentials that
    * are close to expiry (opt-out, default on).
@@ -1242,7 +1203,7 @@ const poolConfig = z.object({
    * account became permanently `credential-rejected` after a single upstream
    * hiccup or after another client rotated its refresh token first.
    *
-   * ON BY DEFAULT, a deliberate departure from the opt-in switches above.
+   * ON BY DEFAULT, a deliberate departure from the three opt-in switches above.
    * The difference is what it spends: a pass where no credential is within its
    * margin is a local read, sends no upstream request, never spends credit, and
    * never changes which account serves a request.
@@ -1665,11 +1626,6 @@ export const Config: z<Config> = z.object({
       .default('balanced')
       .description('Outbound identity profile. "balanced" (default) makes every request claim the same client (WorkBuddy product/IDE/agent headers, X-CodeBuddy-Request, Accept-Language, X-Root-Request-ID, and a per-account X-Machine-ID/X-Session-ID pair) and gives the billing routes a User-Agent plus Origin/Referer. "conservative" restores the 5.16.0 bytes exactly, including X-Product: SaaS.'),
   ) as unknown as z<'conservative' | 'balanced'>,
-  globalCatalogMode: asVolatile(
-    z.union([z.const('desktop'), z.const('legacy')])
-      .default('desktop')
-      .description('Global /v3/config catalog strategy. "desktop" (default) takes the WorkBuddy AI 5.13.x desktop document\'s strict agents[cli].models roster, de-duplicated by display name (cheapest variant wins), and overlays settled CLI prices when available. "legacy" restores the older two-channel CLI+app merge for rollback.'),
-  ) as unknown as z<'desktop' | 'legacy'>,
   /**
    * How often the card re-reads the usage document.
    *
@@ -2139,8 +2095,6 @@ export function apply(ctx: Context, config: Config): void {
         // 每账号覆盖值（设置里齿轮保存的那些）。请求路径按 uid 查，读盘有 5 秒
         // 缓存；保存会立刻失效那次缓存，所以改完下一条请求就生效。
         deviceProfiles,
-        // 国际版目录策略（issue #528）：默认 desktop，legacy 供回退。
-        globalCatalogMode: unwrapVolatile(config.globalCatalogMode) === 'legacy' ? 'legacy' : 'desktop',
         // 真实值档的 token 源。档位由 `deviceProfiles.mode()` 决定：真实值档只
         // 认这一个源，虚拟值档完全不碰它（见 `wireIdentity`）。
         realDevice: turing.tokens,
@@ -2205,25 +2159,6 @@ export function apply(ctx: Context, config: Config): void {
   const settingsNs = settingsNamespaceOf(ctx)
 
   const stacks = {} as Record<WorkBuddyRegion, WorkBuddyRegionStack>
-  /** Monotonic per-region write generation: a manual catalog refresh invalidates
-   *  the startup read still in flight, so it cannot land stale rates afterwards. */
-  const catalogRefreshEpoch: Partial<Record<WorkBuddyRegion, number>> = {}
-  const cascade = createCascadeGuard({ warn: text => ctx.logger.warn(text) })
-  const lookupSession = (id: string) => (ctx as unknown as { get(key: string): { get(key: string): AccountSession | undefined } | undefined }).get('sessions')?.get(id)
-  const bindings = sessionAccounts(lookupSession)
-  // Private local account aliases (#541): state under DSH_HOME, never settings,
-  // credentials or an upstream payload. One store instance shares its writer
-  // queue across every region/route in this plugin instance.
-  const aliasStore = accountAliases()
-  const events = ctx as unknown as { on(name: string, listener: (session: AccountSession) => void): () => boolean }
-  ctx.effect(() => events.on('session/created', session => {
-    void bindings.created(session)?.catch(() => ctx.logger.warn('WorkBuddy session account initialization failed'))
-  }))
-  function guardFor(region: WorkBuddyRegion) {
-    if (region !== 'cn') return undefined
-    const pool = regionStateOf(current(), region).pool
-    return pool?.enabled && pool.cascadeGuard !== false ? cascade : undefined
-  }
   /**
    * Per-region credit accumulators (issue #320), HOISTED out of the loop below
    * so the usage route — built once, after the loop — can read every region's
@@ -2391,7 +2326,7 @@ export function apply(ctx: Context, config: Config): void {
       // Issue #330: remember which model this region is actually using, so the
       // availability probe measures THAT one instead of a separate preference.
       onRequestModel: modelId => { lastRequestModelByRegion[region] = modelId },
-      onUpstreamUsage: (usage, accountId) => {
+      onUpstreamUsage: usage => {
         // Issue #320: count the turn's credits before handing the counts to the
         // body report, so the readout works whether or not reporting is on.
         if (usage !== undefined) {
@@ -2406,7 +2341,9 @@ export function apply(ctx: Context, config: Config): void {
         pendingUsage?.(usage)
         // #411: shorten the balance blind spot after a billed turn. The helper
         // debounces per account and is a no-op unless a credit floor is set.
-        if (accountId) schedulePoolCreditRefresh(region, accountId)
+        void stacks[region].store.current().then(credential => {
+          if (credential !== undefined) schedulePoolCreditRefresh(region, workbuddyAccountId(credential))
+        }).catch(() => undefined)
       },
       // #392: response-side reasoning counts complete the self-check. They are
       // attached to the same body-report line, independently of token usage.
@@ -2416,62 +2353,11 @@ export function apply(ctx: Context, config: Config): void {
       // renders "could not produce a useful summary", so this is the only route
       // the observation takes to a surface the user can see.
       reportRefusal: report => { recordRefusal(report) },
-      cascadeGuard: () => guardFor(region),
-      cascadeRetryAt: async modelId => (await chatCandidates(region, modelId)).retryAt,
-      onSessionServed: (id, account) => bindings.served(region, id, account),
-      sessionRoute: async (id, modelId, signal) => {
-        const session = sessionForAccountRoute(lookupSession, id)
-        if (!session) return null
-        const { choice, served, confirm } = await bindings.snapshot(region, session)
-        if (choice === 'follow') return undefined
-        const prefs = poolPreferencesOf(current(), region)
-        if (prefs.enabled) {
-          await refreshDepletedPoolCredits(region, signal)
-          await ensurePoolCredits(region, signal)
-        }
-        const routeAccounts = await stacks[region].store.accounts()
-        const routeGuard = modelId ? guardFor(region) : undefined
-        const availability = await sessionAccountAvailability({
-          accounts: routeAccounts,
-          memberIds: new Set(prefs.memberAccountIds),
-          probes: await readPoolProbes(region),
-          credits: await readPoolCredits(region),
-          resets: routeGuard && modelId
-            ? await routeGuard.accountResets(modelId, routeAccounts.map(account => account.id))
-            : undefined,
-          poolEnabled: prefs.enabled,
-          creditFloor: prefs.creditFloor,
-          modelId,
-        })
-        let candidates: string[]
-        if (choice === 'auto') {
-          if (!prefs.enabled) {
-            // Turning the pool off never enables rotation behind the user’s back.
-            return undefined
-          }
-          const { members, retryAt } = await chatCandidates(region, modelId)
-          if (retryAt !== undefined) return retryAt
-          const rows = rankPool(members, Date.now(), prefs.orderAccountIds, store.rotatedAccount(), prefs.creditFloor)
-          candidates = sessionAccountCandidates(choice, rows
-            .filter(row => !row.excludedBy)
-            .map(row => row.account.id), served, availability)
-        } else {
-          // A manual preference is a binding, not a hint. If it is no longer
-          // eligible, fail closed instead of silently billing another account.
-          candidates = sessionAccountCandidates(choice, [], served, availability)
-        }
-        for (const account of candidates) {
-          signal.throwIfAborted()
-          const credential = await store.credentialForUse(account).catch(() => undefined)
-          if (credential && workbuddyAccountId(credential) === account) return { credential, confirm }
-        }
-        throw new Error('No eligible WorkBuddy session account')
-      },
-      prepareAccount: async (signal, modelId) => {
+      prepareAccount: async signal => {
         await refreshDepletedPoolCredits(region, signal)
-        if (!signal?.aborted) return applyPoolSelection(region, signal, modelId)
+        if (!signal?.aborted) await applyPoolSelection(region, signal)
       },
-      failoverAccount: (tried, modelId) => failoverAccountFor(region, tried, modelId),
+      failoverAccount: triedAccountIds => failoverAccountFor(region, triedAccountIds),
       // Asked only after a request has ALREADY failed and the pool found nowhere
       // to go, so the reply can say why instead of only that it tried. It runs at
       // most once per failed request — never on a request that succeeded.
@@ -2728,7 +2614,6 @@ export function apply(ctx: Context, config: Config): void {
 
   let current = () => config
   let invalidateCatalog = (): void => {}
-  registerCascadeWait(ctx, () => !!guardFor('cn') && regionStateOf(current(), 'cn').pool?.autoWaitForReset === true)
 
   /**
    * Issue #332: the plugin opt-in also points the host's `web.searchProvider`
@@ -3974,57 +3859,6 @@ export function apply(ctx: Context, config: Config): void {
       }
     }
     return registerWorkBuddyStatusRoute(webCtx, {
-    sessionAccount: async (region, body) => {
-      const pool = poolPreferencesOf(current(), region).enabled
-      const allAccounts = await stacks[region].store.accounts()
-      const prefs = poolPreferencesOf(current(), region)
-      const modelId = typeof body['model'] === 'string' && body['model'].length <= 512 ? body['model'] : undefined
-      const guard = modelId ? guardFor(region) : undefined
-      const availability = await sessionAccountAvailability({
-        accounts: allAccounts,
-        memberIds: new Set(prefs.memberAccountIds),
-        probes: await readPoolProbes(region),
-        credits: await readPoolCredits(region),
-        resets: guard && modelId ? await guard.accountResets(modelId, allAccounts.map(account => account.id)) : undefined,
-        poolEnabled: pool,
-        creditFloor: prefs.creditFloor,
-        modelId,
-      })
-      // Default numbering follows the account-management list, never the pool
-      // ranking or the filtered menu order (#541).
-      const ordinalById = new Map(allAccounts.map((account, index) => [account.id, index + 1]))
-      const aliases = await aliasStore.list(region).catch(() => ({} as Record<string, string>))
-      const rows = pool ? await poolMemberAccounts(region) : allAccounts
-      const accounts = rows.map(({ id, accountName }, index) => {
-        const ordinal = ordinalById.get(id) ?? index + 1
-        const alias = aliases[id]
-        // Full, unmasked upstream name. `label` is the legacy pre-localized
-        // field; the current client composes 「alias · full name」 from
-        // accountName/alias/ordinal in the active locale.
-        const label = alias !== undefined && accountName !== ''
-          ? `${alias} · ${accountName}`
-          : alias ?? (accountName !== '' ? accountName : `账号 ${ordinal}`)
-        return {
-          id,
-          label,
-          accountName,
-          ordinal,
-          available: availability.get(id)?.available === true,
-          availability: availability.get(id),
-          ...alias === undefined ? {} : { alias },
-        }
-      })
-      return bindings.menu(region, body, accounts, pool)
-    },
-    accountAliases: {
-      names: region => aliasStore.list(region),
-      set: async (region, accountId, alias) => {
-        const accounts = await stacks[region].store.accounts()
-        if (!accounts.some(account => account.id === accountId)) return undefined
-        const stored = await aliasStore.set(region, accountId, alias)
-        return { accountId, alias: stored }
-      },
-    },
     store: region => stacks[region].store,
     client,
     // Issue #261: the deployer's trusted authorities, read at REQUEST time from
@@ -4397,7 +4231,7 @@ export function apply(ctx: Context, config: Config): void {
       const quotaRefreshAtMs = await quotaRefreshOf(region, credential)
       const results = []
       for (const modelId of modelIds) {
-        results.push(await guardedProbe(region, {
+        results.push(await probeModel({
           client,
           credential,
           modelId,
@@ -4531,17 +4365,10 @@ export function apply(ctx: Context, config: Config): void {
        */
       memberNames: async (region: WorkBuddyRegion) => {
         const probes = await readPoolProbes(region)
-        const aliases = await aliasStore.list(region).catch(() => ({} as Record<string, string>))
         const names: Record<string, string> = {}
         for (const [accountId, probe] of Object.entries(probes)) {
-          const measured = probe.accountName
-          const alias = aliases[accountId]
-          if (alias !== undefined && measured !== undefined && measured !== '') names[accountId] = `${alias} · ${measured}`
-          else if (measured !== undefined && measured !== '') names[accountId] = measured
-          else if (alias !== undefined) names[accountId] = alias
-        }
-        for (const [accountId, alias] of Object.entries(aliases)) {
-          if (names[accountId] === undefined) names[accountId] = alias
+          if (probe.accountName === undefined || probe.accountName === '') continue
+          names[accountId] = probe.accountName
         }
         return names
       },
@@ -4794,7 +4621,6 @@ export function apply(ctx: Context, config: Config): void {
               status: row.status === 'done' ? 'claimed' : row.status === 'skipped' ? 'already' : 'failed',
               ...row.credit === undefined ? {} : { credit: row.credit },
               ...row.message === undefined ? {} : { message: row.message },
-              ...row.reason === undefined ? {} : { reason: row.reason },
             })
           }
           mapped.push(...readonlyRows)
@@ -4824,20 +4650,6 @@ export function apply(ctx: Context, config: Config): void {
         await poolMembersOf(region)
         await applyPoolSelection(region)
         return rows
-      },
-      /**
-       * Manual "advance cat travel now" for every pooled CN account
-       * (issue #463). Same batch as the background timer, but ignores the
-       * opt-in switch: the user clicked, so it runs once now. Membership is
-       * still the scope. The route rejects this on non-CN before reaching here.
-       */
-      travelSupported: region => region === 'cn',
-      travelRun: async region => {
-        const all: TravelTarget[] = (await poolMemberAccounts(region)).map(account => ({
-          accountId: account.id,
-          accountName: account.accountName,
-        }))
-        return runTravelBatch(region, all)
       },
       test: async (region, modelId, onRow, scope) => {
         // `scope=all`: probe EVERY plugin OAuth account in BOTH regions on each
@@ -4973,16 +4785,6 @@ export function apply(ctx: Context, config: Config): void {
        */
       removeOne: async (region, accountId) => {
         const removed = await stacks[region].store.removeAccount(accountId)
-        // An alias belongs to the account it named: deleting that account's
-        // local entry must not leave a stale label behind if the same stable
-        // id signs in again later (#541). Cleanup is best-effort — the
-        // credential is already gone, so an alias-file failure is logged, not
-        // reported as a failed removal — but always keyed to THIS region.
-        try {
-          await aliasStore.remove(region, accountId)
-        } catch (error: unknown) {
-          ctx.logger.warn('dsh-workbuddy-account: account removed, but its local alias could not be cleaned up', error)
-        }
         try {
           await clearRegionAccountSelection(
             hostSettings(),
@@ -5359,7 +5161,6 @@ export function apply(ctx: Context, config: Config): void {
   const failoverAccountFor = async (
     region: WorkBuddyRegion,
     triedAccountIds: readonly string[],
-    modelId?: string,
   ): Promise<WorkBuddyCredential | undefined> => {
     if (!poolPreferencesOf(current(), region).enabled) return undefined
     await ensurePoolCredits(region)
@@ -5372,7 +5173,7 @@ export function apply(ctx: Context, config: Config): void {
     // `tried` and skipped below. Passing it would protect an account this
     // request has just abandoned.
     const prefs = poolPreferencesOf(current(), region)
-    for (const row of rankPool((await chatCandidates(region, modelId)).members, Date.now(), prefs.orderAccountIds, undefined, prefs.creditFloor)) {
+    for (const row of rankPool(await localPoolMembers(region), Date.now(), prefs.orderAccountIds, undefined, prefs.creditFloor)) {
       // `excludedBy` carries the reason a measurement rules an account out.
       // Skipping on it is what makes "try until none is usable" mean usable
       // rather than merely "not yet tried": re-hitting an account the upstream
@@ -5421,9 +5222,6 @@ export function apply(ctx: Context, config: Config): void {
       // Nothing is excluded, yet failover found no candidate: every member was
       // either already tried this request or has no resolvable credential. The
       // first is the common case and the honest one to report.
-      if (members.length === 1) {
-        return { message: '账号池仅有一个账号，本次请求已尝试该账号', transient: false }
-      }
       return { message: '池中其余账号本次请求都已尝试过', transient: false }
     }
     // One clause per DISTINCT reason, with a count, so "三个账号都在冷却" reads
@@ -5511,38 +5309,6 @@ export function apply(ctx: Context, config: Config): void {
         ...account.credentialIssuedAtMs === undefined ? {} : { tokenIssuedAtMs: account.credentialIssuedAtMs },
       }
     })
-  }
-
-  /** Routing uses the actual outgoing model, not the UI's last probe target. */
-  async function chatCandidates(region: WorkBuddyRegion, modelId?: string): Promise<{
-    members: WorkBuddyPoolMember[], retryAt?: number
-  }> {
-    const members = await localPoolMembers(region)
-    const guard = modelId && guardFor(region)
-    if (!guard || !modelId) return { members }
-    const resets = await guard.accountResets(modelId, members.map(m => m.account.id))
-    return chatPoolView(members, modelId, resets, Date.now(), poolPreferencesOf(current(), region).creditFloor)
-  }
-
-  /** A test may extend its own clock, never the pool backoff. A skipped test is not a measurement. */
-  async function guardedProbe(
-    region: WorkBuddyRegion, input: Parameters<typeof probeModel>[0], stopped?: Set<string>,
-  ): ReturnType<typeof probeModel> {
-    const guard = guardFor(region)
-    const { modelId, credential } = input
-    if (!guard) return probeModel(input)
-    const id = workbuddyAccountId(credential)
-    if (stopped?.has(modelId) || !await guard.canProbe(modelId, id)) {
-      return { modelId, outcome: 'skipped', status: 0, message: '国内池冷却或等待对话恢复，已跳过本次测试。' }
-    }
-    const result = await probeModel(input)
-    if (result.outcome === 'rate-limited' && result.message && businessCodeOf(result.message) === 6004) {
-      stopped?.add(modelId)
-      const now = Date.now()
-      const retryAt = Math.max(result.retryAtMs ?? 0, parseUpstreamResetAt(result.message) ?? 0)
-      await guard.limit(modelId, id, retryAt > now ? retryAt : rateResetAt(result.message, undefined, now), 'probe')
-    }
-    return result
   }
 
   /** Merge fresh balance readings into memory and the shared pool file (#411). */
@@ -5743,10 +5509,10 @@ export function apply(ctx: Context, config: Config): void {
   const recordAccountFailure = async (
     region: WorkBuddyRegion,
     accountId: string,
-    failure: { status: number, kind: UpstreamErrorKind, message: string, modelId?: string, retryAtMs?: number },
+    failure: { status: number, kind: UpstreamErrorKind, message: string, modelId?: string },
   ): Promise<void> => {
     if (!poolPreferencesOf(current(), region).enabled) return
-    if (failure.kind === 'client' || failure.kind === 'model_tier') return
+    if (failure.kind === 'client') return
     // ISSUE #337: a request that never reached the upstream (`status: 0`) used
     // to be dropped here entirely. A pool then kept picking the same account,
     // failing over on every turn, and injecting a "switched account" notice —
@@ -5806,7 +5572,7 @@ export function apply(ctx: Context, config: Config): void {
     // request re-picking this account, short enough to heal quickly.
     const retryAtMs = transport
       ? Date.now() + TRANSPORT_COOLDOWN_MS
-      : failure.retryAtMs ?? cooled.retryAtMs
+      : cooled.retryAtMs
     const message = failure.message === '' ? '' : redactUpstreamText(failure.message)
     await writePoolProbes(region, {
       [accountId]: {
@@ -5846,7 +5612,7 @@ export function apply(ctx: Context, config: Config): void {
    * request still goes out (to the user's account when the pool is off, which is
    * the safe default).
    */
-  const applyPoolSelection = async (region: WorkBuddyRegion, signal?: AbortSignal, modelId?: string): Promise<void | number> => {
+  const applyPoolSelection = async (region: WorkBuddyRegion, signal?: AbortSignal): Promise<void> => {
     const store = stacks[region].store
     if (!poolPreferencesOf(current(), region).enabled) {
       store.setRotatedAccount(undefined)
@@ -5868,16 +5634,17 @@ export function apply(ctx: Context, config: Config): void {
       }
     }
     const prefs = poolPreferencesOf(current(), region)
-    const { members, retryAt } = await chatCandidates(region, modelId)
-    if (retryAt !== undefined) return retryAt
     const winner = rankPool(
-      members,
+      await localPoolMembers(region),
       Date.now(),
       prefs.orderAccountIds,
       incumbent,
       prefs.creditFloor,
     ).find(row => row.excludedBy === undefined)
-    // Retain the legacy saved-selection fallback only outside known rate cooldowns.
+    // Nobody usable is NOT "no account": clearing the override hands the REQUEST
+    // to the saved selection, and the failure is then reported honestly instead of
+    // being masked by a pool with nothing better to offer. (The card does not
+    // present that fallback as healthy — see `servingAccountIsExcluded`.)
     store.setRotatedAccount(winner?.account.id)
     if ((winner?.account.id ?? '') !== (incumbent ?? '')) {
       void writePoolRotation(region, winner?.account.id ?? '', Date.now())
@@ -6022,8 +5789,6 @@ export function apply(ctx: Context, config: Config): void {
     const probeInputTokens = pool?.probeInputTokens
     return {
       enabled: pool?.enabled === true,
-      cascadeGuard: region === 'cn' && pool?.cascadeGuard !== false,
-      autoWaitForReset: region === 'cn' && pool?.autoWaitForReset === true,
       targetModelId: pool?.targetModelId ?? '',
       // Passed through as a plain copy: the config value is a live cosmokit
       // reference on the 0.1.7 line, and handing that to a route would let a
@@ -6045,7 +5810,6 @@ export function apply(ctx: Context, config: Config): void {
       autoCheckin: pool?.autoCheckin === true,
       growthRedeem: pool?.growthRedeem === true,
       growthActivity: pool?.growthActivity === true,
-      growthTravel: pool?.growthTravel === true,
       // `!== false`, not `=== true`: this switch is opt-OUT, so an absent key
       // (an older profile, or one written before the field existed) must read as
       // ON. Spelling it the other way would make the Host default it off while
@@ -6126,8 +5890,6 @@ export function apply(ctx: Context, config: Config): void {
    */
   function poolRunnerDeps(region: WorkBuddyRegion): WorkBuddyPoolRunnerDeps {
     const store = stacks[region].store
-    // Scope the stop to this batch. Tests never advance the chat backoff.
-    const stopped = new Set<string>()
     return {
       credentialFor: accountId => store.credentialForUse(accountId),
       fetchCheckinStatus: credential => client.fetchCheckinStatus(credential),
@@ -6154,14 +5916,14 @@ export function apply(ctx: Context, config: Config): void {
         const inputTokens = resolveProbeInputTokens(
           poolPreferencesOf(current(), region).probeInputTokens,
         )
-        return guardedProbe(region, {
+        return probeModel({
           client,
           credential,
           modelId,
           nowMs: Date.now(),
           inputTokens,
           ...quotaRefreshAtMs === undefined ? {} : { quotaRefreshAtMs },
-        }, stopped)
+        })
       },
     }
   }
@@ -6708,121 +6470,8 @@ export function apply(ctx: Context, config: Config): void {
   refreshGrowthSchedules()
   ctx.effect(() => () => { stopGrowth() })
 
-  /* ---------------------------------------------------------------------- *
-   * Buddy cat travel (issue #463) — CN-only sibling of the growth jobs.
-   *
-   * Same timer shape as the growth jobs, kept separate because travel is NOT
-   * a once-a-day settlement: a trip lasts 1–4 hours and the reward must be
-   * collected before the next dispatch, so the job runs on a recurring
-   * heartbeat (the idle growth cadence, 30 minutes) for as long as the switch
-   * is on. It is gated on the opt-in switch alone, exactly like check-in and
-   * growth after #385 — pool.enabled is the routing switch, not consent for
-   * automation, and an empty member list still means no targets and no
-   * request.
-   *
-   * Only CN has the travel module: international accounts return an empty
-   * data object, so this loop never arms there and a hand-edited profile
-   * cannot make it spend requests per account on a refusal.
-   * ---------------------------------------------------------------------- */
-  const travelTimers: Partial<Record<WorkBuddyRegion, ReturnType<typeof setTimeout>>> = {}
-  const travelRunning: Partial<Record<WorkBuddyRegion, boolean>> = {}
-  // One lifetime per plugin instance. Disposal cancels manual and scheduled
-  // batches, including the current account, and prevents timer re-arming.
-  // A settings toggle controls only the clock, not this lifetime.
-  const travelLifetime = new AbortController()
-  const travelSignal = travelLifetime.signal
-  const TRAVEL_REGIONS: readonly WorkBuddyRegion[] = ['cn']
-
-  function travelEnabled(region: WorkBuddyRegion): boolean {
-    if (region !== 'cn') return false
-    return poolPreferencesOf(current(), region).growthTravel
-  }
-
-  /** One travel batch over the given targets — the ONE implementation both the timer and manual button call. */
-  async function runTravelBatch(region: WorkBuddyRegion, targets: readonly TravelTarget[]): Promise<TravelRow[]> {
-    const store = stacks[region].store
-    return runTravelAll(targets, {
-      signal: travelSignal,
-      credentialFor: id => store.credentialForUse(id),
-      readStatus: credential => client.fetchTravelStatus(credential as WorkBuddyCredential, travelSignal),
-      readLocations: credential => client.fetchTravelConfig(credential as WorkBuddyCredential, travelSignal),
-      depart: (credential, locationId) => client.departTravel(credential as WorkBuddyCredential, locationId, travelSignal),
-      claim: (credential, recordId) => client.claimTravel(credential as WorkBuddyCredential, recordId, travelSignal),
-      isNoBuddy: isTravelNoBuddyError,
-    })
-  }
-
-  async function travelTick(region: WorkBuddyRegion): Promise<void> {
-    if (travelSignal.aborted || travelRunning[region] === true) return
-    travelRunning[region] = true
-    try {
-      if (!travelEnabled(region)) return
-      const all: TravelTarget[] = (await poolMemberAccounts(region)).map(account => ({
-        accountId: account.id,
-        accountName: account.accountName,
-      }))
-      if (all.length > 0) await runTravelBatch(region, all)
-    } catch (error: unknown) {
-      ctx.logger.warn(`dsh-workbuddy-account: travel tick failed (${region})`, error)
-    } finally {
-      travelRunning[region] = false
-      // Re-arm only when the switch is STILL on and no pending timer exists.
-      // A quick off→on can arm a fresh zero-delay timer while this tick is in
-      // flight; that timer fires (clearing its registration below), sees
-      // `travelRunning`, and returns — this line then keeps the heartbeat
-      // alive. When the tick settles while the switch is off, arm NOTHING: a
-      // timer armed during the off window would fire on the disabled early
-      // return and leave a ghost registration that makes the next enable skip
-      // scheduling forever.
-      if (!travelSignal.aborted && travelEnabled(region) && travelTimers[region] === undefined) {
-        scheduleTravel(region, TRAVEL_IDLE_MS)
-      }
-    }
-  }
-
-  function scheduleTravel(region: WorkBuddyRegion, delayMs: number): void {
-    if (travelSignal.aborted) return
-    const existing = travelTimers[region]
-    if (existing !== undefined) clearTimeout(existing)
-    const timer = setTimeout(() => {
-      if (travelSignal.aborted) return
-      // Clear the registration as soon as the timer fires, BEFORE any running
-      // guard can return: a fired handle is not a pending timer, and leaving it
-      // registered would make `travelTick`'s finally skip re-arming.
-      if (travelTimers[region] === timer) delete travelTimers[region]
-      void travelTick(region)
-    }, delayMs)
-    timer.unref?.()
-    travelTimers[region] = timer
-  }
-
-  function syncTravel(): void {
-    if (travelSignal.aborted) return
-    for (const region of TRAVEL_REGIONS) {
-      if (travelEnabled(region)) {
-        if (travelTimers[region] === undefined) scheduleTravel(region, 0)
-        continue
-      }
-      const timer = travelTimers[region]
-      if (timer !== undefined) {
-        clearTimeout(timer)
-        delete travelTimers[region]
-      }
-    }
-  }
-
-  function stopTravel(): void {
-    travelLifetime.abort()
-    for (const timer of Object.values(travelTimers)) clearTimeout(timer)
-    for (const region of Object.keys(travelTimers) as WorkBuddyRegion[]) delete travelTimers[region]
-  }
-
-  function refreshTravelSchedules(): void { syncTravel() }
-  refreshTravelSchedules()
-  ctx.effect(() => () => { stopTravel() })
-
   /* ----------------------------------------------------------------------
-   * Credential renewal: its own clock, as a peer of the reward jobs.
+   * Credential renewal: its own clock, as a peer of the three reward jobs.
    *
    * WHY NOT A SUB-STEP of check-in. The reward jobs all talk to APIs a consumer
    * account owns, so they deliberately skip enterprise members (`enterprise` in
@@ -7028,9 +6677,6 @@ export function apply(ctx: Context, config: Config): void {
       // The two growth switches (issue #286) are volatile siblings; re-arm or
       // disarm their timers on the same update so a toggle takes effect at once.
       refreshGrowthSchedules()
-      // The cat-travel switch (issue #463) is a volatile sibling too: toggling
-      // it arms or disarms its CN timer immediately, with no restart.
-      refreshTravelSchedules()
       // Credential renewal is a sibling too, with its own clock: same rule, the
       // switch has to bite on the next write rather than at the next restart.
       refreshCredentialSchedules()
@@ -7295,7 +6941,6 @@ export function apply(ctx: Context, config: Config): void {
         // disabled region from contributing an error to the log on every start.
         if (!regionEnabled(current(), region)) continue
         void (async () => {
-          const startupEpoch = catalogRefreshEpoch[region] ?? 0
           try {
             const epoch = catalogWriteEpoch[region] ?? 0
             const credential = await stacks[region].store.resolve()
@@ -7313,10 +6958,7 @@ export function apply(ctx: Context, config: Config): void {
             // answer. Without them a rate limit could leave the picker with
             // one row and nothing to explain it.
             const models = await withBusyLevels(region, rosterOfReadFor(region, read))
-            // A manual refresh that started while this startup read was in
-            // flight owns the catalog now; a stale startup answer must not
-            // overwrite its newer rates (issue #214 race).
-            if (stopped || (catalogRefreshEpoch[region] ?? 0) !== startupEpoch) return
+            if (stopped) return
             const state = regionStateOf(current(), region)
             // The degradation rides with the roster, so the card can say the
             // directory is partial (issue #288) instead of the user reading

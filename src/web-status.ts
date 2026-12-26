@@ -57,8 +57,7 @@ import type {
   WorkBuddyPoolCheckinRow,
   WorkBuddyPoolTestRow,
 } from './account-pool-run.ts'
-import type { TravelRow } from './growth-travel.ts'
-import { fastDetailOf, preserveCascadeSwitches, regionOfStatusUrl, regionsMapOf, transferActionOf } from './status-paths.ts'
+import { fastDetailOf, regionOfStatusUrl, regionsMapOf, transferActionOf } from './status-paths.ts'
 import type { WorkBuddyCreditPosition } from './status-paths.ts'
 import { toWebCatalogDegradation } from './status-paths.ts'
 import type { RosterSeenReadout } from './roster-seen-store.ts'
@@ -87,13 +86,10 @@ import {
   WORKBUDDY_TRANSFER_PATH,
   WORKBUDDY_ACCOUNT_CREDITS_PATH,
   WORKBUDDY_USAGE_PATH,
-  SESSION_ACCOUNT_PATH,
-  ACCOUNT_ALIAS_PATH,
   WORKBUDDY_LEDGER_PATH,
   WORKBUDDY_POLL_INTERVALS_MS,
   WORKBUDDY_DEFAULT_POLL_INTERVAL_MS,
 } from './status-paths.ts'
-import { normalizeAccountAlias, type AccountAliasError } from './account-alias.ts'
 import type {
   WorkBuddyTransferExportAnswer,
   WorkBuddyTransferImportAnswer,
@@ -222,14 +218,6 @@ function snapshotOf(
 
 /** Constructor dependencies. */
 export interface WorkBuddyStatusRouteOptions {
-  sessionAccount?: (region: WorkBuddyRegion, body: Record<string, unknown>) => Promise<unknown>
-  /**
-   * Private local account aliases (#541). Names are keyed by stable account
-   * id; the optional writer is exposed through the protected POST route below.
-   * Absent on an older Host: every surface falls back to the full upstream
-   * name (or the numbered default).
-   */
-  accountAliases?: WorkBuddyAccountAliasDeps
   /** The region-scoped credential store backing each region's requests. */
   store(region: WorkBuddyRegion): WorkBuddyCredentialStore
   client: Pick<WorkBuddyUpstreamClient, 'fetchCredits' | 'fetchCheckinStatus' | 'claimDailyCheckin' | 'fetchBenefits' | 'claimBenefit'>
@@ -698,18 +686,6 @@ export interface WorkBuddyStatusRouteOptions {
   trustedHosts?(): readonly string[]
 }
 
-/** Host-side alias capability injected into the status routes (#541). */
-export interface WorkBuddyAccountAliasDeps {
-  /** Custom aliases for one region, keyed by stable account id. */
-  names(region: WorkBuddyRegion): Promise<Readonly<Record<string, string>>>
-  /**
-   * Persist (or clear, with null) one validated alias. Undefined means the
-   * account does not exist in THIS region — the route answers 404 rather than
-   * creating an alias for an id the region does not list.
-   */
-  set(region: WorkBuddyRegion, accountId: string, alias: string | null): Promise<{ accountId: string; alias: string | null } | undefined>
-}
-
 /**
  * What the transfer route needs from the Host. Everything is region-scoped:
  * the two regions' vaults are parallel stacks, and an export of one tab must
@@ -772,8 +748,6 @@ export interface WorkBuddyPoolDeps {
   /** The region's stored preferences, resolved from the Host config. */
   preferences(region: WorkBuddyRegion): {
     enabled: boolean
-    cascadeGuard?: boolean
-    autoWaitForReset?: boolean
     targetModelId: string
     /** Per-account override of `targetModelId` (issue #61). */
     /**
@@ -810,8 +784,6 @@ export interface WorkBuddyPoolDeps {
     growthRedeem?: boolean
     /** Auto-light "active today" via ACP (issue #286, opt-in, both regions). */
     growthActivity?: boolean
-    /** Auto-advance domestic Buddy cat travel (issue #463, opt-in, CN only). */
-    growthTravel?: boolean
     /**
      * Whether the plugin refreshes this region's logins early while they are close
      * to expiring (opt-out). Optional on the contract so a caller that predates the
@@ -967,12 +939,6 @@ export interface WorkBuddyPoolDeps {
    */
   checkinSupported?(region: WorkBuddyRegion): boolean
   /**
-   * Whether this region offers Buddy cat travel at all (issue #463). Only CN
-   * does; the card hides the switch/button when false and the route refuses
-   * the action before reaching {@link travelRun}.
-   */
-  travelSupported?(region: WorkBuddyRegion): boolean
-  /**
    * Claim the daily reward for every account of one region.
    *
    * Absent means the action answers 503 — the same contract as {@link
@@ -987,13 +953,6 @@ export interface WorkBuddyPoolDeps {
    * batch (`done`/`skipped`/`failed` plus a message).
    */
   growthRun?(region: WorkBuddyRegion, action: 'growth-redeem' | 'growth-activity', scope?: 'all'): Promise<readonly WorkBuddyPoolCheckinRow[]>
-  /**
-   * Manually advance cat travel for every pooled CN account (issue #463).
-   * The on-demand equivalent of the opt-in background switch; absent means
-   * the action answers 503. Rows are travel-specific (departed/claimed/
-   * traveling/skipped/failed with location and server ETA).
-   */
-  travelRun?(region: WorkBuddyRegion): Promise<readonly TravelRow[]>
   /**
    * What the automatic check-in has settled today, when it is switched on
    * (issue #191).
@@ -1368,37 +1327,6 @@ type WorkBuddyWebModelFromInfo = import('./status-paths.ts').WorkBuddyWebModel
  * name carries whatever the desktop app recorded, and `''` means the card
  * should show its own placeholder rather than an identifier.
  */
-/** Read one region's custom aliases; a missing/broken alias file must not blank the card. */
-async function accountAliasNames(
-  deps: WorkBuddyStatusRouteOptions,
-  region: WorkBuddyRegion,
-): Promise<Readonly<Record<string, string>>> {
-  if (deps.accountAliases === undefined) return {}
-  try {
-    return await deps.accountAliases.names(region)
-  } catch {
-    return {}
-  }
-}
-
-/**
- * Alias + ordinal fields for one account, numbered by the account-management
- * list (`order`) — never by a ranked pool's row position (#541).
- */
-function aliasFieldsOf(
-  order: readonly string[],
-  aliases: Readonly<Record<string, string>>,
-  id: string,
-  fallbackOrdinal: number,
-): { ordinal: number; alias?: string } {
-  const at = order.indexOf(id)
-  const alias = aliases[id]
-  return {
-    ordinal: at >= 0 ? at + 1 : fallbackOrdinal,
-    ...typeof alias === 'string' && alias !== '' ? { alias } : {},
-  }
-}
-
 function toWebAccount(account: {
   id: string
   accountName: string
@@ -1409,11 +1337,10 @@ function toWebAccount(account: {
   selected: boolean
   /** Credential belongs to an enterprise/education tenant (issue #129). */
   enterprise?: boolean
-}, aliasFields: { ordinal: number; alias?: string } = { ordinal: 0 }): WorkBuddyWebAccount {
+}): WorkBuddyWebAccount {
   return {
     id: account.id,
     accountName: account.accountName,
-    ...aliasFields,
     domain: account.domain,
     source: account.source,
     credentialOwner: account.credentialOwner ?? (account.source === 'desktop' ? 'desktop' : 'unknown'),
@@ -1513,12 +1440,10 @@ export async function workBuddyAccountCredits(
 ): Promise<WorkBuddyWebAccountCredit[]> {
   const store = deps.store(region)
   const accounts = await store.accounts()
-  const aliasOrder = accounts.map(account => account.id)
-  const aliasNames = await accountAliasNames(deps, region)
   // Read once, not per account: it is a single local file, and the rule that
   // turns a measurement into an exclusion must stay the pool's (`exclusionOf`).
   const exclusions = await deps.accountExclusions?.(region).catch(() => undefined) ?? {}
-  return Promise.all(accounts.map(async (account, index) => {
+  return Promise.all(accounts.map(async account => {
     const credential = await store.credentialFor(account.id).catch(() => undefined)
     const answer = credential === undefined
       ? undefined
@@ -1528,7 +1453,6 @@ export async function workBuddyAccountCredits(
     return {
       id: account.id,
       accountName: account.accountName,
-      ...aliasFieldsOf(aliasOrder, aliasNames, account.id, index + 1),
       selected: account.selected,
       ...answer === undefined ? {} : { credits: answer.total },
       // Both fields are optional on the document shape, so they are spread
@@ -1698,11 +1622,6 @@ export async function workBuddyWebStatus(
   const fast = options.detail === 'fast'
   const store = deps.store(region)
   const accounts = await store.accounts()
-  // Account-management order (this exact store scan) is the numbering source
-  // for default labels on every surface (#541); aliases are private and local.
-  const aliasOrder = accounts.map(account => account.id)
-  const aliasNames = await accountAliasNames(deps, region)
-  const aliasFields = (id: string, fallbackOrdinal: number) => aliasFieldsOf(aliasOrder, aliasNames, id, fallbackOrdinal)
   // The card is a live view of this same scan, so this is where a sign-in that
   // happened behind the plugin's back gets noticed — before the next restart.
   deps.regionUsable?.(region, accounts.length > 0)
@@ -1858,7 +1777,7 @@ export async function workBuddyWebStatus(
     // `selectionLost` lets the card tell the two causes apart: an orphaned
     // saved id (the tokens here are fine — re-pick or clear) versus a genuinely
     // signed-out machine (the "sign in again" hint is then accurate).
-    const webAccounts = accounts.map((account, index) => toWebAccount(account, aliasFields(account.id, index + 1)))
+    const webAccounts = accounts.map(toWebAccount)
     // Issue #285: a TOKEN REFRESH rejected upstream used to be wrapped in an
     // ordinary "sign in again" Error, so this branch reported the whole region
     // as signed-out and the card hid `webAccounts` — even though the export
@@ -1954,7 +1873,7 @@ export async function workBuddyWebStatus(
     dropForeignThinking,
     ...lastForeignThinking === undefined ? {} : { lastForeignThinking },
     busyLevels,
-    accounts: accounts.map((account, index) => toWebAccount(account, aliasFields(account.id, index + 1))),
+    accounts: accounts.map(toWebAccount),
     // Stamped with what the plugin OBSERVED, not just what the catalog declares:
     // `displayModels` is the saved/live directory and knows nothing about a
     // refusal the shim recorded, so the badge would never appear on the one row
@@ -2046,7 +1965,7 @@ export async function workBuddyWebStatus(
     // an enhancement, and a credits read that failed inside it must not take
     // the whole status route down with it (the card would then show nothing at
     // all, including the account picker the user needs to recover).
-    ...await poolSectionOf(deps, region, fast, { order: aliasOrder, aliases: aliasNames }),
+    ...await poolSectionOf(deps, region, fast),
   }
 }
 
@@ -2062,21 +1981,14 @@ async function poolSectionOf(
   deps: WorkBuddyStatusRouteOptions,
   region: WorkBuddyRegion,
   fast: boolean,
-  aliases: AccountAliasContext,
 ): Promise<{ pool?: WorkBuddyWebPool }> {
   if (deps.pool === undefined) return {}
   try {
-    const pool = await workBuddyWebPool(deps, region, fast, aliases)
+    const pool = await workBuddyWebPool(deps, region, fast)
     return pool === undefined ? {} : { pool }
   } catch {
     return {}
   }
-}
-
-/** Alias view + management order shared by one status document's projections. */
-interface AccountAliasContext {
-  order: readonly string[]
-  aliases: Readonly<Record<string, string>>
 }
 
 /**
@@ -2108,14 +2020,9 @@ async function workBuddyWebPool(
   deps: WorkBuddyStatusRouteOptions,
   region: WorkBuddyRegion,
   fast = false,
-  aliasContext: AccountAliasContext = { order: [], aliases: {} },
 ): Promise<WorkBuddyWebPool | undefined> {
   const pool = deps.pool
   if (pool === undefined) return undefined
-  // Number defaults by the account-management list (the store's own order),
-  // NOT by the ranked row order below (#541). Aliases are local display data.
-  const aliasOrder = aliasContext.order
-  const aliasNames = aliasContext.aliases
   const preferences = pool.preferences(region)
   // THE first-paint decision (issue #77): the local source answers with saved
   // members and whatever credit reading a previous document already recorded,
@@ -2200,7 +2107,7 @@ async function workBuddyWebPool(
    */
   const memberNames = await pool.memberNames?.(region).catch(() => undefined) ?? undefined
 
-  const accounts: WorkBuddyWebPoolAccount[] = rows.map(({ account, member, ranked: row }, rowIndex) => {
+  const accounts: WorkBuddyWebPoolAccount[] = rows.map(({ account, member, ranked: row }) => {
     const measured = byId.get(account.id)
     // The monthly reset is re-derived HERE, not copied from the reading
     // (issue #346). The reading is a snapshot — on the first paint it can be
@@ -2248,7 +2155,6 @@ async function workBuddyWebPool(
     return {
       accountId: account.id,
       accountName: account.accountName,
-      ...aliasFieldsOf(aliasOrder, aliasNames, account.id, rowIndex + 1),
       credentialOwner: measured?.account.credentialOwner ?? account.credentialOwner ?? 'unknown',
       ...account.enterprise === true ? { enterprise: true } : {},
       // The credential's own validity, for the row's validity block. A member
@@ -2331,11 +2237,6 @@ async function workBuddyWebPool(
 
   return {
     enabled: preferences.enabled,
-    // Saved switches, not runtime gates: disabling the pool must not reset either preference.
-    ...region === 'cn' ? {
-      cascadeGuard: preferences.cascadeGuard !== false,
-      autoWaitForReset: preferences.autoWaitForReset === true,
-    } : {},
     // #376: the safety line, so the card's draft starts from the saved value.
     ...preferences.creditFloor === undefined || preferences.creditFloor === 0
       ? {} : { creditFloor: preferences.creditFloor },
@@ -2343,14 +2244,12 @@ async function workBuddyWebPool(
     // all. The route still refuses the action for an unsupported region, so a
     // stale page cannot reach it by calling the endpoint directly.
     checkinSupported: pool.checkinSupported?.(region) === true,
-    travelSupported: pool.travelSupported?.(region) === true,
     // The SAVED switch, not the running one: the card edits this field, and a
     // draft-and-save cycle must show what is stored. Absent reads as OFF, which
     // is the truth for every profile until someone ticks it.
     ...preferences.autoCheckin !== true ? {} : { autoCheckin: true },
     ...preferences.growthRedeem !== true ? {} : { growthRedeem: true },
     ...preferences.growthActivity !== true ? {} : { growthActivity: true },
-    ...preferences.growthTravel !== true ? {} : { growthTravel: true },
     // EXPLICIT `false` MUST REACH THE CARD. The card reads
     // `pool?.refreshCredentials !== false`, so omitting this field made a saved
     // "off" look like the default ON and the switch snapped back after Save.
@@ -2566,38 +2465,6 @@ export function registerWorkBuddyStatusRoute(ctx: Context, deps: WorkBuddyStatus
         return handle(req, res, region)
       })
     }
-    if (deps.sessionAccount) endpointRegion({ path: SESSION_ACCOUNT_PATH, method: 'POST' }, async (req, res, region) => {
-      const result = await deps.sessionAccount?.(region, await readJsonBody(req, 4096))
-      if (!result) return json(res, 400, { error: 'invalid-session-account' })
-      json(res, 200, result)
-    })
-    // Private local alias write (#541). Goes through the same protected
-    // skeleton as every other mutation: POST only, Host AND Origin loopback
-    // checks, and the default session admission (never `auth: 'anonymous'`).
-    const aliasDeps = deps.accountAliases
-    if (aliasDeps) endpointRegion({ path: ACCOUNT_ALIAS_PATH, method: 'POST' }, async (req, res, region) => {
-      let body: Record<string, unknown>
-      try {
-        body = await readJsonBody(req, 4096)
-      } catch {
-        return json(res, 400, { error: 'invalid-request' })
-      }
-      const accountId = body['accountId']
-      if (!isVaultAccountId(accountId)) return json(res, 400, { error: 'invalid-account-id' })
-      const rawAlias = body['alias']
-      if (rawAlias !== null && typeof rawAlias !== 'string') {
-        return json(res, 400, { error: 'invalid-account-alias', reason: 'invalid' })
-      }
-      const normalized = rawAlias === null
-        ? ({ ok: true, alias: null } as const)
-        : normalizeAccountAlias(rawAlias)
-      if (!normalized.ok) {
-        return json(res, 400, { error: 'invalid-account-alias', reason: normalized.reason })
-      }
-      const result = await aliasDeps.set(region, accountId, normalized.alias)
-      if (result === undefined) return json(res, 404, { error: 'account-not-found' })
-      json(res, 200, result)
-    })
     endpointRegion({ path: WORKBUDDY_USAGE_PATH, method: 'GET', auth: 'anonymous' }, async (req, res, region) => {
       // `detail=fast` is the card's first paint: local state only, so the account
       // list appears in one round trip no matter how slowly billing answers.
@@ -2644,12 +2511,7 @@ export function registerWorkBuddyStatusRoute(ctx: Context, deps: WorkBuddyStatus
       const dismissalsCleared = await store.clearDismissals()
       const accounts = await store.accounts()
       deps.regionUsable?.(region, accounts.length > 0)
-      const order = accounts.map(account => account.id)
-      const names = await accountAliasNames(deps, region)
-      json(res, 200, {
-        accounts: accounts.map((account, index) => toWebAccount(account, aliasFieldsOf(order, names, account.id, index + 1))),
-        dismissalsCleared,
-      })
+      json(res, 200, { accounts: accounts.map(toWebAccount), dismissalsCleared })
     })
     endpointRegion({ path: WORKBUDDY_CHECKIN_PATH, method: 'POST' }, async (_req, res, region) => {
       const credential = await deps.store(region).resolve()
@@ -2838,15 +2700,16 @@ export function registerWorkBuddyStatusRoute(ctx: Context, deps: WorkBuddyStatus
       kind: 'exact',
       path: WORKBUDDY_POOL_PATH,
       handler: async (req: IncomingMessage, res: ServerResponse) => {
-        // Pool actions can claim rewards, start trips, spend real credits or
-        // remove a sign-in. Apply the card's POST + loopback mutation guards.
+        // Both actions are writes: check-in claims a reward on the user's real
+        // account, and a test spends real credits. So POST + loopback, the same
+        // guards the card's other mutations carry.
         if (req.method !== 'POST') return json(res, 405, { error: 'method not allowed' })
         if (!requireLoopback(req, res, deps)) return
         const region = requestRegion(req, res)
         if (region === undefined) return
         const action = poolActionOf(req.url ?? '/')
         if (action === undefined) {
-          return json(res, 400, { error: 'action must be checkin, test, remove, growth-redeem, growth-activity, or travel' })
+          return json(res, 400, { error: 'action must be checkin, test, or remove' })
         }
         const pool = deps.pool
         if (pool === undefined) {
@@ -2970,25 +2833,6 @@ export function registerWorkBuddyStatusRoute(ctx: Context, deps: WorkBuddyStatus
               return json(res, 503, { reason: 'pool-unavailable', error: 'pool growth action unavailable' })
             }
             const rows = await pool.growthRun(region, action, scopeAll ? 'all' : undefined)
-            return json(res, 200, { action, rows })
-          }
-          if (action === 'travel') {
-            // Manual CN-only cat-travel action (issue #463). The region check
-            // comes BEFORE the runner: a stale page or hand-rolled request on
-            // global must learn "not offered here" rather than spend requests
-            // on a region whose travel module does not exist. Not gated on the
-            // opt-in switch — the click is consent for this one run; the
-            // empty-pool guard above still applies.
-            if (pool.travelSupported?.(region) !== true) {
-              return json(res, 409, {
-                reason: 'travel-unsupported',
-                error: 'this region does not offer Buddy cat travel',
-              })
-            }
-            if (pool.travelRun === undefined) {
-              return json(res, 503, { reason: 'pool-unavailable', error: 'pool travel action unavailable' })
-            }
-            const rows = await pool.travelRun(region)
             return json(res, 200, { action, rows })
           }
           if (pool.test === undefined) {
@@ -3186,22 +3030,13 @@ export function registerWorkBuddyStatusRoute(ctx: Context, deps: WorkBuddyStatus
             // remains possible. Deliberately not deeper than the slot: a nested
             // map such as `contextBudgets` is sent whole by its owner, and
             // recursing further would make it impossible to remove an entry.
-            // Exception: an older card cannot send the two CN cooldown flags.
-            // Carry just those forward from the Host, never a stale page mirror.
             const merged: Record<string, unknown> = { ...current }
             for (const [key, slot] of Object.entries(incoming)) {
               const prior = current[key]
-              if (!isPlainRecord(prior) || !isPlainRecord(slot)) {
-                merged[key] = slot
-                continue
-              }
-              const next = { ...prior, ...slot }
-              if (field === 'regions' && key === 'cn' && isPlainRecord(slot.pool)) {
-                next.pool = preserveCascadeSwitches(prior.pool, slot.pool)
-              }
-              merged[key] = next
-            }
-            // A region slot must never be persisted without a model directory
+              merged[key] = isPlainRecord(prior) && isPlainRecord(slot)
+                ? { ...prior, ...slot }
+                : slot
+            }          // A region slot must never be persisted without a model directory
             // (issue #32). The merge above preserves an OMITTED `lastCatalog`, but
             // it cannot invent one: on a profile where no write ever succeeded yet
             // (`current` has no `cn` key at all), a partial payload such as

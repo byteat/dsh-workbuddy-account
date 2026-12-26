@@ -11,12 +11,8 @@
  * 400 and walking the pool would only multiply the wait before the user sees an
  * error they must act on anyway.
  */
-import { mkdtemp, rm } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { rankPool } from '../src/account-pool.ts'
-import { createCascadeGuard } from '../src/cascade-guard.ts'
 import { WorkBuddyCatalog } from '../src/catalog.ts'
 import { workbuddyAccountId } from '../src/auth.ts'
 import type { WorkBuddyCredential, WorkBuddyCredentialStore } from '../src/auth.ts'
@@ -707,111 +703,6 @@ describe('the pool decides who serves the FIRST attempt', () => {
   })
 })
 
-describe('CN cascade guard', () => {
-  it('keeps a slow half-open send exclusive across instances until response headers arrive', async () => {
-    const home = await mkdtemp(join(tmpdir(), 'wb-prefill-'))
-    vi.stubEnv('DSH_HOME', home)
-    const minute = 60_000
-    let time = 0
-    const now = () => time
-    const guard = createCascadeGuard({ now })
-    const peer = createCascadeGuard({ now })
-    const started = Promise.withResolvers<void>()
-    const headers = Promise.withResolvers<WorkBuddyChatResult>()
-    try {
-      await guard.limit('model', 'alpha', minute, 'chat')
-      time = 5 * minute
-      shim = createWorkBuddyShim({
-        store: storeWith([]), catalog: new WorkBuddyCatalog(), cascadeGuard: () => guard,
-        client: { chatStream: async () => { started.resolve(); return headers.promise } },
-      })
-      await shim.ready
-      vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
-      const request = chat(shim, '{"model":"model","messages":[]}')
-      await started.promise
-      // Cross more than two original leases. Drain the owner's serialized file writes
-      // before the independent guard reads the shared sidecar.
-      for (let i = 0; i < 5; i++) {
-        time += minute
-        vi.advanceTimersByTime(minute)
-        await guard.check('model')
-      }
-      const contender = await peer.enter('model', 'beta')
-      headers.resolve(ok())
-      expect((await request).status).toBe(200)
-      if (!('until' in contender)) throw new Error('A second half-open send was admitted')
-      expect(contender.until).toBeGreaterThan(time)
-      expect(await peer.enter('model', 'beta')).toEqual({})
-      expect(vi.getTimerCount()).toBe(0)
-    } finally {
-      headers.resolve(ok())
-      vi.useRealTimers()
-      vi.unstubAllEnvs()
-      await rm(home, { recursive: true, force: true })
-    }
-  })
-
-  it('passes the local deadline and marker through the real provider adapter without an upstream retry', async () => {
-    const catalog = new WorkBuddyCatalog()
-    const model = 'deepseek-v4.1-flash'
-    catalog.set([{ id: model, name: 'Fixture', contextWindow: 100_000, maxTokens: 2048 }])
-    const store = storeWith([])
-    const until = Date.now() + 300_000
-    const send = vi.fn(async () => ok())
-    shim = createWorkBuddyShim({
-      catalog, store, client: { chatStream: send },
-      cascadeGuard: () => ({
-        check: async () => until, enter: async () => ({}),
-        finish: async () => {}, limit: async () => until,
-      }),
-    })
-    await shim.ready
-    const { createWorkBuddyAdapter, WORKBUDDY_PROVIDER } = await import('../src/adapter.ts')
-    const { adapter } = createWorkBuddyAdapter({ shim, store, catalog })
-    const chunks = []
-    for await (const chunk of adapter.stream({ provider: WORKBUDDY_PROVIDER, model, messages: [] })) chunks.push(chunk)
-    expect(send).not.toHaveBeenCalled()
-    const finish = chunks.find(chunk => chunk.type === 'finish')
-    expect(finish?.reason).toMatchObject({ kind: 'error', failure: {
-      code: 'RATE_LIMIT', message: expect.stringContaining('[wb-cn-cooldown]'), status: 429,
-    } })
-    if (finish?.reason.kind !== 'error') throw new Error('missing cooldown failure')
-    expect(finish.reason.failure.providerRetryAfterMs).toBeGreaterThanOrEqual(until - Date.now())
-    expect(finish.reason.failure.providerRetryAfterMs).toBeLessThanOrEqual(300_000)
-  })
-
-  it('never replays a confirmed 6004 on a second account, even for five concurrent turns', async () => {
-    const other = credentialFor('other')
-    const sent: string[] = []
-    const failover = vi.fn(async () => other)
-    const limit = vi.fn(async () => Date.now() + 300_000)
-    const guard = {
-      check: async () => undefined,
-      enter: async () => ({}),
-      finish: async () => {},
-      limit,
-    }
-    shim = createWorkBuddyShim({
-      store: storeWith([other]),
-      client: {
-        chatStream: async (c: WorkBuddyCredential) => {
-          sent.push(workbuddyAccountId(c))
-          return c === other ? ok() : { ...RATE_LIMITED, message: '{"code":6004}' }
-        },
-      } as unknown as WorkBuddyUpstreamClient,
-      catalog: new WorkBuddyCatalog(),
-      cascadeGuard: () => guard,
-      failoverAccount: failover,
-    })
-    await shim.ready
-    const replies = await Promise.all(Array.from({ length: 5 }, () => chat(shim!, '{"model":"test","messages":[]}')))
-    expect(sent).toEqual(Array(5).fill(SELECTED_ID))
-    expect(limit).toHaveBeenCalledTimes(5)
-    expect(failover).not.toHaveBeenCalled()
-    expect(replies.every(r => r.status === 429 && r.body.includes('[wb-cn-cooldown]'))).toBe(true)
-  })
-})
-
 describe('live failures are reported so the NEXT request avoids them', () => {
   const RATE_LIMIT_BODY = '{"code":6004,"msg":"您的使用量已超出频率限制，将在 2026-10-02 05:23:27 UTC+8 重置，您也可以切换其他模型继续使用。"}'
 
@@ -1235,27 +1126,6 @@ describe('a failed request explains why the pool had nowhere to go', () => {
     await shim.ready
 
     expect((await chat(shim)).body).toContain('被限流')
-  })
-
-  it('does not blame account quota for a transport failure', async () => {
-    shim = mount({
-      chatStream: async () => ({
-        ok: false,
-        status: 0,
-        kind: 'server',
-        message: 'transport error: TypeError: fetch failed [UND_ERR_CONNECT_TIMEOUT]',
-      }),
-      failover: async () => undefined,
-      shortfall: async () => ({ message: '账号池仅有一个账号，本次请求已尝试该账号', transient: true }),
-    })
-    await shim.ready
-
-    const response = await chat(shim)
-    expect(response.status).toBe(502)
-    expect(response.body).toContain('账号池仅有一个账号，本次请求已尝试该账号')
-    expect(response.body).toContain('网络连接失败，不是账号额度问题')
-    expect(response.body).not.toContain('额度恢复')
-    expect(response.body).not.toContain('建议换一个模型继续')
   })
 
   it('does not let a final hard-credit failure mask transient pool cooldowns', async () => {

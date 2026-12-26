@@ -1755,11 +1755,10 @@ class EffortNormalizingAdapter extends PiAiAdapter {
 
   private withCredits(options: GenerateOptions, stream: (options: GenerateOptions) => AsyncIterable<StreamChunk>): AsyncIterable<StreamChunk> {
     const pinned = this.pinEffort(options)
-    // Old pi-ai loses 429 response headers. Even a CN call without a turn footer
-    // needs the local request ID for its cooldown, but must not gain usage fields.
-    const accountUsage = options.sessionId !== undefined && options.purpose === undefined
-    if (!options.sessionId && options.provider !== WORKBUDDY_PROVIDER) return stream(pinned)
-    return captureWorkBuddyCredits(() => stream(pinned), accountUsage, options.sessionId)
+    // Auxiliary calls and callers without a chat session have no turn footer.
+    return options.sessionId === undefined || options.purpose !== undefined
+      ? stream(pinned)
+      : captureWorkBuddyCredits(() => stream(pinned))
   }
 
   /**

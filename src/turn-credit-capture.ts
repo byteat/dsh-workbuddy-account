@@ -1,4 +1,4 @@
-/** Carry settled credits and local cooldowns back to the owning model stream. */
+/** Carry settled credits from each loopback request back to its owning model stream. */
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { randomUUID } from 'node:crypto'
 import type { StreamChunk } from '@deepseek-ai/dsh-llm'
@@ -6,19 +6,12 @@ import type { StreamChunk } from '@deepseek-ai/dsh-llm'
 export const WORKBUDDY_CREDIT_HEADER = 'x-dsh-workbuddy-credit-request'
 
 interface Capture {
-  readonly sessionId?: string
   readonly id: string
   credits?: number
-  cooldownMs?: number
 }
 
 const current = new AsyncLocalStorage<Capture>()
 const pending = new Map<string, Capture>()
-
-/** No session identifier crosses HTTP: only a live, local correlation can resolve it. */
-export function accountSessionId(id: string | string[] | undefined): string | undefined {
-  return typeof id === 'string' ? pending.get(id)?.sessionId : undefined
-}
 
 /** Only the authenticated local shim receives this process-local correlation ID. */
 export function workBuddyCreditRequestId(): string | undefined {
@@ -33,24 +26,6 @@ export function recordWorkBuddyCredit(id: string | string[] | undefined, credit:
   if (Number.isFinite(total)) capture.credits = total
 }
 
-/** pi-ai 1.1/1.3 do not expose the HTTP response to the host adapter. Keep the
- * exact local Retry-After on this request, never inferred from localized text. */
-export function recordWorkBuddyCooldown(id: string | string[] | undefined, delayMs: number): void {
-  const capture = typeof id === 'string' ? pending.get(id) : undefined
-  if (capture) capture.cooldownMs = delayMs
-}
-
-function withCooldown(chunk: StreamChunk, delayMs: number | undefined): StreamChunk {
-  if (delayMs === undefined || chunk.type !== 'finish' || chunk.reason.kind !== 'error') return chunk
-  const { failure } = chunk.reason
-  if (failure.code !== 'RATE_LIMIT' || !failure.message.includes('[wb-cn-cooldown]')) return chunk
-  return { ...chunk, reason: { ...chunk.reason, failure: {
-    ...failure,
-    status: failure.status ?? 429,
-    providerRetryAfterMs: failure.providerRetryAfterMs ?? delayMs,
-  } } }
-}
-
 /**
  * Include WorkBuddy accounting in the normal message usage. A null amount
  * records a WorkBuddy call with no reported charge. Hold usage until finish or
@@ -58,10 +33,8 @@ function withCooldown(chunk: StreamChunk, delayMs: number | undefined): StreamCh
  */
 export async function* captureWorkBuddyCredits(
   stream: () => AsyncIterable<StreamChunk>,
-  accountUsage = true,
-  sessionId?: string,
 ): AsyncIterable<StreamChunk> {
-  const capture: Capture = { id: randomUUID(), ...sessionId ? { sessionId } : {} }
+  const capture: Capture = { id: randomUUID() }
   const iterator = current.run(capture, () => stream()[Symbol.asyncIterator]())
   pending.set(capture.id, capture)
   let done = false
@@ -78,8 +51,8 @@ export async function* captureWorkBuddyCredits(
         }
         if (done) break
       }
-      if (accountUsage && result.value.type === 'usage') usage = result.value
-      else yield withCooldown(result.value, capture.cooldownMs)
+      if (result.value.type === 'usage') usage = result.value
+      else yield result.value
     }
   } finally {
     pending.delete(capture.id)
