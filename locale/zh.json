@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "dsh-workbuddy-account",
-    "description": "基于 dingminhua/dsh-connect-workbuddy 5.43.1 fork，合并国际版全账号每日签到。将本机登录的 WorkBuddy 模型（国内版与国际版）接入 DeepSeek Harness：实时积分倍率、账号池、国内版与国际版共用同一套引擎的插件 OAuth 账号每日自动签到、统一签到风格设置页、全量账户与设置导入导出，以及 Agent 工具与 CLI。"
+    "description": "基于 dingminhua/dsh-connect-workbuddy 5.43.6 fork，合并国际版全账号每日签到。将本机登录的 WorkBuddy 模型（国内版与国际版）接入 DeepSeek Harness：实时积分倍率、账号池、国内版与国际版共用同一套引擎的插件 OAuth 账号每日自动签到、统一签到风格设置页、全量账户与设置导入导出，以及 Agent 工具与 CLI。"
   }
 }

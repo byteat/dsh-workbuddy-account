@@ -50,7 +50,7 @@
 dsh plugin --profile desktop add github:byteat/dsh-workbuddy-account
 
 # 或安装对应版本的 Release 预构建包（安装后需重启 DSH）
-dsh plugin --profile desktop add https://github.com/byteat/dsh-workbuddy-account/releases/download/v1.1.1/dsh-workbuddy-account-1.1.1.tgz
+dsh plugin --profile desktop add https://github.com/byteat/dsh-workbuddy-account/releases/download/v1.2.0/dsh-workbuddy-account-1.2.0.tgz
 
 dsh plugin --profile desktop exec dsh-workbuddy-account doctor   # 第一行确认版本
 ```
@@ -59,7 +59,7 @@ dsh plugin --profile desktop exec dsh-workbuddy-account doctor   # 第一行确�
 
 ### 受支持的宿主范围
 
-本插件要求 DSH `0.1.7-rc.1` 及以上，上界为 `<0.4.0-0`（`0.4.0` 线明确拒绝；`0.3.0-rc.1` 已真机复核）。
+本插件要求 DSH `0.1.7-rc.1` 及以上，上界为 `<0.5.0-0`（`0.5.0` 线明确拒绝；`0.3.0-rc.1` 已真机复核；`0.4.0-alpha.1` 已由上游在官方 npm 宿主复核，本 fork 继承范围与事件兼容并跑通离线套件）。
 随包门禁逐条核对 `dsh-*` peer 范围，任一条不满足就会跳过整个组合包。
 完整版本判定表与预发布说明见[安装 · 受支持的宿主范围](docs/README/07-安装.md)。
 

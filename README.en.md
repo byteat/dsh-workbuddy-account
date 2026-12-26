@@ -265,7 +265,7 @@ One class of state in the pool **does not go through a draft**: probe results, c
 
 ## Install
 
-> ⚠️ **Version requirement: DSH 0.1.7-rc.1 or newer (current window: `0.1.7-rc.1` – `0.3.x`).** Since v2.1.0 this plugin only supports hosts on DSH 0.1.7-rc.1 and above (older hosts cannot resolve the dependencies to install this version); hosts on 0.1.5 and earlier should stay on v2.0.15. The upper bound is **`<0.4.0-0`**; `0.3.0-rc.1` is verified on a real host, and the 0.4.0 line is explicitly refused. See [Supported host range](#supported-host-range) below.
+> ⚠️ **Version requirement: DSH 0.1.7-rc.1 or newer (current window: `0.1.7-rc.1` – `0.4.x`).** Since v2.1.0 this plugin only supports hosts on DSH 0.1.7-rc.1 and above (older hosts cannot resolve the dependencies to install this version); hosts on 0.1.5 and earlier should stay on v2.0.15. The upper bound is **`<0.5.0-0`**; `0.3.0-rc.1` is verified on a real host, and `0.4.0-alpha.1` was verified by upstream on the official npm host (this fork inherits the range and event compatibility and runs the offline suite). The 0.5.0 line is explicitly refused. See [Supported host range](#supported-host-range) below.
 
 > ⚠️ **For the CN 「channel verification」 400 (`code 11128`), make sure the plugin is ≥ 5.14.1.** From 5.13.1 the plugin rewrites the known fixed fingerprints **before the request is sent**, and 5.14.0 adds the Web-GUI paragraph's SECOND sentence (#167, the branch still reproducing on 5.13.1); 5.12.x and earlier only had the neutral-head + zero-width ladder, which measured **400 on every rung** for the same body (matrix in [#164](https://github.com/byteat/dsh-workbuddy-account/issues/164)). Anyone left on an older build keeps hitting a 400 that is already fixed, and it looks like "fails every single time, restarting does nothing".
 >
@@ -297,7 +297,9 @@ DSH's shipped gate (`evaluatePluginCompatibility` in `packages/boot/app-boot/src
 | `0.2.x` **prerelease** (`0.2.0-rc.1`, `0.2.1-rc.1`, …) | ⚠️ outside the declared range — see below |
 | `0.3.0-rc.1` | ✅ supported (verified: peer gate, React 19 client, `SlotCore` from `./client`, pi-ai 1.9) |
 | other `0.3.x` prereleases / GA | ⚠️ inside the declared range, not individually verified |
-| `0.4.0-0` and above | ❌ explicitly refused (that line is unverified) |
+| `0.4.0-alpha.1` | ✅ supported by range (upstream verified on the official npm host; this fork runs the offline suite) |
+| other `0.4.x` prereleases / GA | ⚠️ inside the declared range, not individually verified |
+| `0.5.0-0` and above | ❌ explicitly refused (that line is unverified) |
 | `0.1.6` and earlier | ❌ explicitly refused (0.1.5 users should stay on v2.0.15) |
 
 > **`0.2.2-rc.1` – `0.2.2-rc.5` prerelease behavior**: these prereleases were reviewed alongside the host compatibility gate; bare semver evaluation and the host's `includePrerelease` evaluation differ, which the note below explains.
@@ -308,13 +310,13 @@ DSH's shipped gate (`evaluatePluginCompatibility` in `packages/boot/app-boot/src
 
 > **On `0.2.x` prereleases (corrected in v4.7.0)**: this table previously listed `0.2.0-rc.1` as "✅ supported". That was **wrong**.
 > npm semver admits a prerelease only when a comparator carries a prerelease on the **same `major.minor.patch` tuple**.
-> The declared `>=0.1.7-rc.1 <0.4.0-0` opens only `0.1.7-x`, while the upper bound carries no `0.2.x` prerelease comparator — so versions such as
+> The declared `>=0.1.7-rc.1 <0.5.0-0` opens only `0.1.7-x`, while the upper bound carries no `0.2.x` prerelease comparator — so versions such as
 > **`0.2.1-rc.1` satisfy neither comparator** (`satisfies('0.2.1-rc.1', …) === false`).
 > The practical impact is small: the host gate only evaluates the `@deepseek-ai/dsh*` namespace (other peers are skipped entirely), and
 > it evaluates those peer ranges with `semver.satisfies(rt, range, { includePrerelease: true })` — so rc hosts are **admitted**: the gate
 > really does check, it just lets prereleases through. Note that no static semver range can express "any `0.2.x` prerelease" cleanly; the rule above comes from host `includePrerelease` behavior.
 
-> The upper bound is written `<0.4.0-0`, not `<0.4.0`: **every DSH tag to date is a prerelease** (`-alpha.N` / `-rc.N`), so `<0.4.0` alone would admit the entire unverified `0.4.0-alpha.1` / `0.4.0-rc.1` line, leaving the guardrail inert — exactly the defect shape 2.1.2 fixes. `tests/dsh-line.spec.ts` guards this contract, including the prerelease cliff.
+> The upper bound is written `<0.5.0-0`, not `<0.5.0`: **every DSH tag to date is a prerelease** (`-alpha.N` / `-rc.N`), so `<0.5.0` alone would admit the entire unverified `0.5.0-alpha.1` / `0.5.0-rc.1` line, leaving the guardrail inert — exactly the defect shape 2.1.2 fixes. `tests/dsh-line.spec.ts` guards this contract, including the prerelease cliff.
 
 > 🪟 **Platform support: macOS is a first-class target**, with Windows and Linux supported side by side.** The plugin is built and verified on a real Mac for macOS; CI runs the full suite on `windows-latest` and `ubuntu-latest`, and four areas carry Windows-specific branches with their own tests — credential paths, process heartbeat, desktop-app executable lookup, and settings writes. **When fixing a defect that only reproduces on Windows, the Windows reporter's field evidence and an encryption vector captured from a real Windows install are what the fix is judged against** (see `docs/WINDOWS.md` for the platform register). See the [Platform support](#platform-support) section for the per-platform differences and known limitations.
 
@@ -327,7 +329,7 @@ dsh plugin --profile desktop add github:byteat/dsh-workbuddy-account
 Or install the prebuilt tarball from the GitHub Release `.tgz` asset:
 
 ```sh
-dsh plugin --profile desktop add https://github.com/byteat/dsh-workbuddy-account/releases/download/v1.1.1/dsh-workbuddy-account-1.1.1.tgz
+dsh plugin --profile desktop add https://github.com/byteat/dsh-workbuddy-account/releases/download/v1.2.0/dsh-workbuddy-account-1.2.0.tgz
 ```
 
 > This plugin is distributed via GitHub Release prebuilt `.tgz` tarballs and is not published to npm.
@@ -336,13 +338,14 @@ Restart the DSH process after install/update/uninstall.
 
 Once installed, the configuration lives in the **WorkBuddy page of the Settings panel's left-hand navigation** — one configuration keeps exactly one editing entry.
 
-> **To install a known version right away, use its exact Release `.tgz` URL** rather than a floating package spec. Release tarballs are served straight from GitHub Releases (`https://github.com/byteat/dsh-workbuddy-account/releases/download/v1.1.1/dsh-workbuddy-account-1.1.1.tgz`), so there is no registry release-age lag on the `.tgz` asset itself. All historical releases remain available.
+> **To install a known version right away, use its exact Release `.tgz` URL** rather than a floating package spec. Release tarballs are served straight from GitHub Releases (`https://github.com/byteat/dsh-workbuddy-account/releases/download/v1.2.0/dsh-workbuddy-account-1.2.0.tgz`), so there is no registry release-age lag on the `.tgz` asset itself. All historical releases remain available.
 
 The plugin also runs under **Web** and **TUI**; pick the command matching your profile:
 
 ```sh
-dsh plugin --profile web add https://github.com/byteat/dsh-workbuddy-account/releases/download/v1.1.1/dsh-workbuddy-account-1.1.1.tgz     # Web
-dsh plugin --profile dsh-tui add https://github.com/byteat/dsh-workbuddy-account/releases/download/v1.1.1/dsh-workbuddy-account-1.1.1.tgz  # TUI
+dsh plugin --profile web add https://github.com/byteat/dsh-workbuddy-account/releases/download/v1.2.0/dsh-workbuddy-account-1.2.0.tgz     # Web
+dsh plugin --profile dsh-tui add https://github.com/byteat/dsh-workbuddy-account/releases/download/v1.2.0/dsh-workbuddy-account-1.2.0.tgz  # TUI
+```
 
 ## Update
 
@@ -351,7 +354,7 @@ Install or upgrade from the latest GitHub source or the prebuilt tarball on [Rel
 ```sh
 dsh plugin --profile desktop add github:byteat/dsh-workbuddy-account
 # or install a prebuilt tarball attached to the release:
-dsh plugin --profile desktop add https://github.com/byteat/dsh-workbuddy-account/releases/download/v1.1.1/dsh-workbuddy-account-1.1.1.tgz
+dsh plugin --profile desktop add https://github.com/byteat/dsh-workbuddy-account/releases/download/v1.2.0/dsh-workbuddy-account-1.2.0.tgz
 ```
 
 Restart the DSH process after installing or updating. Confirm with `dsh plugin --profile desktop exec dsh-workbuddy-account doctor` — the first line reports the installed version.
