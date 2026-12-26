@@ -20,6 +20,7 @@ import type { WorkBuddyCatalogDegradation } from './upstream.ts'
 
 /** Plugin-owned usage endpoint consumed by its browser half. */
 export const WORKBUDDY_USAGE_PATH = '/plugins/dsh-workbuddy-account/usage'
+export const SESSION_ACCOUNT_PATH = '/plugins/dsh-workbuddy-account/session-account'
 /**
  * Per-account credit balances for one region, read ONLY while the composer
  * panel is open.

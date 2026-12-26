@@ -11,6 +11,16 @@
  */
 
 export const en = {
+  'sessionAccount.title': 'Session account',
+  'sessionAccount.follow': 'Follow global',
+  'sessionAccount.auto': 'Recommend and keep',
+  'sessionAccount.inherit': 'Inherit parent',
+  'sessionAccount.main': 'New sessions',
+  'sessionAccount.child': 'New subagents',
+  'sessionAccount.again': 'Recommend again',
+  'sessionAccount.served': 'Last used',
+  'sessionAccount.missing': 'Unavailable',
+  'sessionAccount.failure': 'Could not update session account',
   'nav.panel': 'WorkBuddy',
   'unified.headerTitle': 'WorkBuddy account & check-in',
   'unified.headerSubtitle': 'Use WorkBuddy models in DSH: credit multipliers from the upstream catalog, per-model image input, account switching or pool rotation, plus daily auto check-in and a credits overview for both regions. Domestic and international are independent providers with separate plugin OAuth accounts.',
@@ -1077,6 +1087,16 @@ export const en = {
 export type WorkBuddySettingsKey = keyof typeof en
 
 export const zh: Record<WorkBuddySettingsKey, string> = {
+  'sessionAccount.title': '会话账号',
+  'sessionAccount.follow': '跟随全局',
+  'sessionAccount.auto': '自动推荐并保持',
+  'sessionAccount.inherit': '继承父会话',
+  'sessionAccount.main': '新会话默认账号',
+  'sessionAccount.child': '新子任务默认账号',
+  'sessionAccount.again': '重新推荐',
+  'sessionAccount.served': '上次使用',
+  'sessionAccount.missing': '不可用',
+  'sessionAccount.failure': '无法更新会话账号',
   'nav.panel': 'WorkBuddy',
   'unified.headerTitle': 'WorkBuddy 账户与签到',
   'unified.headerSubtitle': '在 DSH 中使用 WorkBuddy 模型：按上游目录读取积分倍率、逐模型开关图片输入、多账号切换或账号池换号，并提供国内版与国际版的每日自动签到与积分概览；两端均只使用插件 OAuth 登录账号，桌面端/导入凭据只读。',
