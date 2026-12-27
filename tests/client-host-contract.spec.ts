@@ -87,9 +87,13 @@ function clientReferencedPackages(): string[] {
 /** The card stylesheet, as shipped inside the client bundle. */
 function cardCss(): string {
   const source = readFileSync(fileURLToPath(new URL('src/client/styles.ts', repoRoot)), 'utf8')
-  const match = /export const WORKBUDDY_CARD_CSS\s*=\s*`([\s\S]*?)`/.exec(source)
-  if (match?.[1] === undefined) throw new Error('WORKBUDDY_CARD_CSS template literal not found in src/client/styles.ts')
-  return match[1]
+  // WORKBUDDY_CARD_CSS is assembled from several template-literal segments
+  // joined by `+ seriesLayoutCss(...)`. Take the whole declaration so classes
+  // defined in the later segments are checked too.
+  const start = source.indexOf('export const WORKBUDDY_CARD_CSS =')
+  const end = source.indexOf('export const WORKBUDDY_COMPOSER_CSS =', start)
+  if (start < 0 || end < 0) throw new Error('WORKBUDDY_CARD_CSS declaration not found in src/client/styles.ts')
+  return source.slice(start, end)
 }
 
 /** The bare package name a client specifier names, or undefined for a subpath/relative one. */

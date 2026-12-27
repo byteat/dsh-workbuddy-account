@@ -322,7 +322,9 @@ describe('the redesigned single settings page', () => {
     expect(row?.classList.contains('dsm-workbuddy-pool-switchrow')).toBe(true)
     expect(row?.querySelector('label.sw > input[type=checkbox] + span.sw-track')).not.toBeNull()
     expect(row?.textContent).toContain('unified.autoCheckinLabel')
-    expect(row?.textContent).toContain('unified.autoCheckinHintGlobal')
+    // Descriptions moved into the title hover tooltip and ⓘ click popup
+    expect(row?.querySelector('.dswba-info-btn')).not.toBeNull()
+    expect(row?.textContent).not.toContain('unified.autoCheckinHintGlobal')
     expect(headerSwitch(m.container).checked).toBe(true)
     // Six buttons in the same card: check-in, refresh, redeem-all, activate-all,
     // test-all, rescan-all. No separate action row.
@@ -666,7 +668,7 @@ describe('the redesigned single settings page', () => {
     expect(start).toBeGreaterThan(css.indexOf(seriesMarker))
     const overrides = css.slice(start)
     for (const expected of [
-      '.dswba-unified-workbuddy .dsm-workbuddy-turn-credits{margin:0 0 4px;padding:0;border:0;border-radius:0;background:transparent}',
+      '.dswba-unified-workbuddy .dsm-workbuddy-turn-credits{margin:0 0 4px;padding:0;border:0;border-radius:0;background:transparent;font-size:13.5px;font-weight:600;color:var(--dswba-sub)}',
       '.dswba-unified-workbuddy .dsm-workbuddy-pool-head{',
       '.dswba-unified-workbuddy .dsm-workbuddy-pool-account-select{',
       '.dswba-unified-workbuddy .dsm-workbuddy-usage .dsm-workbuddy-pool-settings.dsm-workbuddy-pool-modebar{',
@@ -839,7 +841,7 @@ describe('the redesigned single settings page', () => {
     expect(versionStyle).toContain('font-size: 12px')
     expect(versionStyle).toContain('color:')
     expect(WORKBUDDY_CARD_CSS).toContain('.dswba-unified-cheer-card .dswba-unified-version{font-size:12px;color:var(--dswba-sub);font-variant-numeric:tabular-nums;white-space:nowrap}')
-    expect(WORKBUDDY_CARD_CSS).toContain('.dswba-unified-cheer-card .dswba-unified-cheer-meta{display:inline-flex;align-items:center;gap:8px;min-width:0;white-space:nowrap}')
+    expect(WORKBUDDY_CARD_CSS).toContain('.dswba-unified-cheer-card .dswba-unified-cheer-meta{display:inline-flex;align-items:center;gap:28px;min-width:0;white-space:nowrap}')
     expect(WORKBUDDY_CARD_CSS).toContain('.dswba-unified-cheer-card .dsm-workbuddy-usage-cheer{color:var(--dswba-brand);font-size:13px;font-weight:550;text-decoration:none}')
     // Bottom card sits after both the model pool area and the check-in history card.
     expect(lastCard.compareDocumentPosition(m.container.querySelector('.dswba-unified-history')!) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy()

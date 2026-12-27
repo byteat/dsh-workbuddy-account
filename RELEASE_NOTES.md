@@ -1,13 +1,15 @@
-# 批量操作等待两区刷新、会话账号外层卡片与测试口径说明 / Await both-region refresh after batch actions, session account outer card, and test-scope clarification
+# 自动签到窗口防漂移、签到后即时同步、刷新积分与界面精简 / Auto-checkin window alignment, immediate sync, refresh credits and UI cleanup
 
 ## 中文
 
-- **批量操作等待刷新完成**：兑换账号 / 点亮账号 / 测试账号，以及账号池内的批量与单账号测试，在成功后等待刷新（两区批量等待两区 usage 都返回，单区操作等待当前区）完成才结束加载/禁用态，避免刷新未完成就再次点击或看到旧数据；刷新失败只影响显示，不会把已成功的批量误报为失败。
-- **会话账号外层卡片**：在「会话账号」整块（折叠标题行 + 展开的新会话 / 新子任务默认账号两个下拉）外增加一层卡片，带边框、圆角、背景与内边距，风格与账号池其他卡片一致；两个下拉仍在这张外层卡片内平铺，没有第二层嵌套卡片；位置保持在账号列表之后、提示行之前。
-- **「测试账号」覆盖范围说明**：统一设置页顶部的六个按钮覆盖国内版与国际版全部插件 OAuth 账号（批量测试逐区使用各自的目标模型）；「账号池」成员栏的批量按钮与积分面板的刷新测试仍是当前区域口径，只作用于当前区域已勾选/已登录的账号。桌面凭据只读且不进入插件账号列表；导入凭据显示在本机账号列表与重新检测中，但只读，不参与签到、兑换、点亮与测试。旧启动实例仍运行旧代码，重启应用后统一设置页顶部按钮才按新版本生效。
+- **国内版自动签到窗口对齐**：启动、布防与每次 tick 前都先把两区签到设置对齐到共享配置，防止旧状态残留 `checkinHour=0` 让国内版在 0 点左右签到。
+- **自动签到后即时同步**：检测到新的签到运行后，立即重读两区积分与签到状态，并通知账户卡片刷新，不再等 60 秒轮询。
+- **刷新积分与已限流账户**：顶部「刷新状态」改为「刷新积分」；手动刷新强制重读余额并更新积分与刷新时间，包括限流冷却中的账户。
+- **界面精简**：状态卡移到每天自动签到大卡片上方；「每个 tab 是一个独立供应商」与账号池说明精简为单行；区块长描述移入标题悬停提示与 ⓘ 点击弹窗（标题卡片、信息卡片、签到卡片保持原内容）；「本区已计价」文字放大加粗，作者与版本号间距加大。
 
 ## English
 
-- **Batch actions wait for the refresh**: Redeem accounts / Activate accounts / Test accounts, plus the pool's batch and per-account tests, now keep their loading/disabled state until the post-action refresh has settled (both regions for a unified top-row batch, the current region for a per-region action), so a second click cannot start a duplicate batch and pre-action numbers are not left on screen. A failed refresh only affects the display and is never reported as a failed batch.
-- **Outer card for the session account block**: the whole session account block (collapse header plus the two expanded Main session / New subtask default account selects) now sits in one card with border, radius, background and padding matching the other pool cards. Both selects stay flat inside that card with no second nested card; the position remains between the account list and the notice lines.
-- **Test account scope**: the six buttons at the top of the unified settings page cover every plugin OAuth account in both the domestic and international regions (each region uses its own test target). The batch buttons in the pool member bar and the credits panel's refresh-test remain per-region: they act only on the active region's checked/signed-in accounts. Desktop credentials are read-only and do not enter the plugin account list; imported credentials appear in the local account list and re-scan, but are read-only and never take part in check-in, redeem, activation or testing. An older running instance still executes old code — restart the app for the unified top-row buttons to run the new version.
+- **Aligned auto-checkin window**: both regions' settings are aligned to the shared configuration on boot, before arming and before every tick, so a stale `checkinHour=0` in a restored state file can no longer trigger domestic check-in around midnight.
+- **Immediate sync after auto check-in**: a new check-in run triggers an immediate re-read of both regions' usage and check-in state and notifies the account card, instead of waiting for the 60-second poll.
+- **Refresh credits and rate-limited accounts**: the top "Refresh status" button is now "Refresh credits"; a manual refresh re-reads balances and updates credits and refresh times for every account, including those still in rate-limit cooldown.
+- **UI cleanup**: the status card moves above the daily auto-checkin card; the provider tab hint and account-pool description are shortened to one line; long block descriptions move into title hover tooltips and ⓘ click popups (heading, summary and check-in cards keep their content); the "credits counted here" line is larger and bolder, and the author/version spacing is wider.

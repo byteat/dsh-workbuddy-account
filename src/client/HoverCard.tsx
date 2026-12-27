@@ -16,7 +16,7 @@
  * @module dsh-workbuddy-account/client/HoverCard
  */
 
-import { createElement as h, useLayoutEffect, useRef, useState } from 'react'
+import { createElement as h, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { CSSProperties, ReactElement } from 'react'
 import { C } from './GlobalCheckinPanel.tsx'
 
@@ -118,6 +118,73 @@ export function HoverCard({ title, body, align, children }: HoverCardProps): Rea
               fontWeight: 400,
               lineHeight: 1.5,
             }, positionStyle),
+          },
+          h('span', { style: { fontSize: 12.5, fontWeight: 650, color: C.brand } }, title),
+          h('span', { style: { fontSize: 12, color: C.sub } }, body),
+        )
+      : null,
+  )
+}
+
+/**
+ * ⓘ 感叹号点击弹窗：和标题 hover 弹出框共用同一套玻璃卡片样式。
+ * 点击按钮展开/收起，点外部关闭；键盘 Escape 关闭。
+ * 用于承载从区块正文移出的长描述，保持常规界面紧凑、不空也不挤。
+ */
+export function InfoButton({ title, body, label }: { title: string, body: string, label?: string }): ReactElement {
+  const [open, setOpen] = useState(false)
+  const wrapRef = useRef<HTMLSpanElement>(null)
+  useEffect(() => {
+    if (!open) return
+    const onDocPointer = (event: Event): void => {
+      const target = event.target as Node | null
+      if (target !== null && !wrapRef.current?.contains(target)) setOpen(false)
+    }
+    const onKey = (event: KeyboardEvent): void => {
+      if (event.key === 'Escape') setOpen(false)
+    }
+    document.addEventListener('pointerdown', onDocPointer)
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('pointerdown', onDocPointer)
+      document.removeEventListener('keydown', onKey)
+    }
+  }, [open])
+  return h(
+    'span',
+    { ref: wrapRef, className: 'dswba-info-wrap', style: { position: 'relative', display: 'inline-flex', alignItems: 'center', verticalAlign: 'middle' } },
+    h(
+      'button',
+      {
+        type: 'button',
+        'aria-label': label ?? title,
+        'aria-expanded': open,
+        className: 'dswba-info-btn',
+        onClick: () => setOpen(current => !current),
+        style: {
+          display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+          width: 18, height: 18, padding: 0, marginLeft: 4,
+          border: `1px solid ${C.border}`, borderRadius: 999,
+          background: 'transparent', color: C.sub,
+          fontSize: 11, lineHeight: 1, cursor: 'pointer', flex: '0 0 auto',
+        },
+      },
+      '!',
+    ),
+    open
+      ? h(
+          'span',
+          {
+            className: 'dswba-hover-card dswba-info-card',
+            role: 'dialog',
+            style: {
+              position: 'absolute', top: 'calc(100% + 8px)', left: 0,
+              width: CARD_WIDTH, maxWidth: 'calc(100vw - 40px)', zIndex: 31,
+              display: 'flex', flexDirection: 'column', gap: 4,
+              padding: '10px 12px', border: `1px solid ${C.border}`, borderRadius: 12,
+              background: C.cardStrong, boxShadow: '0 8px 24px rgba(0,0,0,.35)',
+              textAlign: 'left', whiteSpace: 'normal', fontWeight: 400, lineHeight: 1.5,
+            },
           },
           h('span', { style: { fontSize: 12.5, fontWeight: 650, color: C.brand } }, title),
           h('span', { style: { fontSize: 12, color: C.sub } }, body),

@@ -688,6 +688,19 @@ export function createGlobalCheckinEngine(deps: GlobalCheckinEngineDeps): Global
   const applyRowToCache = (row: GlobalCheckinRow): void => {
     const id = row.accountId
     const previous = state.cache[id] ?? {}
+    // A balance-only refresh (including rate-limited / cooldown accounts) still
+    // carries a fresh `atMs` and credit figure. Updating `balanceAtMs` here is
+    // what makes the account list's visible refresh time move on manual refresh
+    // instead of staying frozen at the last status read.
+    if (row.balanceOnly === true && Number.isFinite(row.availableCredits)) {
+      state.cache[id] = {
+        ...previous,
+        name: row.accountName,
+        availableCredits: Number(row.availableCredits),
+        balanceAtMs: row.atMs,
+      }
+      return
+    }
     if (row.statusData) {
       const next = cacheFromStatus(row.statusData, row.atMs)
       if (typeof row.availableCredits === 'number' && Number.isFinite(row.availableCredits)) {

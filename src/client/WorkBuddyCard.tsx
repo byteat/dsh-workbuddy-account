@@ -1163,6 +1163,22 @@ function WorkBuddyCardBody({
       return undefined
     }
   }, [t])
+  // Automatic check-in changes the Host's state without waiting for the 60s
+  // usage poll. UnifiedSettingsPanel dispatches this event when it detects a
+  // new check-in run so both regions' account rows move immediately.
+  useEffect(() => {
+    let active = true
+    const onUsageRefresh = (): void => {
+      if (!active) return
+      for (const target of WORKBUDDY_REGIONS) void refreshUsage(target)
+    }
+    window.addEventListener('dsh-workbuddy-account:usage-refresh', onUsageRefresh)
+    return () => {
+      active = false
+      window.removeEventListener('dsh-workbuddy-account:usage-refresh', onUsageRefresh)
+    }
+  }, [refreshUsage])
+
 
   /**
    * FIRST PAINT (issue #77): the same usage document, built from LOCAL state

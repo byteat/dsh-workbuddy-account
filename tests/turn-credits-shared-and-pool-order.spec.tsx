@@ -113,7 +113,7 @@ describe('账号池 heading precedes its nested members sub-card', () => {
       for (const cls of [
         'dsm-workbuddy-pool-members-actions', 'dsm-workbuddy-pool-table',
         'dsm-workbuddy-pool-settings-wrap',
-        'dsm-workbuddy-pool-log', 'dsm-workbuddy-free-quota-warn',
+        'dsm-workbuddy-pool-log', 'dsm-workbuddy-pool-title-row', 'dswba-info-btn',
       ]) {
         expect(m.container.querySelector('.' + cls), cls).not.toBeNull()
       }

@@ -505,22 +505,13 @@ describe('the free-model quota warning', () => {
     const m = await mount(WorkBuddyCard, { t, settingsScope: fakeScope({}), view: 'page' })
     await m.settle()
 
-    const warn = m.container.querySelector('.dsm-workbuddy-free-quota-warn')
-    expect(warn, 'the free-model quota warning is not rendered').not.toBeNull()
-    // `t` returns the KEY in these tests, so this proves WHICH string was chosen
-    // rather than what it says — the split that keeps prose and wiring from
-    // breaking each other.
-    expect(warn?.textContent).toContain('row.tabFreeQuotaWarn')
-
-    // The bold class is the whole signal. Asserting the class rather than a
-    // computed weight keeps this out of jsdom's (absent) cascade, and the CSS
-    // rule itself is pinned in `tests/card-credits-switch.spec.tsx`'s sibling
-    // source guard below.
-    // It no longer borrows `.dsm-workbuddy-models-summary`: that class carries the
-    // block margins of a paragraph following a section heading, and this element
-    // now sits INLINE on the pool heading's row. Asserting its own class also
-    // proves the stylesheet rule below is the one that styles it.
-    expect(warn?.className).toContain('dsm-workbuddy-free-quota-warn')
+    // The free-model caveat now lives in the pool heading's hover tooltip and
+    // ⓘ click popup, not as a separate paragraph on the heading row.
+    const info = m.container.querySelector('.dsm-workbuddy-pool-head .dswba-info-btn')
+    expect(info, 'the pool info button is not rendered').not.toBeNull()
+    expect(m.container.querySelector('.dsm-workbuddy-pool-head .dsm-workbuddy-free-quota-warn')).toBeNull()
+    await m.click(info!)
+    expect(m.container.querySelector('.dswba-info-card')?.textContent).toContain('unified.info.poolBody')
     await m.unmount()
   })
 
@@ -937,15 +928,15 @@ describe('the free-quota warning sits beside the pool heading', () => {
 
     const head = m.container.querySelector('.dsm-workbuddy-pool-head')
     expect(head, 'no pool heading row').not.toBeNull()
-    const warn = head?.querySelector('.dsm-workbuddy-free-quota-warn')
-    expect(warn, 'the warning is not on the pool heading row').not.toBeNull()
-    // Right after the two-region independence note, which itself follows the
-    // 「账号池」 title: scope first, then caveat, both before any control.
-    const note = warn?.previousElementSibling
-    expect(note?.className).toContain('dsm-workbuddy-pool-note')
+    const titleRow = head?.querySelector('.dsm-workbuddy-pool-title-row')
+    expect(titleRow, 'no pool title row').not.toBeNull()
+    const note = titleRow?.querySelector('.dsm-workbuddy-pool-note-inline')
     expect(note?.textContent).toContain('row.poolRegionNote')
-    expect(note?.previousElementSibling?.className).toContain('dsm-workbuddy-pool-title')
-    expect(warn?.textContent).toContain('row.tabFreeQuotaWarn')
+    const info = titleRow?.querySelector('.dswba-info-btn')
+    expect(info, 'no info button beside the title').not.toBeNull()
+    await m.click(info!)
+    expect(m.container.querySelector('.dswba-info-card')?.textContent).toContain('unified.info.poolBody')
+    expect(note?.parentElement?.querySelector('h3.dsm-workbuddy-pool-title')?.textContent).toContain('row.poolTitle')
     await m.unmount()
   })
 

@@ -73,6 +73,7 @@ import { isFileContentionWriteError, writePoolPreferences } from './account-sele
 import type { WorkBuddyAccountScope } from './account-selection.ts'
 import { regionsMapOf } from '../status-paths.ts'
 import { InlineAliasEditor, useAliasEditor } from './AccountAliasEditor.tsx'
+import { HoverCard, InfoButton } from './HoverCard.tsx'
 import { accountDisplayLabel, accountDisplayLabels } from './account-labels.ts'
 
 /** One line in the pool's activity log. */
@@ -1822,12 +1823,15 @@ export function AccountPool(props: AccountPoolProps): ReturnType<typeof h> | nul
     // models are not unlimited. Both sit before any control so a user reads the
     // scope before acting on it, and the two sentences are adjacent as requested.
     h('div', { className: 'dsm-workbuddy-pool-head' },
-      h('h3', { className: 'dsm-workbuddy-pool-title' }, t('row.poolTitle')),
-      h('p', { className: 'dsm-workbuddy-pool-note' }, t('row.poolRegionNote')),
-      // BOLD, and deliberately not an error banner: it corrects the assumption
-      // that ×0 means unlimited (issue #56), and the behaviour it states is
-      // normal product behaviour rather than a failure.
-      h('p', { className: 'dsm-workbuddy-free-quota-warn' }, t('row.tabFreeQuotaWarn')),
+      h('div', { className: 'dsm-workbuddy-pool-title-row' },
+        h(
+          HoverCard,
+          { title: t('unified.info.poolTitle'), body: t('unified.info.poolBody') },
+          h('h3', { className: 'dsm-workbuddy-pool-title' }, t('row.poolTitle')),
+        ),
+        h(InfoButton, { title: t('unified.info.poolTitle'), body: t('unified.info.poolBody'), label: t('row.poolTitle') }),
+        h('span', { className: 'dsm-workbuddy-pool-note dsm-workbuddy-pool-note-inline' }, t('row.poolRegionNote')),
+      ),
       // With the pool off this is the manual picker (the badge would repeat its
       // name). With the pool on, both regions' "当前使用" badges live in the
       // region tab cells above so the two pools are visible side by side without

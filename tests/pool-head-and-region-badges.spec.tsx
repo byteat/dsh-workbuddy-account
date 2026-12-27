@@ -52,19 +52,20 @@ describe('pool heading notes and both-region current badges', () => {
     }
   })
 
-  it('puts row.poolRegionNote immediately before row.tabFreeQuotaWarn in the pool head', async () => {
+  it('keeps the pool description on one line and moves the long caveat into the ⓘ popup', async () => {
     const m = await render()
     try {
       const head = m.container.querySelector('.dsm-workbuddy-pool-head')!
       expect(head).not.toBeNull()
-      const note = head.querySelector('.dsm-workbuddy-pool-note')!
-      const warn = head.querySelector('.dsm-workbuddy-free-quota-warn')!
+      const title = head.querySelector('h3.dsm-workbuddy-pool-title')
+      const info = head.querySelector('.dswba-info-btn')
+      const note = head.querySelector('.dsm-workbuddy-pool-note-inline')
+      expect(title?.textContent).toBe('row.poolTitle')
       expect(note?.textContent).toBe('row.poolRegionNote')
-      expect(warn?.textContent).toBe('row.tabFreeQuotaWarn')
-      expect(note.compareDocumentPosition(warn) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-      expect(warn?.previousElementSibling).toBe(note)
-      const title = head?.querySelector('h3.dsm-workbuddy-pool-title')
-      expect(title && note && (title.compareDocumentPosition(note) & Node.DOCUMENT_POSITION_FOLLOWING)).toBeTruthy()
+      expect(head.querySelector('.dsm-workbuddy-free-quota-warn')).toBeNull()
+      expect(info && note && (info.compareDocumentPosition(note) & Node.DOCUMENT_POSITION_FOLLOWING)).toBeTruthy()
+      await m.click(info!)
+      expect(m.container.querySelector('.dswba-info-card')?.textContent).toContain('unified.info.poolBody')
     } finally {
       await m.unmount()
     }

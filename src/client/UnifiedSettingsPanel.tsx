@@ -34,7 +34,7 @@ import { WorkBuddyCard } from './WorkBuddyCard.tsx'
 import { renderLog, usePoolLog } from './AccountPool.tsx'
 import { GeneralSettings } from './GeneralSettings.tsx'
 import { RegionalSettings } from './RegionalSettings.tsx'
-import { HoverCard } from './HoverCard.tsx'
+import { HoverCard, InfoButton } from './HoverCard.tsx'
 import {
   API, C, CheckGlyph, LockGlyph,
   cardStyle, disabledStyle, formatDateTime,
@@ -215,6 +215,8 @@ export function UnifiedSettingsPanel(props: UnifiedSettingsPanelProps) {
   const [notice, setNotice] = useState('')
   const regionRef = useRef(region)
   useEffect(() => { regionRef.current = region }, [region])
+  /** Last check-in state signature; a change triggers an immediate usage re-read. */
+  const lastCheckinSignature = useRef<string | undefined>(undefined)
 
   const loadCheckin = useCallback(async (silent: boolean) => {
     if (!silent) setLoading(true)
@@ -224,6 +226,22 @@ export function UnifiedSettingsPanel(props: UnifiedSettingsPanelProps) {
         request(withRegion(API.state, 'global'), { method: 'GET' }).catch(() => undefined),
       ])
       if ((cn && cn.plugin) || (global && global.plugin)) {
+        // An automatic check-in runs inside the Host process; without a push,
+        // the account list's checked-in badges and credits stayed stale until
+        // the next 60s /usage poll. Detect a new run in the check-in state and
+        // immediately re-read both regions' usage + notify the card.
+        const signatureOf = (body: any): string => {
+          const s = body?.summary ?? {}
+          const sched = body?.scheduler ?? {}
+          return `${sched.lastTickAtMs ?? 0}|${s.checkedIn ?? 0}|${s.todayCredits ?? 0}|${s.availableCredits ?? 0}`
+        }
+        const nextSignature = `${signatureOf(cn)}#${signatureOf(global)}`
+        if (lastCheckinSignature.current !== undefined && lastCheckinSignature.current !== nextSignature) {
+          void loadUsage('cn')
+          void loadUsage('global')
+          window.dispatchEvent(new CustomEvent('dsh-workbuddy-account:usage-refresh'))
+        }
+        lastCheckinSignature.current = nextSignature
         setStates(previous => ({
           cn: cn && cn.plugin ? cn : previous.cn,
           global: global && global.plugin ? global : previous.global,
@@ -237,7 +255,7 @@ export function UnifiedSettingsPanel(props: UnifiedSettingsPanelProps) {
     } finally {
       if (!silent) setLoading(false)
     }
-  }, [t])
+  }, [loadUsage, t])
 
   useEffect(() => {
     let alive = true
@@ -546,10 +564,14 @@ export function UnifiedSettingsPanel(props: UnifiedSettingsPanelProps) {
       }),
       h('span', { className: 'sw-track' }),
     ),
-    h('b', { className: 'dsm-workbuddy-pool-modebar-label' }, t('unified.autoCheckinLabel')),
+    h(
+      HoverCard,
+      { title: t('unified.info.autoCheckinTitle'), body: t('unified.info.autoCheckinBody') },
+      h('b', { className: 'dsm-workbuddy-pool-modebar-label' }, t('unified.autoCheckinLabel')),
+    ),
+    h(InfoButton, { title: t('unified.info.autoCheckinTitle'), body: t('unified.info.autoCheckinBody'), label: t('unified.autoCheckinLabel') }),
     h('span', { className: 'dsm-workbuddy-pool-modebar-state' },
       auto ? t('unified.autoCheckinOn') : t('unified.autoCheckinOff')),
-    h('p', { className: 'dsm-workbuddy-pool-note dswba-unified-head-hint' }, t('unified.autoCheckinHintGlobal')),
     actionButtons,
   )
 
@@ -729,8 +751,8 @@ export function UnifiedSettingsPanel(props: UnifiedSettingsPanelProps) {
       style: { display: 'flex', flexDirection: 'column', gap: 6, color: 'inherit', width: '100%', boxSizing: 'border-box', paddingBottom: 4 },
     },
     header,
-    switchRow,
     summaryGrid,
+    switchRow,
     banner,
     h(
       'div',

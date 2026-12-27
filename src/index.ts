@@ -6326,13 +6326,18 @@ export function apply(ctx: Context, config: Config): void {
   }
 
   /** Arm or disarm both regions to match their engine settings. */
-  function syncAutoCheckin(): void {
+  async function syncAutoCheckin(): Promise<void> {
+    await alignSharedCheckinSettings()
     for (const region of WORKBUDDY_REGIONS) void armGlobalCheckin(region)
   }
 
   /** Arm one region's check-in only when its engine is enabled and has accounts. */
   async function armGlobalCheckin(region: WorkBuddyRegion, force = false): Promise<void> {
     if (autoCheckinTimers[region] !== undefined && !force) return
+    // A restored/migrated state file can leave one region on a stale checkinHour
+    // (e.g. 0) while the other is on the shared hour. Align before scheduling
+    // so the CN timer can never be armed for a midnight slot.
+    await alignSharedCheckinSettings()
     if (!await checkinEngines[region].shouldSchedule()) {
       const existing = autoCheckinTimers[region]
       if (existing !== undefined) {
@@ -6358,8 +6363,7 @@ export function apply(ctx: Context, config: Config): void {
   // settings are the canonical starting point when the two disagree on boot;
   // after this every change goes through the shared settings route and every
   // tick re-aligns them before deciding.
-  void alignSharedCheckinSettings()
-  syncAutoCheckin()
+  void syncAutoCheckin()
   ctx.effect(() => () => { stopAutoCheckin() })
 
   /* ---------------------------------------------------------------------- *
