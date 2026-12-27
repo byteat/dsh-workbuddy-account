@@ -24,11 +24,18 @@ import { isRenewableCredentialOwner, type WorkBuddyCredentialOwner } from './cre
 import { TRANSPORT_COOLDOWN_MS, type WorkBuddyPoolProbe } from './account-pool.ts'
 import type { WorkBuddyProbeResult } from './probe.ts'
 import type { WorkBuddyCheckinStatus } from './upstream.ts'
+import type { WorkBuddyRegion } from './upstream.ts'
 
 /** One account's check-in outcome. */
 export interface WorkBuddyPoolCheckinRow {
   accountId: string
   accountName: string
+  /**
+   * Region the account belongs to. Set by the host on rows of a two-region
+   * (`scope: 'all'`) batch so the shared activity log can tag each line with
+   * the region it actually ran in; absent on older hosts.
+   */
+  region?: WorkBuddyRegion
   status: 'claimed' | 'already' | 'failed' | 'skipped'
   /** Credits gained, when the upstream stated a figure. */
   credit?: number
@@ -43,6 +50,8 @@ export interface WorkBuddyPoolCheckinRow {
 export interface WorkBuddyPoolTestRow {
   accountId: string
   accountName: string
+  /** Region the account belongs to (absent on older hosts). */
+  region?: WorkBuddyRegion
   result: WorkBuddyProbeResult
 }
 

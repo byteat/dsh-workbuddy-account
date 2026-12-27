@@ -100,4 +100,39 @@ describe('pool batch route default checked-members scope and explicit scope=all'
     expect(legacy.status).toBe(409)
     expect(test).toHaveBeenCalledTimes(1)
   })
+
+  it('scope=all test is not blocked when the REQUESTING region has no probe target (each region resolves its own)', async () => {
+    // The top-row 「测试账号」 must cover the other region even when the active
+    // tab's region has no free/observed/saved target. The route used to resolve
+    // the target only for the requesting region and answer 409 before the host
+    // ever looked at the other one. With scope=all the target gate is deferred
+    // to `pool.test`, which resolves per region; the route forwards `''` (no
+    // borrowed model from this region) and the explicit `all` scope.
+    const test = vi.fn(async (_region: string, _modelId: string, _onRow?: unknown, _scope?: string) => [])
+    const handler = await mountPoolRoute({
+      preferences: () => ({ enabled: true, targetModelId: '', memberAccountIds: [], orderAccountIds: [] }),
+      members: async () => [],
+      effectiveMemberAccountIds: async () => [],
+      catalog: () => [],
+      observedModel: () => undefined,
+      growthRun: async () => [],
+      test,
+      checkinSupported: () => true,
+    })
+    const response = await post(handler, 'test', { scope: 'all' })
+    expect(response.status).toBe(200)
+    expect(test).toHaveBeenCalledTimes(1)
+    expect(test.mock.calls[0]?.[0]).toBe('cn')
+    expect(test.mock.calls[0]?.[1]).toBe('')
+    expect(test.mock.calls[0]?.[3]).toBe('all')
+    // The header line omits modelId (JSON.stringify drops undefined) rather
+    // than claiming a model this region never resolved.
+    expect(response.body).toContain('"action":"test"')
+    expect(response.body).not.toContain('"modelId"')
+
+    // Without scope=all the same request is still refused by the target gate.
+    const legacy = await post(handler, 'test', {})
+    expect(legacy.status).toBe(409)
+    expect(test).toHaveBeenCalledTimes(1)
+  })
 })

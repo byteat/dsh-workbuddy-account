@@ -80,8 +80,11 @@ interface PoolLogEntry {
   atMs: number
   text: string
   tone: 'ok' | 'warn' | 'error' | 'info'
-  /** Region where the action producing this line originated. */
-  region: WorkBuddyWebRegion
+  /**
+   * Region the line belongs to: the row's own region for a per-account line, or
+   * `both` for a summary line from a two-region top-row batch.
+   */
+  region: WorkBuddyWebRegion | 'both'
 }
 
 /** The preferences the card edits as a draft. */
@@ -258,9 +261,11 @@ export interface AccountPoolProps {
    */
   accountTools?: ReactNode
   /**
-   * 「会话账号」row (main session / subtask default pickers). Rendered inside
-   * the pool head, under the title and notes, so it reads as part of the pool
-   * card instead of a loose button wedged between the tabs and the heading.
+   * 「会话账号」row (main session / subtask default pickers). Rendered BETWEEN
+   * the account list (`.dsm-workbuddy-pool-members`) and the notices below it
+   * (the amber "no usable account" line and friends), directly inside the pool
+   * section. It is no longer part of the 「账号池」 heading block, and its
+   * expanded fields are flat in the parent card — no nested card or border.
    */
   sessionAccount?: ReactNode
   /**
@@ -303,12 +308,6 @@ export interface AccountPoolProps {
   generalSettingsSlot?: ReactNode
   /** Batch buttons moved to the unified top action row. */
   batchButtonsHoisted?: boolean
-  /** Register the batch runner for the unified top action row. */
-  onBatchControl?: (control: {
-    run: (action: 'growth-redeem' | 'growth-activity' | 'test', scopeAll?: boolean) => void
-    busy: string | undefined
-    hasMembers: boolean
-  } | undefined) => void
   /** 把草稿开关状态报给页头，供提升后的同形开关显示与标「未保存」。 */
   onAutoCheckinDraft?: (state: { checked: boolean, dirty: boolean, disabled: boolean }) => void
   /**
@@ -424,6 +423,344 @@ function formatClock(value: number): string {
   }).format(new Date(value))
 }
 
+/** Which batch actions the shared pool runner can drive. */
+export type PoolBatchAction = 'checkin' | 'test' | 'growth-redeem' | 'growth-activity' | 'travel'
+
+/**
+ * Cross-region log tag: a batch driven from the unified top action row covers
+ * BOTH regions, so its summary lines are tagged 「both」 instead of borrowing
+ * whichever tab happened to be active when the button was pressed.
+ */
+export type PoolLogRegion = WorkBuddyWebRegion | 'both'
+
+/** Append one line to the ONE shared activity log (kept outside React). */
+export function appendPoolLog(region: PoolLogRegion, text: string, tone: PoolLogEntry['tone']): void {
+  updateSharedLog([{ atMs: Date.now(), text, tone, region }, ...sharedLog].slice(0, LOG_LIMIT))
+}
+
+/** Everything one batch run needs from the component that started it. */
+export interface PoolBatchRun {
+  t: Translate
+  action: PoolBatchAction
+  /** Requesting card's region; also the log fallback for rows that carry none. */
+  region: WorkBuddyWebRegion
+  pool?: WorkBuddyWebPool
+  /**
+   * `true` from the unified top action row: the Host widens redeem / activate /
+   * test to EVERY plugin OAuth account in BOTH regions, independent of which
+   * region tab is active.
+   */
+  scopeAll?: boolean
+  /** Overrides the count announced in the start line (the two-region total). */
+  announcedCount?: number
+  /** Alias-aware labels, read lazily so awaits see the latest list. */
+  labels: { readonly current: ReadonlyMap<string, string> }
+  appendLog: (text: string, tone: PoolLogEntry['tone'], region?: PoolLogRegion) => void
+  onRefresh?: () => void | Promise<unknown>
+  isMounted: () => boolean
+  onBusy?: (busy: PoolBatchAction | undefined) => void
+  onError?: (message: string | undefined) => void
+}
+
+/**
+ * ONE batch runner shared by both entry points: the pool's own batch bar (this
+ * region's checked members) and the unified top action row (`scopeAll`).
+ *
+ * `scopeAll` is not just a wider selection. The Host resolves every plugin
+ * OAuth account in BOTH regions (each region's own test target), and the rows
+ * it returns carry their region so the shared log tags each line truthfully.
+ * The announced account count must therefore be the two-region total, passed
+ * by the caller as `announcedCount`; counting only the active pool announced a
+ * fraction of the accounts the batch actually touched, and an empty active pool
+ * made the empty-batch warning fire over work the other region had done.
+ */
+export async function runPoolBatch(input: PoolBatchRun): Promise<void> {
+  const { t, action, region, pool, scopeAll = false, announcedCount, labels, appendLog, onRefresh, isMounted, onBusy, onError } = input
+    onBusy?.(action)
+    onError?.(undefined)
+    // Count what the batch will ACTUALLY run on — the same set the Host itself
+    // resolves (`effective ?? saved`). Counting the raw saved list was the last
+    // surviving exit of the H-5 defect: a ghost-only pool logged "checking in 1
+    // account(s)" and was then refused with 409 having touched nothing. Counting
+    // the DRAFT-derived set would be the opposite error, announcing unsaved
+    // edits the Host will not run.
+    //
+    // Read through `pool` — the caller's resolved snapshot, passed in as an
+    // input — rather than any draft-derived binding (`active`, `dirty`,
+    // `effectiveMembers`, `ghostMembers`): the batch bar's draft edits are not
+    // what the Host will run, and a stale render's value would silently
+    // disagree with it. Keeping the count on this explicit input is also what
+    // lets the unified top action row pass the two-region total.
+    // scopeAll lines describe BOTH regions; per-row lines carry their own
+    // region when the Host sends one (older Hosts omit it).
+    const logRegion: PoolLogRegion = scopeAll ? 'both' : region
+    const log = (text: string, tone: PoolLogEntry['tone'], forRegion?: PoolLogRegion): void => {
+      appendLog(text, tone, forRegion ?? logRegion)
+    }
+    const logRow = (row: { region?: WorkBuddyWebRegion } | undefined, text: string, tone: PoolLogEntry['tone']): void => {
+      log(text, tone, row?.region)
+    }
+    /** Current label for callbacks created earlier in the render (log rows etc.). */
+    const labelForRow = (accountId: string | undefined, fallbackName: string | undefined): string => {
+      if (accountId !== undefined) {
+        const found = labels.current.get(accountId)
+        if (found !== undefined && found !== '') return found
+      }
+      const name = typeof fallbackName === 'string' ? fallbackName.trim() : ''
+      return name === '' ? t('row.accountUnnamed') : name
+    }
+    const memberCount = announcedCount ?? announcedBatchCount({
+      savedEffective: pool?.effectiveMemberAccountIds,
+      savedMembers: pool?.memberAccountIds ?? [],
+    })
+    log(
+      action === 'checkin'
+        ? t('row.poolLogCheckinStart', { count: memberCount })
+        : action === 'growth-redeem'
+          ? t('row.poolLogGrowthRedeemStart', { count: memberCount })
+          : action === 'growth-activity'
+            ? t('row.poolLogGrowthActivityStart', { count: memberCount })
+            : action === 'travel'
+              ? t('row.poolLogTravelStart', { count: memberCount })
+              : t('row.poolLogTestStart', { count: memberCount, model: pool?.targetModelId ?? '' }),
+      'info',
+      logRegion,
+    )
+    /**
+     * One test row into the activity log.
+     *
+     * Shared by the STREAMED shape (a line per account) and the whole-batch
+     * shape (an older Host's single document), so the two can never report the
+     * same measurement differently — the failure mode this file's history is
+     * mostly made of.
+     */
+    const logTestRow = (row: WorkBuddyWebPoolTestRow): void => {
+      // Tolerate a malformed row instead of dereferencing it blind: one bad
+      // entry used to throw a TypeError out of the whole loop, which the outer
+      // catch turned into a batch error — so the remaining rows were never
+      // reported and no completion line was written.
+      const outcome = row?.result?.outcome
+      if (outcome === undefined) {
+        logRow(row, t('row.poolLogTestRowMalformed', {
+          accountName: labelForRow(row?.accountId, row?.accountName),
+        }), 'warn')
+        return
+      }
+      logRow(row, t('row.poolLogTestRow', {
+        accountName: labelForRow(row.accountId, row.accountName),
+        outcome: outcomeText(t, outcome),
+      }), outcomeOk(outcome) ? 'ok' : 'warn')
+    }
+    try {
+      // 兑换/点亮/测试 act on the pool's checked plugin OAuth members (the
+      // host route's default); only an explicit `scope:'all'` caller widens it.
+      const response = await fetch(resolveRequestUrl(withWorkBuddyRegionAndAction(WORKBUDDY_POOL_PATH, region, action)), {
+        method: 'POST',
+        headers: scopeAll ? { accept: 'application/json', 'content-type': 'application/json' } : { accept: 'application/json' },
+        credentials: 'same-origin',
+        ...scopeAll ? { body: JSON.stringify({ scope: 'all' }) } : {},
+      })
+      // The TEST route answers with NDJSON, one line per account, so each result
+      // can be reported as it lands. Check-in still answers in one document, and
+      // an older Host sends the whole batch as JSON — hence the content-type
+      // check rather than assuming either shape.
+      //
+      // Both shapes converge on ONE success tail — the refresh call and the
+      // completion logs sit after this if/else, not inside each arm. The refresh
+      // is structurally pinned to a single site on the success path, because a
+      // second one is how a failed batch ends up re-reading the usage too.
+      let failed = false
+      let reportedRows = 0
+      const streamed = (response.headers.get('content-type') ?? '').includes('ndjson')
+      if (streamed) {
+        if (!response.ok) {
+          throw new Error(poolFailureText(t, { status: response.status }))
+        }
+        // Read the whole stream even after unmount: dropping the reader would
+        // leave the Host writing into a socket nobody drains.
+        let sawRow = false
+        await readNdjson(response.body, line => {
+          const row = line['row'] as WorkBuddyWebPoolTestRow | undefined
+          if (row !== undefined) {
+            sawRow = true
+            reportedRows += 1
+            // Rows arrive one at a time, so this is the per-account progress the
+            // batch never used to give. Skip the DOM work once unmounted; the
+            // reader above still has to drain.
+            if (isMounted()) logTestRow(row)
+            return
+          }
+          const reason = line['reason']
+          if (typeof reason === 'string') {
+            // The status is committed by the first line, so a mid-batch failure
+            // arrives HERE rather than as a non-2xx response.
+            failed = true
+            const message = poolFailureText(t, {
+              status: 200,
+              reason,
+              error: typeof line['error'] === 'string' ? line['error'] : undefined,
+            })
+            if (isMounted()) {
+              onError?.(message)
+              log(t('row.poolLogBatchFailed', { message }), 'error')
+            }
+          }
+        })
+        if (!isMounted()) return
+        // No completion line for a stream that errored, and none for one that
+        // reported nothing at all: both would announce a batch that did not run.
+        if (!failed && sawRow) log(t('row.poolLogTestDone'), 'ok')
+      } else {
+        const body = await response.json().catch(() => undefined) as
+          | { rows?: unknown, error?: string, modelId?: string, reason?: string }
+          | undefined
+        if (!response.ok) {
+          // `poolFailureText` owns the three-tier rule (localized cause → the
+          // Host's own words → a message keyed on the status). It lives in the
+          // browser-free module so every tier, including the status one, is
+          // pinned by a test — a rule kept here could not be.
+          throw new Error(poolFailureText(t, {
+            status: response.status,
+            reason: body?.reason,
+            error: body?.error,
+            // See the row call sites: a non-JSON body means the route itself is
+            // missing, not that the Host refused the method (issue #86).
+            bodyUnreadable: body === undefined,
+          }))
+        }
+        if (!isMounted()) return
+        if (action === 'growth-redeem' || action === 'growth-activity') {
+          for (const row of (body?.rows ?? []) as WorkBuddyWebPoolCheckinRow[]) {
+            const name = labelForRow(row.accountId, row.accountName)
+            if (row.status === 'claimed') {
+              logRow(row, t(action === 'growth-redeem' ? 'row.poolLogGrowthRedeemDone' : 'row.poolLogGrowthActivityDone', {
+                accountName: name,
+                credit: row.credit === undefined ? '' : ` +${row.credit}`,
+              }), 'ok')
+            } else if (row.status === 'already') {
+              logRow(row, t('row.poolLogGrowthAlready', { accountName: name }), 'info')
+            } else if (row.status === 'skipped') {
+              if (typeof row.message === 'string' && row.message.includes('read-only')) {
+                logRow(row, t('row.poolLogReadonlySkipped', { accountName: name }), 'info')
+              } else {
+                const skipped = t('row.poolLogGrowthSkipped', { accountName: name })
+                logRow(row, row.message === undefined || row.message === '' ? skipped : `${skipped}：${row.message}`, 'info')
+              }
+            } else {
+              logRow(row, t('row.poolLogGrowthFailed', { accountName: name, message: row.message ?? t('row.requestFailed') }), 'error')
+            }
+          }
+          log(t(action === 'growth-redeem' ? 'row.poolLogGrowthRedeemBatchDone' : 'row.poolLogGrowthActivityBatchDone'), 'ok')
+        } else if (action === 'travel') {
+          // CN cat-travel rows (issue #463). Rows carry structured facts
+          // (status / location / server ETA / credit) and the card renders
+          // them in the active locale, exactly like the two growth batches.
+          const etaText = (row: WorkBuddyWebPoolTravelRow): string =>
+            row.remainingMs !== undefined
+              ? t('row.poolTravelEtaMinutes', { minutes: String(Math.max(1, Math.round(row.remainingMs / 60_000))) })
+              : row.arriveAtMs !== undefined
+                ? formatShortClock(row.arriveAtMs)
+                : t('row.poolTravelEtaUnknown')
+          for (const row of (body?.rows ?? []) as WorkBuddyWebPoolTravelRow[]) {
+            const name = labelForRow(row.accountId, row.accountName)
+            const location = row.location === undefined || row.location === ''
+              ? t('row.poolTravelUnknownPlace')
+              : row.location
+            const eta = etaText(row)
+            const credit = String(row.credit ?? 0)
+            if (row.status === 'departed') {
+              log(t('row.poolLogTravelDeparted', { accountName: name, location, eta }), 'ok')
+            } else if (row.status === 'claimed') {
+              if (row.location !== undefined && row.location !== '') {
+                log(t('row.poolLogTravelClaimedAndDeparted', { accountName: name, credit, location, eta }), 'ok')
+              } else if (row.message !== undefined && row.message !== '') {
+                log(t('row.poolLogTravelClaimedNote', { accountName: name, credit, message: row.message }), 'ok')
+              } else {
+                log(t('row.poolLogTravelClaimed', { accountName: name, credit }), 'ok')
+              }
+            } else if (row.status === 'traveling') {
+              log(t('row.poolLogTravelTraveling', { accountName: name, location, eta }), 'info')
+            } else if (row.status === 'skipped') {
+              if (row.reason === 'no-active-buddy') {
+                log(t('row.poolLogTravelNoBuddy', { accountName: name }), 'info')
+              } else if (row.reason === 'daily-limit-reached') {
+                log(t('row.poolLogTravelDailyLimit', { accountName: name }), 'info')
+              } else {
+                log(t('row.poolLogGrowthSkipped', { accountName: name }), 'info')
+              }
+            } else {
+              log(t('row.poolLogTravelFailed', {
+                accountName: name,
+                message: row.message ?? t('row.requestFailed'),
+              }), 'error')
+            }
+          }
+          log(t('row.poolLogTravelBatchDone'), 'ok')
+        } else if (action === 'checkin') {
+          const checkinRows = (body?.rows ?? []) as WorkBuddyWebPoolCheckinRow[]
+          reportedRows += checkinRows.length
+          for (const row of checkinRows) {
+            if (row.status === 'claimed') {
+              log(t('row.poolLogCheckinClaimed', {
+                accountName: labelForRow(row.accountId, row.accountName),
+                credit: String(row.credit ?? 0),
+              }), 'ok')
+            } else if (row.status === 'already') {
+              log(t('row.poolLogCheckinAlready', {
+                accountName: labelForRow(row.accountId, row.accountName),
+              }), 'info')
+            } else if (row.status === 'skipped') {
+              // Read-only or upstream-unsupported account: neutral wording,
+              // nothing is wrong with the account itself.
+              log(row.message === undefined || row.message === ''
+                ? t('row.poolLogCheckinSkipped', {
+                    accountName: labelForRow(row.accountId, row.accountName),
+                  })
+                : row.message, 'info')
+            } else {
+              log(t('row.poolLogCheckinFailed', {
+                accountName: labelForRow(row.accountId, row.accountName),
+                message: row.message ?? t('row.requestFailed'),
+              }), 'error')
+            }
+          }
+          log(t('row.poolLogCheckinDone'), 'ok')
+        } else {
+          // An older Host (or a non-streaming answer): every row arrives at once.
+          // Same reporter as the streamed path, so the log reads identically.
+          const testRows = (body?.rows ?? []) as WorkBuddyWebPoolTestRow[]
+          reportedRows += testRows.length
+          for (const row of testRows) logTestRow(row)
+          log(t('row.poolLogTestDone'), 'ok')
+        }
+      }
+      // #501: an older Host or an empty batch with checked members used to end
+      // here with only the start line and no explanation at all.
+      if (!failed && reportedRows === 0 && memberCount > 0) {
+        log(t('row.poolLogEmptyBatch'), 'warn')
+      }
+      // A failed stream is not a success: re-reading would mask the error the
+      // log just reported, which is exactly what this placement forbids.
+      if (failed) return
+      // The batch has changed credits and probe state on the Host, but the
+      // numbers on screen come from the usage route. Re-read it here, or the
+      // panel keeps showing pre-check-in credits until the next 60s poll and a
+      // fresh probe outcome stays invisible.
+      onRefresh?.()
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : t('row.requestFailed')
+      if (isMounted()) {
+        onError?.(message)
+        // Also write it INTO the log. The error used to render only outside the
+        // log, leaving readers of the activity list with a dangling "started N
+        // accounts" and no indication that nothing ran.
+        log(t('row.poolLogBatchFailed', { message }), 'error')
+      }
+    } finally {
+      if (isMounted()) onBusy?.(undefined)
+    }
+}
+
 /**
  * The pool section.
  *
@@ -434,7 +771,7 @@ function formatClock(value: number): string {
 export function AccountPool(props: AccountPoolProps): ReturnType<typeof h> | null {
   const { t, region, pool, settingsScope, siblingBusy, onBusyChange, onSaved, onRefresh, onRescan, rescanning, onSelectAccount, selectingAccount, accountTools, sessionAccount } = props
   const { deviceMode, deviceProfiles, deviceDerived, onDeviceModeChange, onSaveDeviceProfile, realTier } = props
-  const { autoCheckinHoisted, generalSettingsHoisted, generalSettingsSlot, batchButtonsHoisted, onBatchControl, onAutoCheckinDraft, onAutoCheckinDraftControl } = props
+  const { autoCheckinHoisted, generalSettingsHoisted, generalSettingsSlot, batchButtonsHoisted, onAutoCheckinDraft, onAutoCheckinDraftControl } = props
   /**
    * 「真实值」能不能用。`undefined`（老 Host 没这一项）必须落到 `true`——读不到就
    * 禁用等于替用户取消一个可能可用的功能。
@@ -742,10 +1079,12 @@ export function AccountPool(props: AccountPoolProps): ReturnType<typeof h> | nul
     onAutoCheckinDraft({ checked: active.autoCheckin, dirty, disabled: !canEditPool })
   }, [active.autoCheckin, dirty, canEditPool, onAutoCheckinDraft])
 
-  const appendLog = useCallback((text: string, tone: PoolLogEntry['tone']): void => {
+  const appendLog = useCallback((text: string, tone: PoolLogEntry['tone'], forRegion?: PoolLogRegion): void => {
     // Capture the originating `region` at callback creation time so an async
     // batch that continues after a tab switch still tags its rows correctly.
-    updateSharedLog([{ atMs: Date.now(), text, tone, region }, ...sharedLog].slice(0, LOG_LIMIT))
+    // A per-row line from a two-region batch overrides it with the row's own
+    // region (or `both` for the summary lines).
+    appendPoolLog(forRegion ?? region, text, tone)
   }, [region])
 
   /**
@@ -963,286 +1302,22 @@ export function AccountPool(props: AccountPoolProps): ReturnType<typeof h> | nul
     })
   }, [editDraft, pool])
 
-  /** Run one batch action against the Host. */
-  const runAction = useCallback(async (action: 'checkin' | 'test' | 'growth-redeem' | 'growth-activity' | 'travel', scopeAll = false): Promise<void> => {
-    setBusy(action)
-    setActionError(undefined)
-    // Count what the batch will ACTUALLY run on — the same set the Host itself
-    // resolves (`effective ?? saved`). Counting the raw saved list was the last
-    // surviving exit of the H-5 defect: a ghost-only pool logged "checking in 1
-    // account(s)" and was then refused with 409 having touched nothing. Counting
-    // the DRAFT-derived set would be the opposite error, announcing unsaved
-    // edits the Host will not run.
-    //
-    // Read through `pool` rather than the `saved` object literal above, even
-    // though the two are equal. `saved` is rebuilt on every render, so a
-    // callback that closed over it would need it in its dependency array and
-    // would be recreated constantly; worse, `useCallback`'s deps here are
-    // `[appendLog, pool, region, t]`, so reading ANY draft-dependent binding
-    // (`active`, `dirty`, `effectiveMembers`, `ghostMembers`) from this body
-    // would silently use a stale render's value. Reading `pool` — which IS a
-    // dependency — keeps this callback's inputs complete and makes that trap
-    // impossible rather than merely unlikely.
-    const memberCount = announcedBatchCount({
-      savedEffective: pool?.effectiveMemberAccountIds,
-      savedMembers: pool?.memberAccountIds ?? [],
+  /**
+   * Run one batch action against the Host — THIS region's pool (inline batch
+   * bar). The unified top action row does not come through here: WorkBuddyCard
+   * registers its own two-region runner, so the row keeps working even when the
+   * active tab's region is signed out (there is no AccountPool instance to
+   * register anything then).
+   */
+  const runAction = useCallback(async (action: PoolBatchAction, scopeAll = false): Promise<void> => {
+    await runPoolBatch({
+      t, action, region, ...pool === undefined ? {} : { pool }, scopeAll, labels: labelsRef, appendLog,
+      ...onRefresh === undefined ? {} : { onRefresh },
+      isMounted: () => mounted.current,
+      onBusy: setBusy,
+      onError: setActionError,
     })
-    appendLog(
-      action === 'checkin'
-        ? t('row.poolLogCheckinStart', { count: memberCount })
-        : action === 'growth-redeem'
-          ? t('row.poolLogGrowthRedeemStart', { count: memberCount })
-          : action === 'growth-activity'
-            ? t('row.poolLogGrowthActivityStart', { count: memberCount })
-            : action === 'travel'
-              ? t('row.poolLogTravelStart', { count: memberCount })
-              : t('row.poolLogTestStart', { count: memberCount, model: pool?.targetModelId ?? '' }),
-      'info',
-    )
-    /**
-     * One test row into the activity log.
-     *
-     * Shared by the STREAMED shape (a line per account) and the whole-batch
-     * shape (an older Host's single document), so the two can never report the
-     * same measurement differently — the failure mode this file's history is
-     * mostly made of.
-     */
-    const logTestRow = (row: WorkBuddyWebPoolTestRow): void => {
-      // Tolerate a malformed row instead of dereferencing it blind: one bad
-      // entry used to throw a TypeError out of the whole loop, which the outer
-      // catch turned into a batch error — so the remaining rows were never
-      // reported and no completion line was written.
-      const outcome = row?.result?.outcome
-      if (outcome === undefined) {
-        appendLog(t('row.poolLogTestRowMalformed', {
-          accountName: labelForRow(row?.accountId, row?.accountName),
-        }), 'warn')
-        return
-      }
-      appendLog(t('row.poolLogTestRow', {
-        accountName: labelForRow(row.accountId, row.accountName),
-        outcome: outcomeText(t, outcome),
-      }), outcomeOk(outcome) ? 'ok' : 'warn')
-    }
-    try {
-      // 兑换/点亮/测试 act on the pool's checked plugin OAuth members (the
-      // host route's default); only an explicit `scope:'all'` caller widens it.
-      const response = await fetch(resolveRequestUrl(withWorkBuddyRegionAndAction(WORKBUDDY_POOL_PATH, region, action)), {
-        method: 'POST',
-        headers: scopeAll ? { accept: 'application/json', 'content-type': 'application/json' } : { accept: 'application/json' },
-        credentials: 'same-origin',
-        ...scopeAll ? { body: JSON.stringify({ scope: 'all' }) } : {},
-      })
-      // The TEST route answers with NDJSON, one line per account, so each result
-      // can be reported as it lands. Check-in still answers in one document, and
-      // an older Host sends the whole batch as JSON — hence the content-type
-      // check rather than assuming either shape.
-      //
-      // Both shapes converge on ONE success tail — the refresh call and the
-      // completion logs sit after this if/else, not inside each arm. The refresh
-      // is structurally pinned to a single site on the success path, because a
-      // second one is how a failed batch ends up re-reading the usage too.
-      let failed = false
-      let reportedRows = 0
-      const streamed = (response.headers.get('content-type') ?? '').includes('ndjson')
-      if (streamed) {
-        if (!response.ok) {
-          throw new Error(poolFailureText(t, { status: response.status }))
-        }
-        // Read the whole stream even after unmount: dropping the reader would
-        // leave the Host writing into a socket nobody drains.
-        let sawRow = false
-        await readNdjson(response.body, line => {
-          const row = line['row'] as WorkBuddyWebPoolTestRow | undefined
-          if (row !== undefined) {
-            sawRow = true
-            reportedRows += 1
-            // Rows arrive one at a time, so this is the per-account progress the
-            // batch never used to give. Skip the DOM work once unmounted; the
-            // reader above still has to drain.
-            if (mounted.current) logTestRow(row)
-            return
-          }
-          const reason = line['reason']
-          if (typeof reason === 'string') {
-            // The status is committed by the first line, so a mid-batch failure
-            // arrives HERE rather than as a non-2xx response.
-            failed = true
-            const message = poolFailureText(t, {
-              status: 200,
-              reason,
-              error: typeof line['error'] === 'string' ? line['error'] : undefined,
-            })
-            if (mounted.current) {
-              setActionError(message)
-              appendLog(t('row.poolLogBatchFailed', { message }), 'error')
-            }
-          }
-        })
-        if (!mounted.current) return
-        // No completion line for a stream that errored, and none for one that
-        // reported nothing at all: both would announce a batch that did not run.
-        if (!failed && sawRow) appendLog(t('row.poolLogTestDone'), 'ok')
-      } else {
-        const body = await response.json().catch(() => undefined) as
-          | { rows?: unknown, error?: string, modelId?: string, reason?: string }
-          | undefined
-        if (!response.ok) {
-          // `poolFailureText` owns the three-tier rule (localized cause → the
-          // Host's own words → a message keyed on the status). It lives in the
-          // browser-free module so every tier, including the status one, is
-          // pinned by a test — a rule kept here could not be.
-          throw new Error(poolFailureText(t, {
-            status: response.status,
-            reason: body?.reason,
-            error: body?.error,
-            // See the row call sites: a non-JSON body means the route itself is
-            // missing, not that the Host refused the method (issue #86).
-            bodyUnreadable: body === undefined,
-          }))
-        }
-        if (!mounted.current) return
-        if (action === 'growth-redeem' || action === 'growth-activity') {
-          for (const row of (body?.rows ?? []) as WorkBuddyWebPoolCheckinRow[]) {
-            const name = labelForRow(row.accountId, row.accountName)
-            if (row.status === 'claimed') {
-              appendLog(t(action === 'growth-redeem' ? 'row.poolLogGrowthRedeemDone' : 'row.poolLogGrowthActivityDone', {
-                accountName: name,
-                credit: row.credit === undefined ? '' : ` +${row.credit}`,
-              }), 'ok')
-            } else if (row.status === 'already') {
-              appendLog(t('row.poolLogGrowthAlready', { accountName: name }), 'info')
-            } else if (row.status === 'skipped') {
-              if (typeof row.message === 'string' && row.message.includes('read-only')) {
-                appendLog(t('row.poolLogReadonlySkipped', { accountName: name }), 'info')
-              } else {
-                const skipped = t('row.poolLogGrowthSkipped', { accountName: name })
-                appendLog(row.message === undefined || row.message === '' ? skipped : `${skipped}：${row.message}`, 'info')
-              }
-            } else {
-              appendLog(t('row.poolLogGrowthFailed', { accountName: name, message: row.message ?? t('row.requestFailed') }), 'error')
-            }
-          }
-          appendLog(t(action === 'growth-redeem' ? 'row.poolLogGrowthRedeemBatchDone' : 'row.poolLogGrowthActivityBatchDone'), 'ok')
-        } else if (action === 'travel') {
-          // CN cat-travel rows (issue #463). Rows carry structured facts
-          // (status / location / server ETA / credit) and the card renders
-          // them in the active locale, exactly like the two growth batches.
-          const etaText = (row: WorkBuddyWebPoolTravelRow): string =>
-            row.remainingMs !== undefined
-              ? t('row.poolTravelEtaMinutes', { minutes: String(Math.max(1, Math.round(row.remainingMs / 60_000))) })
-              : row.arriveAtMs !== undefined
-                ? formatShortClock(row.arriveAtMs)
-                : t('row.poolTravelEtaUnknown')
-          for (const row of (body?.rows ?? []) as WorkBuddyWebPoolTravelRow[]) {
-            const name = labelForRow(row.accountId, row.accountName)
-            const location = row.location === undefined || row.location === ''
-              ? t('row.poolTravelUnknownPlace')
-              : row.location
-            const eta = etaText(row)
-            const credit = String(row.credit ?? 0)
-            if (row.status === 'departed') {
-              appendLog(t('row.poolLogTravelDeparted', { accountName: name, location, eta }), 'ok')
-            } else if (row.status === 'claimed') {
-              if (row.location !== undefined && row.location !== '') {
-                appendLog(t('row.poolLogTravelClaimedAndDeparted', { accountName: name, credit, location, eta }), 'ok')
-              } else if (row.message !== undefined && row.message !== '') {
-                appendLog(t('row.poolLogTravelClaimedNote', { accountName: name, credit, message: row.message }), 'ok')
-              } else {
-                appendLog(t('row.poolLogTravelClaimed', { accountName: name, credit }), 'ok')
-              }
-            } else if (row.status === 'traveling') {
-              appendLog(t('row.poolLogTravelTraveling', { accountName: name, location, eta }), 'info')
-            } else if (row.status === 'skipped') {
-              if (row.reason === 'no-active-buddy') {
-                appendLog(t('row.poolLogTravelNoBuddy', { accountName: name }), 'info')
-              } else if (row.reason === 'daily-limit-reached') {
-                appendLog(t('row.poolLogTravelDailyLimit', { accountName: name }), 'info')
-              } else {
-                appendLog(t('row.poolLogGrowthSkipped', { accountName: name }), 'info')
-              }
-            } else {
-              appendLog(t('row.poolLogTravelFailed', {
-                accountName: name,
-                message: row.message ?? t('row.requestFailed'),
-              }), 'error')
-            }
-          }
-          appendLog(t('row.poolLogTravelBatchDone'), 'ok')
-        } else if (action === 'checkin') {
-          const checkinRows = (body?.rows ?? []) as WorkBuddyWebPoolCheckinRow[]
-          reportedRows += checkinRows.length
-          for (const row of checkinRows) {
-            if (row.status === 'claimed') {
-              appendLog(t('row.poolLogCheckinClaimed', {
-                accountName: labelForRow(row.accountId, row.accountName),
-                credit: String(row.credit ?? 0),
-              }), 'ok')
-            } else if (row.status === 'already') {
-              appendLog(t('row.poolLogCheckinAlready', {
-                accountName: labelForRow(row.accountId, row.accountName),
-              }), 'info')
-            } else if (row.status === 'skipped') {
-              // Read-only or upstream-unsupported account: neutral wording,
-              // nothing is wrong with the account itself.
-              appendLog(row.message === undefined || row.message === ''
-                ? t('row.poolLogCheckinSkipped', {
-                    accountName: labelForRow(row.accountId, row.accountName),
-                  })
-                : row.message, 'info')
-            } else {
-              appendLog(t('row.poolLogCheckinFailed', {
-                accountName: labelForRow(row.accountId, row.accountName),
-                message: row.message ?? t('row.requestFailed'),
-              }), 'error')
-            }
-          }
-          appendLog(t('row.poolLogCheckinDone'), 'ok')
-        } else {
-          // An older Host (or a non-streaming answer): every row arrives at once.
-          // Same reporter as the streamed path, so the log reads identically.
-          const testRows = (body?.rows ?? []) as WorkBuddyWebPoolTestRow[]
-          reportedRows += testRows.length
-          for (const row of testRows) logTestRow(row)
-          appendLog(t('row.poolLogTestDone'), 'ok')
-        }
-      }
-      // #501: an older Host or an empty batch with checked members used to end
-      // here with only the start line and no explanation at all.
-      if (!failed && reportedRows === 0 && memberCount > 0) {
-        appendLog(t('row.poolLogEmptyBatch'), 'warn')
-      }
-      // A failed stream is not a success: re-reading would mask the error the
-      // log just reported, which is exactly what this placement forbids.
-      if (failed) return
-      // The batch has changed credits and probe state on the Host, but the
-      // numbers on screen come from the usage route. Re-read it here, or the
-      // panel keeps showing pre-check-in credits until the next 60s poll and a
-      // fresh probe outcome stays invisible.
-      onRefresh?.()
-    } catch (error: unknown) {
-      const message = error instanceof Error ? error.message : t('row.requestFailed')
-      if (mounted.current) {
-        setActionError(message)
-        // Also write it INTO the log. The error used to render only outside the
-        // log, leaving readers of the activity list with a dangling "started N
-        // accounts" and no indication that nothing ran.
-        appendLog(t('row.poolLogBatchFailed', { message }), 'error')
-      }
-    } finally {
-      if (mounted.current) setBusy(undefined)
-    }
   }, [appendLog, onRefresh, pool, region, t])
-  const runActionRef = useRef(runAction)
-  useEffect(() => { runActionRef.current = runAction })
-  useEffect(() => {
-    if (onBatchControl === undefined) return
-    // Depend only on the stable registration callback and `busy`: `runAction`
-    // closes over `onRefresh`, which the card recreates each render, so putting
-    // it in the deps would loop parent setState → child render → setState.
-    onBatchControl({ run: (next, scopeAll) => { void runActionRef.current(next, scopeAll) }, busy, hasMembers: effectiveMembers.length > 0 })
-    return () => { onBatchControl(undefined) }
-  }, [onBatchControl, busy, effectiveMembers.length])
 
 
   /** The account whose per-row action is in flight; gates every row's buttons. */
@@ -1739,11 +1814,6 @@ export function AccountPool(props: AccountPoolProps): ReturnType<typeof h> | nul
       manualPicker !== null
         ? manualPicker
         : null,
-      // The session-account row belongs to the pool's header block: it is the
-      // same card surface, full width, and expands in place below the notes.
-      sessionAccount !== undefined && sessionAccount !== null
-        ? h('div', { className: 'dsm-workbuddy-pool-session' }, sessionAccount)
-        : null,
     ),
 
     // 「本池包含的账号」 is a nested sub-card under the 「账号池」 heading:
@@ -2093,6 +2163,14 @@ export function AccountPool(props: AccountPoolProps): ReturnType<typeof h> | nul
         ? h('p', { className: 'dsm-workbuddy-pool-dirty' }, t('row.poolUnsavedMembers'))
         : null,
     ),
+
+    // 会话账号（主会话 / 子任务默认账号）紧跟账号列表、位于提示行（橙色
+    // 「账号池里目前没有可用的账号……」等）之前：它属于「选哪个账号」这一块，
+    // 不属于「账号池」标题。这里始终渲染在列表与提示之间，提示行不显示时
+    // 位置也不变（即紧接列表下方）。
+    sessionAccount !== undefined && sessionAccount !== null
+      ? h('div', { className: 'dsm-workbuddy-pool-session' }, sessionAccount)
+      : null,
 
     // The mode switch, FIRST.
     //
@@ -3313,7 +3391,9 @@ export function renderLog(input: {
             key: `${entry.atMs}-${index}`,
           },
             h('span', { className: 'dsm-workbuddy-pool-log-region' },
-              entry.region === 'cn' ? t('unified.region.cn') : t('unified.region.global')),
+              entry.region === 'cn'
+                ? t('unified.region.cn')
+                : entry.region === 'global' ? t('unified.region.global') : t('unified.region.both')),
             h('span', { className: 'dsm-workbuddy-pool-log-time' }, formatClock(entry.atMs)),
             h('span', { className: `dsm-workbuddy-pool-log-text dsm-workbuddy-pool-log-${entry.tone}` }, entry.text),
           )),

@@ -88,7 +88,7 @@ import { resolveCnGateway } from '../cn-gateway.ts'
 // offer a choice the tool then silently ignores (issue #241).
 import { IMAGE_MODEL_NO_WATERMARK } from '../image-gen.ts'
 import { setSidebarPanelWanted } from './panel-switch.ts'
-import { AccountPool } from './AccountPool.tsx'
+import { AccountPool, appendPoolLog, runPoolBatch, type PoolBatchAction } from './AccountPool.tsx'
 import { DeviceSdkPanel } from './DeviceSdkPanel.tsx'
 import { WorkBuddyLedgerPanel } from './WorkBuddyLedgerPanel.tsx'
 import { fetchDeviceSettings, putDeviceMode, putDeviceProfile } from './device-profile.ts'
@@ -192,7 +192,11 @@ export type WorkBuddyCardProps =
      * media-catalog lazy load that `RegionalSettings` owns instead.
      */
     settingsCardsHoisted?: boolean
-    /** Unified top action row drives the batch actions. */
+    /**
+     * Unified top action row drives the batch actions. Registered by this card
+     * (not by the active region's AccountPool), so the runner exists and keeps
+     * covering BOTH regions even when the active tab is signed out.
+     */
     onBatchControl?: (control: {
       run: (action: 'growth-redeem' | 'growth-activity' | 'test', scopeAll?: boolean) => void
       busy: string | undefined
@@ -1401,11 +1405,44 @@ function WorkBuddyCardBody({
     setAccountError(undefined)
     setAccountNotice(undefined)
     try {
-      const response = await fetch(resolveRequestUrl(withWorkBuddyRegion(WORKBUDDY_ACCOUNTS_REFRESH_PATH, activeRegion)), {
-        method: 'POST', headers: { accept: 'application/json' }, credentials: 'same-origin',
-      })
-      const body = await response.json() as { accounts?: { id: string }[]; dismissalsCleared?: boolean }
-      if (!response.ok || !Array.isArray(body.accounts)) throw new Error(`HTTP ${response.status}`)
+      // ONE click re-detects BOTH regions: the refresh route is region-scoped
+      // (`?region=cn` / `?region=global`), so pressing it only against the
+      // active tab left the other region's newly added or restored sign-ins
+      // invisible — the exact complaint that turned this into two requests
+      // resolved together. Each region's answer is kept separate so one
+      // region's failure neither hides the other's result nor skips its
+      // account-list refresh.
+      const results = await Promise.all(WORKBUDDY_REGIONS.map(async targetRegion => {
+        try {
+          const response = await fetch(resolveRequestUrl(withWorkBuddyRegion(WORKBUDDY_ACCOUNTS_REFRESH_PATH, targetRegion)), {
+            method: 'POST', headers: { accept: 'application/json' }, credentials: 'same-origin',
+          })
+          const body = await response.json().catch(() => undefined) as
+            | { accounts?: { id: string }[]; dismissalsCleared?: boolean }
+            | undefined
+          if (!response.ok || body === undefined || !Array.isArray(body.accounts)) throw new Error(`HTTP ${response.status}`)
+          return { region: targetRegion, ok: true as const, body }
+        } catch (error: unknown) {
+          return {
+            region: targetRegion,
+            ok: false as const,
+            message: error instanceof Error ? error.message : t('row.requestFailed'),
+          }
+        }
+      }))
+      const answered = results.filter(result => result.ok)
+      const failed = results.filter(result => !result.ok)
+      // Re-read every region that answered: the rescan can change the account
+      // list, the pool table, "current" badges and the signed-in state of
+      // EITHER region, even when only the other tab is on screen.
+      await Promise.all(answered.map(result => refreshUsage(result.region)))
+      if (!mounted.current) return
+      if (failed.length > 0) {
+        // Name the failing region(s): a bare "HTTP 500" reads as the whole
+        // rescan having failed although the other region's list was refreshed.
+        setAccountError(failed.map(result => result.ok ? '' : `${t(result.region === 'cn' ? 'unified.region.cn' : 'unified.region.global')}: ${result.message}`).join(' · '))
+        return
+      }
       // The Host VERIFIES that the hides are gone (see `clearDismissals`) and
       // says so; `false` means a locked vault file defeated both the unlink and
       // the rewrite. Without this line the card showed a successful scan while
@@ -1413,16 +1450,23 @@ function WorkBuddyCardBody({
       // silently not doing what its own tooltip promises.
       //
       // Absent means a Host that predates the flag, which is not a failure.
-      if (body.dismissalsCleared === false) setAccountError(t('row.rescanHidesKept'))
-      else {
-        const before = new Set(status.status === 'error'
-          ? []
-          : status.accounts.map(account => account.id))
-        const after = new Set((body.accounts ?? []).map(account => String(account['id'])))
-        const unchanged = before.size === after.size && [...before].every(id => after.has(id))
-        if (unchanged) setAccountNotice(t('row.rescanNoChange'))
+      if (answered.some(result => result.ok && result.body.dismissalsCleared === false)) {
+        setAccountError(t('row.rescanHidesKept'))
+        return
       }
-      await refreshUsage(activeRegion)
+      // "No change" is a claim about BOTH regions: comparing only the active
+      // one would say "no new accounts" while the other region's list had just
+      // gained (or restored) one.
+      const unchanged = answered.every(result => {
+        if (!result.ok) return false
+        const previous = statusByRegion[result.region]
+        const before = new Set(previous?.status === 'signed-in'
+          ? previous.accounts.map(account => account.id)
+          : [])
+        const after = new Set(result.body.accounts!.map(account => String(account['id'])))
+        return before.size === after.size && [...before].every(id => after.has(id))
+      })
+      if (unchanged) setAccountNotice(t('row.rescanNoChange'))
     } catch (error: unknown) {
       if (mounted.current) setAccountError(error instanceof Error ? error.message : t('row.requestFailed'))
     } finally {
@@ -1437,6 +1481,72 @@ function WorkBuddyCardBody({
     onRescanControl({ run: () => { void rescanRef.current() }, busy })
     return () => { onRescanControl(undefined) }
   }, [onRescanControl, busy])
+
+  /** A two-region top-row batch is in flight (busy state of the six-button row). */
+  const [allBatchBusy, setAllBatchBusy] = useState<PoolBatchAction | undefined>(undefined)
+  /** Plugin OAuth accounts visible in one region's pool document. */
+  const poolAccountCountOf = (target: WorkBuddyWebRegion): number => {
+    const usage = statusByRegion[target]
+    return usage?.status === 'signed-in' && Array.isArray(usage.pool?.accounts) ? usage.pool.accounts.length : 0
+  }
+  /**
+   * Batch runner for the unified top action row (兑换账号 / 点亮账号 / 测试账号).
+   *
+   * Owned HERE, not by the active region's AccountPool: that component only
+   * mounts while the active tab is signed in, so when one region is signed out
+   * and the other has accounts the old registration never arrived and the three
+   * buttons stayed permanently disabled — a top-row control that only worked on
+   * the tab it was registered from. The request carries `scope: 'all'`, which
+   * the Host widens to EVERY plugin OAuth account in BOTH regions; the start
+   * line announces the two-region total and the post-batch refresh re-reads
+   * both regions, so busy/disabled state, logs and the visible numbers all move
+   * together — whichever tab is active.
+   */
+  const runAllRegionsBatch = useCallback(async (
+    action: 'growth-redeem' | 'growth-activity' | 'test',
+    scopeAll: boolean = true,
+  ): Promise<void> => {
+    const labels = accountDisplayLabels(WORKBUDDY_REGIONS.flatMap(target => {
+      const usage = statusByRegion[target]
+      if (usage?.status !== 'signed-in') return []
+      return usage.accounts.map(account => ({
+        id: account.id,
+        accountName: account.accountName,
+        ...account.alias === undefined ? {} : { alias: account.alias },
+        ...account.ordinal === undefined ? {} : { ordinal: account.ordinal },
+      }))
+    }), t)
+    const activeUsage = statusByRegion[activeRegion]
+    await runPoolBatch({
+      t, action, region: activeRegion,
+      ...activeUsage?.status === 'signed-in' && activeUsage.pool !== undefined ? { pool: activeUsage.pool } : {},
+      scopeAll,
+      announcedCount: scopeAll
+        ? poolAccountCountOf('cn') + poolAccountCountOf('global')
+        : poolAccountCountOf(activeRegion),
+      labels: { current: labels },
+      appendLog: (text, tone, forRegion) => { appendPoolLog(forRegion ?? activeRegion, text, tone) },
+      onRefresh: async () => { await Promise.all(WORKBUDDY_REGIONS.map(target => refreshUsage(target))) },
+      isMounted: () => mounted.current,
+      onBusy: setAllBatchBusy,
+      onError: setAccountError,
+    })
+  }, [activeRegion, refreshUsage, statusByRegion, t])
+  const allRegionsBatchRef = useRef(runAllRegionsBatch)
+  useEffect(() => { allRegionsBatchRef.current = runAllRegionsBatch })
+  const allRegionPoolAccounts = WORKBUDDY_REGIONS.reduce((sum, target) => sum + poolAccountCountOf(target), 0)
+  useEffect(() => {
+    if (onBatchControl === undefined) return
+    // Same stable-registration pattern as the rescan control: the runner reads
+    // the latest render through the ref, while busy/hasMembers are the only
+    // inputs the top row renders from.
+    onBatchControl({
+      run: (action, scopeAll) => { void allRegionsBatchRef.current(action, scopeAll ?? true) },
+      busy: allBatchBusy,
+      hasMembers: allRegionPoolAccounts > 0,
+    })
+    return () => { onBatchControl(undefined) }
+  }, [onBatchControl, allBatchBusy, allRegionPoolAccounts])
 
   const switchAccount = async (accountId: string): Promise<void> => {
     if (settingsScope === undefined) return
@@ -4502,7 +4612,10 @@ function WorkBuddyCardBody({
                       {...autoCheckinHoisted === undefined ? {} : { autoCheckinHoisted }}
                       {...generalSettingsHoisted === undefined ? {} : { generalSettingsHoisted }}
                       {...generalSettingsHoisted === undefined ? {} : { batchButtonsHoisted: true }}
-                      {...onBatchControl === undefined ? {} : { onBatchControl }}
+                      // The top action row's batch runner is registered by this
+                      // card (runAllRegionsBatch above), not by the region's
+                      // AccountPool: the runner must exist for BOTH regions even
+                      // when the active tab is signed out and no pool mounts.
                       {...onAutoCheckinDraft === undefined ? {} : { onAutoCheckinDraft }}
                       {...onAutoCheckinDraftControl === undefined ? {} : { onAutoCheckinDraftControl }}
                       // Account DISCOVERY lives with the pool now: the pool's

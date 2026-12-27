@@ -4862,13 +4862,17 @@ export function apply(ctx: Context, config: Config): void {
             mapped.push({
               accountId: row.accountId,
               accountName: row.accountName,
+              // Which region this row ran in: the top-row batch covers BOTH
+              // regions in one response, so the log must be able to badge each
+              // line with its own region rather than the requesting tab's.
+              region: targetRegion,
               status: row.status === 'done' ? 'claimed' : row.status === 'skipped' ? 'already' : 'failed',
               ...row.credit === undefined ? {} : { credit: row.credit },
               ...row.message === undefined ? {} : { message: row.message },
               ...row.reason === undefined ? {} : { reason: row.reason },
             })
           }
-          mapped.push(...readonlyRows)
+          mapped.push(...readonlyRows.map(row => ({ ...row, region: targetRegion })))
           await poolMembersOf(targetRegion).catch(() => undefined)
         }
         await applyPoolSelection(region).catch(() => undefined)
@@ -4924,15 +4928,24 @@ export function apply(ctx: Context, config: Config): void {
               poolPreferencesOf(current(), targetRegion).targetModelId,
               observedModelFor(targetRegion),
             )
-            const model = target.modelId ?? modelId
+            // The region's OWN resolved target wins. Only when this region has
+            // none does it fall back to the model id the request carried (the
+            // requesting region's target, or `''` when that one has none
+            // either); with neither, the region is skipped rather than probed
+            // against a nonexistent model. The fallback keeps a region with no
+            // local catalog yet covered by the two-region batch, as before.
+            const model = target.modelId ?? (modelId === '' ? undefined : modelId)
+            if (model === undefined) continue
             const targets: WorkBuddyPoolTarget[] = accounts.map(account => ({
               accountId: account.id,
               accountName: account.accountName,
               credentialOwner: 'plugin',
             }))
-            const part = await testAllAccounts(targets, model, poolRunnerDeps(targetRegion), onRow)
+            // Tag streamed rows with their own region (the shared log uses it).
+            const part = await testAllAccounts(targets, model, poolRunnerDeps(targetRegion),
+              row => onRow?.({ ...row, region: targetRegion }))
             await writePoolProbes(targetRegion, probeUpdatesOf(part))
-            merged.push(...part)
+            merged.push(...part.map(row => ({ ...row, region: targetRegion })))
           }
           return merged
         }

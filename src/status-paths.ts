@@ -2860,6 +2860,12 @@ export interface WorkBuddyWebPoolCheckinRow {
   accountId: string
   accountName: string
   /**
+   * Region the account belongs to. Present on rows from a `scope: 'all'`
+   * batch (which covers BOTH regions) so the shared activity log can badge
+   * each line with the region it actually ran in; absent on older Hosts.
+   */
+  region?: WorkBuddyWebRegion
+  /**
    * `'skipped'` means no claim was attempted: the credential is read-only or
    * upstream reports the activity unsupported. It is NOT a failure.
    */
@@ -2874,6 +2880,8 @@ export interface WorkBuddyWebPoolCheckinRow {
 export interface WorkBuddyWebPoolTestRow {
   accountId: string
   accountName: string
+  /** Region the account belongs to (absent on older Hosts). */
+  region?: WorkBuddyWebRegion
   result: WorkBuddyWebProbeResult
 }
 

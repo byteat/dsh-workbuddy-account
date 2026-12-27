@@ -450,18 +450,20 @@ describe('layout: session account row and inline nickname editing inside the acc
     await m.unmount()
   })
 
-  it('places the session account row in the pool header and opens nickname editing inline on the account row', async () => {
+  it('places the session account block between the account list and the notices, and opens nickname editing inline on the account row', async () => {
     stubFetch(() => ({ body: menuOf() }))
     const m = await mount(AccountPool as any, poolProps({
       sessionAccount: <AccountChoices region='cn' t={zhT} /> as any,
     }))
     const head = m.container.querySelector('.dsm-workbuddy-pool-head')
-    expect(head?.querySelector('.dsm-workbuddy-pool-session .dsm-workbuddy-session-toggle')?.textContent).toContain('会话账号')
-    expect(head?.querySelector('.dsm-workbuddy-pool-session .dsm-workbuddy-session-fields')).toBeTruthy()
-    const children = Array.from(head?.children ?? [])
-    const sessionIndex = children.findIndex(node => node.classList.contains('dsm-workbuddy-pool-session'))
-    expect(sessionIndex).toBeGreaterThan(0)
-    expect(sessionIndex).toBe(children.length - 1)
+    const members = m.container.querySelector('.dsm-workbuddy-pool-members')
+    const session = m.container.querySelector('.dsm-workbuddy-pool-session')
+    // No longer inside the 「账号池」 heading block: it follows the account list
+    // directly (and sits before the notice lines below it).
+    expect(head?.querySelector('.dsm-workbuddy-pool-session')).toBeNull()
+    expect(members?.nextElementSibling).toBe(session)
+    expect(session?.querySelector('.dsm-workbuddy-session-toggle')?.textContent).toContain('会话账号')
+    expect(session?.querySelector('.dsm-workbuddy-session-fields')).toBeTruthy()
     // Inline editing lives inside the clicked account row, spanning its full width.
     expect(m.container.querySelector('.dsm-workbuddy-pool-aliases')).toBeNull()
     const editor = await openInlineAlias(m, 0)

@@ -3008,7 +3008,12 @@ export function registerWorkBuddyStatusRoute(ctx: Context, deps: WorkBuddyStatus
            * follows the model the user is actually on.
            */
           const target = resolveProbeModel(catalog, preferences.targetModelId, pool.observedModel?.(region))
-          if (target.modelId === undefined) {
+          // With `scope: 'all'` the batch covers BOTH regions and each region
+          // resolves its OWN target inside `pool.test`. Refusing here on the
+          // REQUESTING region's target would block testing the other region's
+          // accounts whenever the active tab's region has no usable target —
+          // the top-row button must not depend on which tab sent the request.
+          if (target.modelId === undefined && !scopeAll) {
             // Two distinct causes, each with its own fix, and the card shows the
             // matching one. NOT a silent fallback to a paid model: the whole
             // point of resolving a free target is that a batch test stays free.
@@ -3052,9 +3057,15 @@ export function registerWorkBuddyStatusRoute(ctx: Context, deps: WorkBuddyStatus
           const writeLine = (payload: unknown): void => {
             res.write(`${JSON.stringify(payload)}\n`)
           }
-          writeLine({ action: 'test', modelId: target.modelId })
+          writeLine({
+            action: 'test',
+            ...target.modelId === undefined ? {} : { modelId: target.modelId },
+          })
           try {
-            await pool.test(region, target.modelId, row => { writeLine({ row }) }, scopeAll ? 'all' : undefined)
+            // `''` rather than the requesting region's id when a scope-all
+            // request's own region has no target: the per-region resolver in
+            // `pool.test` is the only source of a model for EITHER region.
+            await pool.test(region, target.modelId ?? '', row => { writeLine({ row }) }, scopeAll ? 'all' : undefined)
             writeLine({ done: true })
           } catch (error: unknown) {
             writeLine({ reason: 'pool-failed', error: safeMessage(error) })

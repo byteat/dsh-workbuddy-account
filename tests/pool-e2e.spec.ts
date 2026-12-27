@@ -1026,30 +1026,33 @@ describe('the mounted plugin: defects found by driving the real code (now fixed)
 
 
   it('keeps the batch callback reading only what it declares as a dependency', async () => {
-    // The trap an escaped mutant exposed: `runAction` is memoized on
-    // `[appendLog, pool, region, t]`, but its body used to read
-    // `saved.memberAccountIds` — a binding rebuilt every render and NOT in the
-    // list. A click therefore ran with the previous render's `pool`. Nothing
-    // failed, because the values agreed at rest; the mutant that swapped in the
-    // draft-derived set survived the whole suite for exactly that reason.
+    // The trap an escaped mutant exposed: the batch callback's body used to
+    // read `saved.memberAccountIds` — a binding rebuilt every render and NOT
+    // among its inputs. A click therefore ran with the previous render's
+    // `pool`. Nothing failed, because the values agreed at rest; the mutant
+    // that swapped in the draft-derived set survived the whole suite for
+    // exactly that reason.
     //
-    // This is the structural guard: the callback may read the values it
-    // declares, and must reach anything else through `pool` (which IS a
-    // dependency). Draft-derived bindings are named explicitly because they are
-    // the ones that would silently disagree with what the Host runs.
+    // The body now lives in the shared `runPoolBatch` (the unified top action
+    // row and the pool's own batch bar call the same runner). This is the
+    // structural guard: the runner may read the values its caller passes in,
+    // and must reach account membership through `pool` (the resolved snapshot
+    // the Host itself uses). Draft-derived bindings are named explicitly
+    // because they are the ones that would silently disagree with what the
+    // Host runs.
     const source = await sourceOf('client/AccountPool.tsx')
-    const at = source.indexOf('const runAction = useCallback')
-    expect(at, 'runAction moved — update this guard').toBeGreaterThan(-1)
-    // Find the callback's own dependency array structurally rather than by its
-    // exact text: hardcoding the list meant that ADDING a dependency (a correct
-    // change) failed this guard and looked like a regression.
-    const end = source.indexOf('\n  }, [', at)
-    expect(end, 'runAction has no dependency array — update this guard').toBeGreaterThan(at)
+    const at = source.indexOf('export async function runPoolBatch(')
+    expect(at, 'runPoolBatch moved — update this guard').toBeGreaterThan(-1)
+    // The runner is a module-level function: its closing brace at column 0
+    // ends the body structurally, so adding a parameter or a local binding
+    // does not break this guard.
+    const end = source.indexOf('\n}\n', at)
+    expect(end, 'runPoolBatch has no closing brace — update this guard').toBeGreaterThan(at)
     const body = source.slice(at, end)
     // Strip comments: the rationale above legitimately NAMES these bindings.
     const code = body.replace(/\/\*[\s\S]*?\*\//gu, '').replace(/\/\/[^\n]*/gu, '')
     for (const binding of ['saved.', 'saved[', 'active.', 'dirty', 'effectiveMembers', 'ghostMembers']) {
-      expect(code, `runAction reads ${binding}, which is not a dependency`).not.toContain(binding)
+      expect(code, `runPoolBatch reads ${binding}, which is not a supplied input`).not.toContain(binding)
     }
     // And it must still count through `pool`, or the H-5 fix is gone.
     expect(code).toContain('pool?.effectiveMemberAccountIds')
@@ -1874,7 +1877,10 @@ describe('the pool section and the card share one refresh path (M-4 / L-5)', () 
     // It must run AFTER the completion log inside the same try, i.e. only on a
     // successful batch — not in `finally`/`catch`, where a failed batch would
     // also trigger a re-read and mask the error.
-    const doneAt = pool.lastIndexOf("appendLog(t('row.poolLogTestDone')", callIndex)
+    // The shared runner logs through its region-tagging wrapper `log(...)`
+    // (the unified top action row calls the same body with `scopeAll`), so the
+    // completion line is still the `row.poolLogTestDone` log before onRefresh.
+    const doneAt = pool.lastIndexOf("log(t('row.poolLogTestDone')", callIndex)
     expect(doneAt, 'onRefresh is not on the success path').toBeGreaterThan(-1)
     // Bounded by BOTH the catch and the finally, so any position outside the
     // success path is caught rather than only the `finally` one.
