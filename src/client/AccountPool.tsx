@@ -1791,6 +1791,17 @@ export function AccountPool(props: AccountPoolProps): ReturnType<typeof h> | nul
     ...onRefresh === undefined ? {} : { onRefresh },
   })
 
+  /** A switch/heading label whose static explanation lives in hover + ⓘ popup. */
+  const labelWithInfo = (label: string, body: string, tag: 'b' | 'h4' = 'b', className?: string) =>
+    h('span', { className: 'dsm-workbuddy-pool-label-inline' },
+      h(
+        HoverCard,
+        { title: label, body },
+        h(tag, { className: className ?? 'dsm-workbuddy-pool-modebar-label' }, label),
+      ),
+      h(InfoButton, { title: label, body, label }),
+    )
+
   return h('section', { className: 'dsm-workbuddy-pool' },
     // The row veil: a removal writes the Host state, and the table only
     // changes once the re-read lands. That gap is what the user used to sit
@@ -1846,8 +1857,7 @@ export function AccountPool(props: AccountPoolProps): ReturnType<typeof h> | nul
     h('div', { className: 'dsm-workbuddy-pool-members' },
       h('div', { className: 'dsm-workbuddy-pool-members-head' },
         h('div', null,
-          h('h4', { className: 'dsm-workbuddy-pool-members-title' }, t('row.poolMembersTitle')),
-          h('p', { className: 'dsm-workbuddy-pool-note' }, t('row.poolMembersHint')),
+          labelWithInfo(t('row.poolMembersTitle'), t('row.poolMembersHint'), 'h4', 'dsm-workbuddy-pool-members-title'),
         ),
         h('div', { className: 'dsm-workbuddy-pool-members-actions' },
           // Reserve the width of "已选 00 / 00" (or "00 of 00 selected") so
@@ -2224,7 +2234,7 @@ export function AccountPool(props: AccountPoolProps): ReturnType<typeof h> | nul
           }),
           h('span', { className: 'sw-track' }),
         ),
-        h('b', { className: 'dsm-workbuddy-pool-modebar-label' }, t('row.poolEnabled')),
+        labelWithInfo(t('row.poolEnabled'), t('row.poolEnabledHint'), 'b', 'dsm-workbuddy-pool-modebar-label'),
         // The RUNNING mode, not the draft: the switch shows the pending edit and
         // the dirty chip beside it says the edit is pending, so this chip is free
         // to answer the different question — "what is the pool doing right now?".
@@ -2245,7 +2255,6 @@ export function AccountPool(props: AccountPoolProps): ReturnType<typeof h> | nul
       // page look longer than it is. The ranking rules it used to summarise have
       // their own disclosure in the member block, where the ordering is actually
       // edited; a second copy here would be the same duplication in a new place.
-      h('p', { className: 'dsm-workbuddy-pool-note' }, t('row.poolEnabledHint')),
 
       // THE AUTOMATIC CHECK-IN (issue #191).
       //
@@ -2293,9 +2302,8 @@ export function AccountPool(props: AccountPoolProps): ReturnType<typeof h> | nul
                     }),
                     h('span', { className: 'sw-track' }),
                   ),
-                  h('b', { className: 'dsm-workbuddy-pool-modebar-label' }, t('row.poolAutoCheckin')),
+                  labelWithInfo(t('row.poolAutoCheckin'), t('row.poolAutoCheckinHint'), 'b', 'dsm-workbuddy-pool-modebar-label'),
                 ),
-            h('p', { className: 'dsm-workbuddy-pool-note' }, t('row.poolAutoCheckinHint')),
             // The status line, and ONLY when the switch is on and the runner has
             // something to report. Absent `autoCheckinToday` means "nothing has
             // run", which is different from "ran and found nothing to do" — the
@@ -2327,9 +2335,8 @@ export function AccountPool(props: AccountPoolProps): ReturnType<typeof h> | nul
             }),
             h('span', { className: 'sw-track' }),
           ),
-          h('b', { className: 'dsm-workbuddy-pool-modebar-label' }, t('row.poolRefreshCredentials')),
+          labelWithInfo(t('row.poolRefreshCredentials'), t('row.poolRefreshCredentialsHint'), 'b', 'dsm-workbuddy-pool-modebar-label'),
         ),
-        h('p', { className: 'dsm-workbuddy-pool-note' }, t('row.poolRefreshCredentialsHint')),
       ),
       // GROWTH CENTER (issue #286): two opt-in background jobs, BOTH regions.
       // Same DOM shape as the check-in switch, same "draft until Save" rule. Kept
@@ -2352,9 +2359,8 @@ export function AccountPool(props: AccountPoolProps): ReturnType<typeof h> | nul
             }),
             h('span', { className: 'sw-track' }),
           ),
-          h('b', { className: 'dsm-workbuddy-pool-modebar-label' }, t('row.poolGrowthRedeem')),
+          labelWithInfo(t('row.poolGrowthRedeem'), t('row.poolGrowthRedeemHint'), 'b', 'dsm-workbuddy-pool-modebar-label'),
         ),
-        h('p', { className: 'dsm-workbuddy-pool-note' }, t('row.poolGrowthRedeemHint')),
         h('div', { className: 'dsm-workbuddy-pool-switchrow' },
           h('label', { className: 'sw' },
             h('input', {
@@ -2368,9 +2374,8 @@ export function AccountPool(props: AccountPoolProps): ReturnType<typeof h> | nul
             }),
             h('span', { className: 'sw-track' }),
           ),
-          h('b', { className: 'dsm-workbuddy-pool-modebar-label' }, t('row.poolGrowthActivity')),
+          labelWithInfo(t('row.poolGrowthActivity'), t('row.poolGrowthActivityHint'), 'b', 'dsm-workbuddy-pool-modebar-label'),
         ),
-        h('p', { className: 'dsm-workbuddy-pool-note' }, t('row.poolGrowthActivityHint')),
         // Cat travel is CN-only (issue #463): the Host reports support per
         // region, so a global card never offers a control it would refuse.
         pool.travelSupported === true
@@ -2388,12 +2393,10 @@ export function AccountPool(props: AccountPoolProps): ReturnType<typeof h> | nul
                 }),
                 h('span', { className: 'sw-track' }),
               ),
-              h('b', { className: 'dsm-workbuddy-pool-modebar-label' }, t('row.poolGrowthTravel')),
+              labelWithInfo(t('row.poolGrowthTravel'), t('row.poolGrowthTravelHint'), 'b', 'dsm-workbuddy-pool-modebar-label'),
             )
           : null,
         pool.travelSupported === true
-          ? h('p', { className: 'dsm-workbuddy-pool-note' }, t('row.poolGrowthTravelHint'))
-          : null,
       ),
       // CN-only rate-limit protection (issue #506). Editable even while the
       // pool is inactive, so a user can configure the pool and its cooldown
@@ -2417,9 +2420,8 @@ export function AccountPool(props: AccountPoolProps): ReturnType<typeof h> | nul
             }),
             h('span', { className: 'sw-track' }),
           ),
-          h('b', { className: 'dsm-workbuddy-pool-modebar-label' }, t(label)),
+          labelWithInfo(t(label), t(hint)),
         ),
-        h('p', { className: 'dsm-workbuddy-pool-note', key: hint }, t(hint)),
       ]) : null,
     ),
 
@@ -3224,9 +3226,12 @@ function renderSettings(input: {
     // 「点保存才生效」 note, disabled discard/save bar) would be an empty frame
     // with buttons that can never do anything.
     generalSettingsHoisted === true ? null : h('div', { className: 'dsm-workbuddy-pool-card-head' },
-      h('h4', { className: 'dsm-workbuddy-pool-card-title' }, t('row.poolSettingsTitle')),
+      h('span', { className: 'dsm-workbuddy-pool-label-inline' },
+        h(HoverCard, { title: t('row.poolSettingsTitle'), body: t('row.poolSettingsHint') },
+          h('h4', { className: 'dsm-workbuddy-pool-card-title' }, t('row.poolSettingsTitle'))),
+        h(InfoButton, { title: t('row.poolSettingsTitle'), body: t('row.poolSettingsHint'), label: t('row.poolSettingsTitle') }),
+      ),
     ),
-    generalSettingsHoisted === true ? null : h('p', { className: 'dsm-workbuddy-pool-note' }, t('row.poolSettingsHint')),
 
     generalSettingsHoisted === true ? null : h('div', { className: 'dsm-workbuddy-pool-settings' },
       // The 「启用账号池」 switch is NOT here any more: it is the page's mode

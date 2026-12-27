@@ -356,6 +356,14 @@ export function UnifiedSettingsPanel(props: UnifiedSettingsPanelProps) {
           })
           setNotice(t('unified.notice.settingsSaved'))
         }
+        if (kind === 'refresh' || kind === 'checkin') {
+          // The refresh/check-in just updated both engines' balances and pool
+          // probe timestamps; re-read usage now so the account rows show the
+          // new credits and visible "tested at" time without waiting for the poll.
+          void loadUsage('cn')
+          void loadUsage('global')
+          window.dispatchEvent(new CustomEvent('dsh-workbuddy-account:usage-refresh'))
+        }
         await loadCheckin(true)
       } catch (err: unknown) {
         const e = err as Error & { status?: number }
@@ -713,7 +721,12 @@ export function UnifiedSettingsPanel(props: UnifiedSettingsPanelProps) {
     'div',
     { style: { display: 'flex', alignItems: 'flex-start', gap: 7, color: C.sub, fontSize: 12, lineHeight: 1.55, padding: '0 2px' } },
     h('span', { style: { flex: '0 0 auto', marginTop: 2 } }, h(LockGlyph, { size: 13 })),
-    h('span', null, ct('footer.note')),
+    h(
+      HoverCard,
+      { title: t('unified.info.footerTitle'), body: ct('footer.note') },
+      h('span', null, t('unified.info.footerTitle')),
+    ),
+    h(InfoButton, { title: t('unified.info.footerTitle'), body: ct('footer.note'), label: t('unified.info.footerTitle') }),
   )
 
   // Single encouragement entry for the whole settings page, anchored at the

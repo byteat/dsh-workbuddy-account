@@ -1934,6 +1934,7 @@ export const WORKBUDDY_CARD_CSS = `
 /* 标题 + 一行两区独立说明 + 右侧手动选号，整行不换行；长描述移入标题 hover 与 ⓘ 点击弹窗 */
 .dswba-unified-workbuddy .dsm-workbuddy-pool-head{display:flex;flex-direction:row;align-items:center;gap:10px;flex-wrap:wrap;margin:0;padding:0;border:0;border-radius:0;background:transparent}
 .dsm-workbuddy-pool-title-row{display:inline-flex;align-items:center;gap:0;min-width:0;flex-wrap:nowrap}
+.dsm-workbuddy-pool-label-inline{display:inline-flex;align-items:center;gap:0;min-width:0}
 .dsm-workbuddy-pool-note-inline{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-left:8px}
 .dswba-info-wrap{position:relative;display:inline-flex;align-items:center;vertical-align:middle}
 .dswba-info-btn{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;padding:0;margin-left:4px;border:1px solid var(--dswba-border,var(--dsw-alias-border-l2,#36373b));border-radius:999px;background:transparent;color:var(--dswba-sub,var(--dsw-alias-label-secondary,#c6c9d0));font-size:11px;line-height:1;cursor:pointer;flex:0 0 auto}

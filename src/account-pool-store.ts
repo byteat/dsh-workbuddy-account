@@ -380,6 +380,22 @@ export function mergePoolProbe(
  * caller's results are still returned to the user. Surfacing a disk error here
  * would fail an operation that actually succeeded.
  */
+/**
+ * Manual credit refresh updates the visible "tested at" time on existing pool
+ * probes — including rate-limited accounts — while keeping their `retryAtMs`
+ * cooldown intact, so refreshing credits never bypasses a rate limit.
+ */
+export function probeTimeUpdatesOf(
+  probes: Readonly<Record<string, WorkBuddyPoolProbe>>,
+  atMs: number,
+): Record<string, WorkBuddyPoolProbe> {
+  const updates: Record<string, WorkBuddyPoolProbe> = {}
+  for (const [accountId, probe] of Object.entries(probes)) {
+    updates[accountId] = { ...probe, atMs }
+  }
+  return updates
+}
+
 export async function writePoolProbes(
   region: WorkBuddyRegion,
   updates: Readonly<Record<string, WorkBuddyPoolProbe>>,

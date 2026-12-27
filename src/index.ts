@@ -200,6 +200,7 @@ import {
   TRANSPORT_COOLDOWN_MS,
 } from './account-pool.ts'
 import { readPoolCredits, readPoolProbes, readPoolRotation, writePoolCredits, writePoolProbes, writePoolRotation, reconcilePoolCredits } from './account-pool-store.ts'
+import { probeTimeUpdatesOf } from './account-pool-store.ts'
 import {
   emptyAutoCheckinState,
   localDayKey,
@@ -3513,6 +3514,16 @@ export function apply(ctx: Context, config: Config): void {
   // 国内版与国际版共用同一套签到引擎与策略（只取 owner=plugin 的 OAuth 账号）。
   // 两区各自独立的状态文件、随机时刻、重试与记录；凭据只读复用各自的 store，
   // 定时器挂在插件的 ctx.effect fiber 上，统一写到 $DSH_HOME/dsh-workbuddy-account/。
+  /**
+   * Manual credit refresh updates the visible "tested at" time on existing pool
+   * probes (including rate-limited accounts) while preserving retryAtMs cooldown,
+   * so the account row's timestamp moves without bypassing the rate limit.
+   */
+  async function refreshVisibleProbeTimes(region: WorkBuddyRegion, atMs: number): Promise<void> {
+    const probes = await readPoolProbes(region)
+    const updates = probeTimeUpdatesOf(probes, atMs)
+    if (Object.keys(updates).length > 0) await writePoolProbes(region, updates)
+  }
   const checkinEngines: Record<WorkBuddyRegion, ReturnType<typeof createGlobalCheckinEngine>> = {
     cn: createGlobalCheckinEngine({
       region: 'cn',
@@ -3521,6 +3532,7 @@ export function apply(ctx: Context, config: Config): void {
       version: WORKBUDDY_ACCOUNT_VERSION,
       logger: ctx.logger,
       onSettingsUpdated: () => { armGlobalCheckin('cn', true) },
+      onBalanceRefreshed: async run => { await refreshVisibleProbeTimes('cn', run.atMs) },
     }),
     global: createGlobalCheckinEngine({
       region: 'global',
@@ -3529,6 +3541,7 @@ export function apply(ctx: Context, config: Config): void {
       version: WORKBUDDY_ACCOUNT_VERSION,
       logger: ctx.logger,
       onSettingsUpdated: () => { armGlobalCheckin('global', true) },
+      onBalanceRefreshed: async run => { await refreshVisibleProbeTimes('global', run.atMs) },
     }),
   }
   const globalCheckin = checkinEngines.global

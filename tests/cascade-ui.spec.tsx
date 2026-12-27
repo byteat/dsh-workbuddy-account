@@ -44,7 +44,15 @@ describe('CN cooldown preferences', () => {
     const card = await mount(AccountPool, props)
     try {
       const hints = [locale['row.poolCascadeGuardHint'], locale['row.poolAutoWaitForResetHint']]
-      for (const hint of hints) expect(card.text()).toContain(hint)
+      // Static descriptions live in the title hover / ⓘ click popups.
+      for (const hint of hints) expect(card.text()).not.toContain(hint)
+      const popupTexts: string[] = []
+      for (const info of Array.from(card.container.querySelectorAll('.dswba-info-btn'))) {
+        await card.click(info)
+        popupTexts.push(card.container.querySelector('.dswba-info-card')?.textContent ?? '')
+        await card.click(info)
+      }
+      for (const hint of hints) expect(popupTexts.join('|')).toContain(hint)
       await card.update({ ...props, region: 'global' })
       for (const hint of hints) expect(card.text()).not.toContain(hint)
       expect(card.text()).not.toContain(locale['row.poolCascadeGuard'])

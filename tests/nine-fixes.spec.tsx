@@ -11,6 +11,7 @@ import { UnifiedSettingsPanel } from '../src/client/UnifiedSettingsPanel.tsx'
 import { WORKBUDDY_CARD_CSS } from '../src/client/styles.ts'
 import { en, zh } from '../src/client/locales.ts'
 import { decideScheduler, randomCheckinTargetFor } from '../src/global-checkin.ts'
+import { probeTimeUpdatesOf } from '../src/account-pool-store.ts'
 import { fakeScope, mount, stubFetch, t } from './pool-render-helpers.tsx'
 
 afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers() })
@@ -97,10 +98,23 @@ describe('v1.5.5 nine-item regression', () => {
     vi.useRealTimers()
   })
 
-  it('3. balance-only refresh updates balanceAtMs for rate-limited accounts', () => {
+  it('3. manual credit refresh updates visible probe atMs for rate-limited accounts while keeping cooldown', async () => {
     const src = readFileSync(resolve(process.cwd(), 'src/global-checkin.ts'), 'utf8')
     expect(src).toContain('if (row.balanceOnly === true && Number.isFinite(row.availableCredits))')
     expect(src).toContain('balanceAtMs: row.atMs')
+    const idx = readFileSync(resolve(process.cwd(), 'src/index.ts'), 'utf8')
+    expect(idx).toContain('onBalanceRefreshed: async run => { await refreshVisibleProbeTimes(')
+
+    const oldAt = NOW - 3_600_000
+    const retryAt = NOW + 8 * 3_600_000
+    const before = {
+      a1: { outcome: 'rate-limited' as const, atMs: oldAt, source: 'live-request' as const, retryAtMs: retryAt, modelId: 'm1' },
+    }
+    const updates = probeTimeUpdatesOf(before, NOW)
+    expect(updates['a1']?.atMs).toBe(NOW)
+    expect(updates['a1']?.retryAtMs).toBe(retryAt)
+    expect(updates['a1']?.outcome).toBe('rate-limited')
+    expect(updates['a1']?.source).toBe('live-request')
   })
 
   it('4/6/7. copy is refreshed and pool description fits one line', () => {
@@ -135,5 +149,15 @@ describe('v1.5.5 nine-item regression', () => {
     expect(zh['unified.info.autoCheckinBody']).toContain('插件 OAuth')
     expect(zh['unified.info.poolBody']).toContain('免费模型并非无限量')
     expect(zh['unified.info.poolBody']).toContain('账号池完全独立')
+    const poolSrc = readFileSync(resolve(process.cwd(), 'src/client/AccountPool.tsx'), 'utf8')
+    // No remaining static descriptive <p> other than the single-line pool note
+    // and the dynamic "serving outside pool" status line.
+    const noteLines = poolSrc.split('\n').filter(l => l.includes('dsm-workbuddy-pool-note'))
+    expect(noteLines.length).toBeLessThanOrEqual(2)
+    expect(poolSrc).toContain('ⓘ')
+    expect(poolSrc).toContain('labelWithInfo(')
+    const unifiedSrc = readFileSync(resolve(process.cwd(), 'src/client/UnifiedSettingsPanel.tsx'), 'utf8')
+    expect(unifiedSrc).toContain("body: ct('footer.note')")
+    expect(unifiedSrc).not.toContain("h('span', null, ct('footer.note'))")
   })
 })

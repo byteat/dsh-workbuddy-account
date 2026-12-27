@@ -561,6 +561,8 @@ export interface GlobalCheckinEngineDeps {
   logger?: { info?(message: string): void, warn?(message: string): void }
   /** Called after settings change so the host can re-arm its shared scheduler. */
   onSettingsUpdated?: () => void
+  /** Called after a manual credit refresh so the Host can update visible pool probe times. */
+  onBalanceRefreshed?: (run: GlobalCheckinRun) => void | Promise<void>
 }
 
 export interface GlobalCheckinEngine {
@@ -1083,6 +1085,7 @@ export function createGlobalCheckinEngine(deps: GlobalCheckinEngineDeps): Global
         const record = await runRows(targets, 'refresh', row => applyRowToCache(row), freshWindowMs)
         record.scope = accountId ? 'account' : 'all'
         await persist()
+        await deps.onBalanceRefreshed?.(record)
         return { ok: true, run: record }
       })
       return lock.acquired ? lock.value : { ok: false, busy: true, error: '另一个进程正在执行国际版签到，请稍候' }

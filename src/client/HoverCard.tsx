@@ -133,7 +133,24 @@ export function HoverCard({ title, body, align, children }: HoverCardProps): Rea
  */
 export function InfoButton({ title, body, label }: { title: string, body: string, label?: string }): ReactElement {
   const [open, setOpen] = useState(false)
+  const [shiftX, setShiftX] = useState(0)
   const wrapRef = useRef<HTMLSpanElement>(null)
+  const btnRef = useRef<HTMLButtonElement>(null)
+  const cardRef = useRef<HTMLSpanElement>(null)
+  useLayoutEffect(() => {
+    if (!open) { setShiftX(0); return }
+    const wrap = wrapRef.current
+    const card = cardRef.current
+    if (!wrap || !card) return
+    const wrapRect = wrap.getBoundingClientRect()
+    const cardRect = card.getBoundingClientRect()
+    if (cardRect.width === 0) return
+    const bounds = (wrap.closest(BOUND_SELECTOR) as HTMLElement | null)?.getBoundingClientRect()
+    if (!bounds || bounds.width === 0 || bounds.width < cardRect.width + 8) return
+    const desiredLeft = wrapRect.left
+    const clampedLeft = Math.min(Math.max(desiredLeft, bounds.left + 4), bounds.right - 4 - cardRect.width)
+    setShiftX(clampedLeft - desiredLeft)
+  }, [open])
   useEffect(() => {
     if (!open) return
     const onDocPointer = (event: Event): void => {
@@ -141,7 +158,7 @@ export function InfoButton({ title, body, label }: { title: string, body: string
       if (target !== null && !wrapRef.current?.contains(target)) setOpen(false)
     }
     const onKey = (event: KeyboardEvent): void => {
-      if (event.key === 'Escape') setOpen(false)
+      if (event.key === 'Escape') { setOpen(false); btnRef.current?.focus() }
     }
     document.addEventListener('pointerdown', onDocPointer)
     document.addEventListener('keydown', onKey)
@@ -157,10 +174,16 @@ export function InfoButton({ title, body, label }: { title: string, body: string
       'button',
       {
         type: 'button',
+        ref: btnRef,
         'aria-label': label ?? title,
         'aria-expanded': open,
         className: 'dswba-info-btn',
-        onClick: () => setOpen(current => !current),
+        onClick: () => {
+          setOpen(current => {
+            if (current) btnRef.current?.focus()
+            return !current
+          })
+        },
         style: {
           display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
           width: 18, height: 18, padding: 0, marginLeft: 4,
@@ -169,16 +192,18 @@ export function InfoButton({ title, body, label }: { title: string, body: string
           fontSize: 11, lineHeight: 1, cursor: 'pointer', flex: '0 0 auto',
         },
       },
-      '!',
+      'ⓘ',
     ),
     open
       ? h(
           'span',
           {
+            ref: cardRef,
             className: 'dswba-hover-card dswba-info-card',
             role: 'dialog',
             style: {
               position: 'absolute', top: 'calc(100% + 8px)', left: 0,
+              transform: `translateX(${shiftX}px)`,
               width: CARD_WIDTH, maxWidth: 'calc(100vw - 40px)', zIndex: 31,
               display: 'flex', flexDirection: 'column', gap: 4,
               padding: '10px 12px', border: `1px solid ${C.border}`, borderRadius: 12,

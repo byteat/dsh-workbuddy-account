@@ -553,7 +553,15 @@ describe('the switch controls AUTOMATIC routing, not manual actions', () => {
     expect(test.disabled, 'testing must stay available with the pool off').toBe(false)
     // And the switch really is off — otherwise this would pass on a pool that is
     // on and the test would be asserting nothing.
-    expect(m.text()).toContain('row.poolEnabledHint')
+    // Static description lives in the ⓘ click popup, not as body prose.
+    const infoBtns = Array.from(m.container.querySelectorAll<HTMLElement>('.dswba-info-btn'))
+    const popups: string[] = []
+    for (const btn of infoBtns) {
+      await m.click(btn)
+      popups.push(m.container.querySelector('.dswba-info-card')?.textContent ?? '')
+      await m.click(btn)
+    }
+    expect(popups.join('|')).toContain('row.poolEnabledHint')
     await m.unmount()
   })
 
@@ -656,7 +664,15 @@ describe('manual mode can actually pick the serving account', () => {
     await m.click(m.toggles()[0]!)
     // Manual mode is still what bills, so the picker and its note stay.
     expect(m.container.querySelector('select.dsm-workbuddy-pool-account-select')).not.toBeNull()
-    expect(m.text()).toContain('row.poolEnabledHint')
+    // Static description lives in the ⓘ click popup, not as body prose.
+    const infoBtns = Array.from(m.container.querySelectorAll<HTMLElement>('.dswba-info-btn'))
+    const popups: string[] = []
+    for (const btn of infoBtns) {
+      await m.click(btn)
+      popups.push(m.container.querySelector('.dswba-info-card')?.textContent ?? '')
+      await m.click(btn)
+    }
+    expect(popups.join('|')).toContain('row.poolEnabledHint')
     await m.unmount()
   })
 
