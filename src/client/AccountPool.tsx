@@ -72,7 +72,7 @@ import {
 import { isFileContentionWriteError, writePoolPreferences } from './account-selection.ts'
 import type { WorkBuddyAccountScope } from './account-selection.ts'
 import { regionsMapOf } from '../status-paths.ts'
-import { AccountAliasEditor } from './AccountAliasEditor.tsx'
+import { InlineAliasEditor, useAliasEditor } from './AccountAliasEditor.tsx'
 import { accountDisplayLabel, accountDisplayLabels } from './account-labels.ts'
 
 /** One line in the pool's activity log. */
@@ -451,6 +451,8 @@ export function AccountPool(props: AccountPoolProps): ReturnType<typeof h> | nul
    * `null` = cleared (fall back to the full name / numbered default).
    */
   const [aliasOverrides, setAliasOverrides] = useState<Record<string, { value: string | null; base: string | undefined }>>({})
+  /** Which account's nickname/alias editor is open inline on its own row. */
+  const [editingAliasId, setEditingAliasId] = useState<string | undefined>(undefined)
   useEffect(() => { setAliasOverrides({}) }, [region])
   useEffect(() => {
     setAliasOverrides(previous => {
@@ -1668,6 +1670,30 @@ export function AccountPool(props: AccountPoolProps): ReturnType<typeof h> | nul
     return entry === undefined ? { derivedNote: 'row.deviceDerivedNoUid' } : { derived: entry }
   }
 
+  const aliasEditorAccounts = mergedAccounts
+    .map((account, index) => ({ account, index }))
+    .sort((left, right) => {
+      const lo = typeof left.account.ordinal === 'number' ? left.account.ordinal : Number.MAX_SAFE_INTEGER
+      const ro = typeof right.account.ordinal === 'number' ? right.account.ordinal : Number.MAX_SAFE_INTEGER
+      return lo - ro || left.index - right.index
+    })
+    .map(({ account }) => ({
+      accountId: account.accountId,
+      accountName: account.accountName,
+      ...account.alias === undefined || account.alias === '' ? {} : { alias: account.alias },
+      ...account.ordinal === undefined ? {} : { ordinal: account.ordinal },
+    }))
+  const aliasEditor = useAliasEditor({
+    t,
+    region,
+    accounts: aliasEditorAccounts,
+    onChanged: (accountId, alias) => {
+      const base = pool?.accounts.find(account => account.accountId === accountId)?.alias
+      setAliasOverrides(previous => ({ ...previous, [accountId]: { value: alias, base } }))
+    },
+    ...onRefresh === undefined ? {} : { onRefresh },
+  })
+
   return h('section', { className: 'dsm-workbuddy-pool' },
     // The row veil: a removal writes the Host state, and the table only
     // changes once the re-read lands. That gap is what the user used to sit
@@ -1928,31 +1954,6 @@ export function AccountPool(props: AccountPoolProps): ReturnType<typeof h> | nul
                 : deviceMode === 'real' ? t('row.deviceModeHintReal') : t('row.deviceModeHintVirtual')),
           ),
 
-      // Account-page alias editor (#541): original full upstream identity on
-      // the left, private local alias on the right; clearing restores the
-      // full name (or numbered default when the upstream name is empty).
-      h(AccountAliasEditor, {
-        t,
-        region,
-        accounts: mergedAccounts
-          .map((account, index) => ({ account, index }))
-          .sort((left, right) => {
-            const lo = typeof left.account.ordinal === 'number' ? left.account.ordinal : Number.MAX_SAFE_INTEGER
-            const ro = typeof right.account.ordinal === 'number' ? right.account.ordinal : Number.MAX_SAFE_INTEGER
-            return lo - ro || left.index - right.index
-          })
-          .map(({ account }) => ({
-            accountId: account.accountId,
-            accountName: account.accountName,
-            ...account.alias === undefined || account.alias === '' ? {} : { alias: account.alias },
-            ...account.ordinal === undefined ? {} : { ordinal: account.ordinal },
-          })),
-        onChanged: (accountId, alias) => {
-          const base = pool?.accounts.find(account => account.accountId === accountId)?.alias
-          setAliasOverrides(previous => ({ ...previous, [accountId]: { value: alias, base } }))
-        },
-        ...onRefresh === undefined ? {} : { onRefresh },
-      }),
       h('div', { className: `dsm-workbuddy-pool-table${pool.checkinSupported ? ' dsm-workbuddy-pool-table-checkin' : ''}` },
         // No column header (#313): the two-line grid read as a broken header in
         // the card. The values are self-describing (checkbox + name, credits
@@ -1997,6 +1998,18 @@ export function AccountPool(props: AccountPoolProps): ReturnType<typeof h> | nul
               poolModelId: pool.targetModelId ?? '',
               onTest: () => { void runRowTest(account.accountId) },
               onRemove: () => { void runRowRemove(account.accountId, account.accountName) },
+              // In-place nickname/alias editing on the account's own row.
+              aliasEditing: editingAliasId === account.accountId,
+              onEditAlias: () => setEditingAliasId(previous => previous === account.accountId ? undefined : account.accountId),
+              aliasEditor: editingAliasId === account.accountId && aliasEditorAccounts.some(item => item.accountId === account.accountId)
+                ? h(InlineAliasEditor, {
+                    t,
+                    account: aliasEditorAccounts.find(item => item.accountId === account.accountId)!,
+                    editor: aliasEditor,
+                    onClose: () => setEditingAliasId(undefined),
+                  })
+                : null,
+              aliasNotice: aliasEditor.states[account.accountId]?.notice,
               // 齿轮只在 Host 真的能保存时才出现；「真实值」档下置灰但仍可点，
               // 点了弹出"为什么"。两条路都通向一次说明，而不是一个死按钮。
               ...onSaveDeviceProfile === undefined ? {} : {
@@ -2461,6 +2474,11 @@ function renderAccountRow(input: {
   onTest: () => void
     /** Forget this account's plugin-stored credential. */
   onRemove: () => void
+  /** In-place nickname/alias editor state for THIS row. */
+  aliasEditing: boolean
+  onEditAlias: () => void
+  aliasEditor: ReactNode
+  aliasNotice: string | undefined
   /**
    * Claim one campaign on THIS account. Rendered per claimable benefit, so the
    * campaign kind and its wording travel with the click instead of being
@@ -2499,7 +2517,7 @@ function renderAccountRow(input: {
     t, account, displayName, checked, canEdit, checkinSupported, onToggle, busy, rowBusy, testDisabled,
     targetHint, onTest, onRemove, onClaim, rowBusyAction, claimBusy, orderIndex, orderIsManual, moveEnabled,
     onMoveUp, onMoveDown, moveUpDisabled, moveDownDisabled, poolModelId,
-    onEditDevice, deviceGearBlocked,
+    onEditDevice, deviceGearBlocked, aliasEditing, onEditAlias, aliasEditor, aliasNotice,
   } = input
   const name = displayName
   const excluded = exclusionText(t, account.excludedBy)
@@ -2614,6 +2632,14 @@ function renderAccountRow(input: {
       }),
       h('span', { className: 'dsm-workbuddy-pool-account-name' },
         h('b', null, name),
+        h('button', {
+          type: 'button',
+          className: 'dsm-workbuddy-pool-alias-trigger',
+          'aria-expanded': aliasEditing,
+          title: t('row.accountAliasEditTitle'),
+          'aria-label': t('row.accountAliasEditAria', { accountName: name }),
+          onClick: onEditAlias,
+        }, '✎'),
         // Manual-sort badge + ↑/↓ buttons. Shown only for a CHECKED row: an
         // unchecked account is not in the pool, so there is nothing to order.
         // SAFETY: a numeric rank is shown ONLY when `orderIsManual` is true —
@@ -3026,6 +3052,8 @@ function renderAccountRow(input: {
         onClick: onRemove,
       }, t('row.poolRowRemove')),
     ),
+      aliasNotice === undefined ? null : h('span', { className: 'dsm-workbuddy-pool-alias-row-notice', role: 'status' }, aliasNotice),
+    aliasEditor === null ? null : h('div', { className: 'dsm-workbuddy-pool-alias-inline-slot' }, aliasEditor),
   )
 }
 

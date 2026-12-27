@@ -1778,18 +1778,20 @@ export const WORKBUDDY_CARD_CSS = `
 @container (max-width:430px){
   .dsm-workbuddy-session-fields{grid-template-columns:minmax(0,1fr)}
 }
-/* 账号别名（#541）：按当前设置页卡片/行分组，标题与说明留出呼吸，
-   每个账号一张子卡：身份一行，输入框 + 保存/清除按钮一行对齐。 */
-.dsm-workbuddy-pool-aliases{display:flex;flex-direction:column;gap:8px;width:100%;min-width:0;margin-top:8px;padding:10px 12px;box-sizing:border-box;border:1px solid var(--dswba-border,var(--dsw-alias-border-l2,#36373b));border-radius:12px;background:var(--dswba-card,var(--dsw-alias-bg-layer-2,#232529))}
-.dsm-workbuddy-pool-aliases-title{margin:0;font-size:13px;font-weight:650;line-height:1.4}
-.dsm-workbuddy-pool-alias-row{display:flex;flex-direction:column;gap:6px;width:100%;min-width:0;padding:8px 10px;box-sizing:border-box;border:1px solid var(--dswba-border-soft,var(--dsw-alias-border-l1,rgba(127,127,127,.24)));border-radius:9px;background:var(--dswba-card,var(--dsw-alias-bg-layer-2,#232529))}
-.dsm-workbuddy-pool-alias-identity{font-size:12px;font-weight:600;line-height:18px;color:var(--dswba-sub,var(--dsw-alias-label-secondary,#c6c9d0));overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.dsm-workbuddy-pool-alias-controls{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0}
-.dsm-workbuddy-pool-alias-input{flex:1 1 180px;min-width:0;max-width:100%;box-sizing:border-box;height:28px;padding:2px 8px;border:1px solid var(--dswba-border,var(--dsw-alias-border-l2,#36373b));border-radius:8px;background:var(--dswba-card-strong,var(--dsw-alias-bg-layer-3,#2a2c33));color:inherit;font-size:12px}
-.dsm-workbuddy-pool-alias-save,.dsm-workbuddy-pool-alias-clear{flex:0 0 auto;height:28px;min-height:28px}
-.dsm-workbuddy-pool-alias-error,.dsm-workbuddy-pool-alias-status{margin:0;font-size:12px;line-height:1.45}
+/* 账号昵称/别名就地编辑（#541）：行内铅笔按钮 + 整宽编辑子行，
+   不占身份/状态/操作三列宽度，窄栏自动折行，收起后不留空位。 */
+.dsm-workbuddy-pool-alias-trigger{flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;width:22px;height:22px;padding:0;border:1px solid transparent;border-radius:6px;background:transparent;color:var(--dswba-sub,var(--dsw-alias-label-tertiary,#999));font:inherit;font-size:13px;line-height:1;cursor:pointer}
+.dsm-workbuddy-pool-alias-trigger:hover:not(:disabled){border-color:var(--dswba-border,var(--dsw-alias-border-l2,#36373b));background:var(--dswba-card-strong,var(--dsw-alias-bg-layer-3,#2a2c33));color:inherit}
+.dsm-workbuddy-pool-alias-trigger[aria-expanded="true"]{border-color:var(--dswba-brand,var(--dsw-alias-brand-primary,#5686fe));color:var(--dswba-brand,var(--dsw-alias-brand-primary,#5686fe))}
+.dsm-workbuddy-pool-alias-trigger:focus-visible{outline:2px solid var(--dswba-brand,var(--dsw-alias-brand-primary,#5686fe));outline-offset:1px}
+.dsm-workbuddy-pool-alias-inline-slot{grid-column:1 / -1;min-width:0;padding:2px 0 4px}
+.dsm-workbuddy-pool-alias-inline{display:flex;align-items:center;gap:8px;flex-wrap:wrap;width:100%;min-width:0;box-sizing:border-box;padding:8px 10px;border:1px solid var(--dswba-border-soft,var(--dsw-alias-border-l1,rgba(127,127,127,.24)));border-radius:9px;background:var(--dswba-card,var(--dsw-alias-bg-layer-2,#232529))}
+.dsm-workbuddy-pool-alias-input{flex:1 1 160px;min-width:0;max-width:100%;box-sizing:border-box;height:28px;padding:2px 8px;border:1px solid var(--dswba-border,var(--dsw-alias-border-l2,#36373b));border-radius:8px;background:var(--dswba-card-strong,var(--dsw-alias-bg-layer-3,#2a2c33));color:inherit;font:inherit;font-size:12px}
+.dsm-workbuddy-pool-alias-inline .dsm-btn{height:28px;min-height:28px}
+.dsm-workbuddy-pool-alias-error,.dsm-workbuddy-pool-alias-status{flex:1 0 100%;margin:0;font-size:12px;line-height:1.45}
 .dsm-workbuddy-pool-alias-error{color:var(--dswba-red,var(--dsw-alias-state-error-primary,#e5484d))}
 .dsm-workbuddy-pool-alias-status{color:var(--dswba-green,var(--dsw-alias-state-success-primary,#12a150))}
+.dsm-workbuddy-pool-alias-row-notice{grid-column:1 / -1;margin:0;font-size:12px;line-height:1.45;color:var(--dswba-green,var(--dsw-alias-state-success-primary,#12a150))}
 @container (max-width:430px){
   .dsm-workbuddy-pool-alias-input{flex:1 1 100%}
 }

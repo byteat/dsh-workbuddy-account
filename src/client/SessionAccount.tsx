@@ -94,7 +94,9 @@ export function AccountMenu(props: Owner) {
 export function AccountChoices({ region, model, t, owner }: Props & { model?: string | undefined; owner?: Owner }) {
   const [menu, setMenu] = useState<Menu>()
   const [busy, setBusy] = useState(false)
-  const [expanded, setExpanded] = useState(false)
+  // Account pool page: show the main-session / subtask selectors by default;
+  // the user can still collapse and re-expand the row at will.
+  const [expanded, setExpanded] = useState(owner === undefined)
   const [failed, setFailed] = useState(false)
   const session = owner?.session
   async function request(data: object, signal?: AbortSignal): Promise<Menu> {

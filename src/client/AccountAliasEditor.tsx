@@ -1,12 +1,10 @@
 /**
- * Account-page editor for private local aliases (#541).
+ * In-place account nickname/alias editor on the account pool rows (#541).
  *
- * Lists every account of the active region with its ORIGINAL upstream name
- * (never an internal id) and a separate Save / Clear action per account.
- * Saving is validated with the same pure rule as the Host, posted to the
- * protected alias route, and reflected immediately through `onChanged`; the
- * card's next usage refresh then confirms the stored value. Clearing restores
- * the full upstream name (or the numbered default when the upstream gave none).
+ * The alias is a private LOCAL display name: this module posts to the
+ * protected `ACCOUNT_ALIAS_PATH` route with the same `normalizeAccountAlias`
+ * rule as the Host, and clears with `alias: null` to restore the full upstream
+ * name. No real credential, token or account data leaves this computer.
  *
  * @module dsh-workbuddy-account/client/AccountAliasEditor
  */
@@ -29,11 +27,8 @@ export interface AliasEditorAccount {
 export interface AccountAliasEditorProps {
   t: Translate
   region: WorkBuddyWebRegion
-  /** Every account of this region, already ordered by account-management ordinal. */
   accounts: readonly AliasEditorAccount[]
-  /** Called after a verified write with the stored alias (null = cleared). */
   onChanged: (accountId: string, alias: string | null) => void
-  /** Ask the card to re-read its usage document so every surface updates. */
   onRefresh?: () => void | Promise<unknown>
 }
 
@@ -53,8 +48,9 @@ interface EditorState {
   notice: string | undefined
 }
 
-export function AccountAliasEditor(props: AccountAliasEditorProps): ReturnType<typeof h> | null {
-  const { t, region, accounts, onChanged, onRefresh } = props
+/** State + submit logic shared by the per-row inline editor. */
+export function useAliasEditor(options: AccountAliasEditorProps) {
+  const { t, region, accounts, onChanged, onRefresh } = options
   const [states, setStates] = useState<Record<string, EditorState>>({})
   useEffect(() => { setStates({}) }, [region])
 
@@ -141,52 +137,67 @@ export function AccountAliasEditor(props: AccountAliasEditorProps): ReturnType<t
     }
   }
 
-  if (accounts.length === 0) return null
-  return h('div', { className: 'dsm-workbuddy-pool-aliases' },
-    h('h3', { className: 'dsm-workbuddy-pool-aliases-title' }, t('row.accountAliasesTitle')),
-    h('p', { className: 'dsm-workbuddy-pool-note' }, t('row.accountAliasesHint')),
-    ...accounts.map((account, index) => {
-      const id = account.accountId
-      const state = states[id]
-      const ordinal = typeof account.ordinal === 'number' && Number.isFinite(account.ordinal) ? account.ordinal : index + 1
-      const upstreamName = account.accountName.trim() !== ''
-        ? account.accountName
-        : t('row.accountDefaultLabel', { index: ordinal })
-      const saved = account.alias ?? ''
-      const draft = draftOf(account)
-      const busy = state?.busy === true
-      const dirty = draft !== saved
-      return h('div', { key: id, className: 'dsm-workbuddy-pool-alias-row' },
-        h('div', { className: 'dsm-workbuddy-pool-alias-identity' },
-          t('row.accountAliasOriginal', { accountName: upstreamName })),
-        h('div', { className: 'dsm-workbuddy-pool-alias-controls' },
-          h('input', {
-            type: 'text',
-            className: 'dsm-workbuddy-pool-alias-input',
-            value: draft,
-            placeholder: t('row.accountAliasPlaceholder'),
-            'aria-label': t('row.accountAliasInputAria', { accountName: upstreamName }),
-            disabled: busy,
-            onChange: (event: { currentTarget: { value: string } }) => {
-              patch(id, { draft: event.currentTarget.value, error: undefined, notice: undefined })
-            },
-          }),
-          h('button', {
-            type: 'button',
-            className: 'dsm-btn dsm-btn-outline dsm-workbuddy-pool-alias-save',
-            disabled: busy || !dirty,
-            onClick: () => { void submit(account, false) },
-          }, busy ? t('row.accountAliasSaving') : t('row.accountAliasSave')),
-          h('button', {
-            type: 'button',
-            className: 'dsm-btn dsm-btn-outline dsm-workbuddy-pool-alias-clear',
-            disabled: busy || saved === '',
-            onClick: () => { void submit(account, true) },
-          }, t('row.accountAliasClear')),
-        ),
-        state?.error === undefined ? null : h('p', { className: 'dsm-workbuddy-pool-error dsm-workbuddy-pool-alias-error', role: 'alert' }, state.error),
-        state?.notice === undefined ? null : h('p', { className: 'dsm-workbuddy-pool-alias-status', role: 'status' }, state.notice),
-      )
+  return { states, draftOf, patch, submit }
+}
+
+/** The inline editor rendered inside the matching account's own row. */
+export function InlineAliasEditor(props: {
+  t: Translate
+  account: AliasEditorAccount
+  editor: ReturnType<typeof useAliasEditor>
+  onClose: () => void
+}): ReturnType<typeof h> {
+  const { t, account, editor, onClose } = props
+  const id = account.accountId
+  const index = typeof account.ordinal === 'number' && Number.isFinite(account.ordinal) ? account.ordinal : 1
+  const upstreamName = account.accountName.trim() !== ''
+    ? account.accountName
+    : t('row.accountDefaultLabel', { index })
+  const saved = account.alias ?? ''
+  const draft = editor.draftOf(account)
+  const state = editor.states[id]
+  const busy = state?.busy === true
+  const dirty = draft !== saved
+  return h('div', { className: 'dsm-workbuddy-pool-alias-inline' },
+    h('input', {
+      type: 'text',
+      className: 'dsm-workbuddy-pool-alias-input',
+      value: draft,
+      placeholder: t('row.accountAliasPlaceholder'),
+      'aria-label': t('row.accountAliasInputAria', { accountName: upstreamName }),
+      disabled: busy,
+      onChange: (event: { currentTarget: { value: string } }) => {
+        editor.patch(id, { draft: event.currentTarget.value, error: undefined, notice: undefined })
+      },
+      onKeyDown: (event: { key?: string }) => {
+        if (event.key === 'Escape') {
+          editor.patch(id, { draft: saved, error: undefined, notice: undefined })
+          onClose()
+        }
+      },
     }),
+    h('button', {
+      type: 'button',
+      className: 'dsm-btn dsm-btn-outline dsm-workbuddy-pool-alias-save',
+      disabled: busy || !dirty,
+      onClick: () => { void editor.submit(account, false) },
+    }, busy ? t('row.accountAliasSaving') : t('row.accountAliasSave')),
+    h('button', {
+      type: 'button',
+      className: 'dsm-btn dsm-btn-outline dsm-workbuddy-pool-alias-clear',
+      disabled: busy || saved === '',
+      onClick: () => { void editor.submit(account, true) },
+    }, t('row.accountAliasClear')),
+    h('button', {
+      type: 'button',
+      className: 'dsm-btn dsm-btn-outline dsm-workbuddy-pool-alias-cancel',
+      disabled: busy,
+      onClick: () => {
+        editor.patch(id, { draft: saved, error: undefined, notice: undefined })
+        onClose()
+      },
+    }, t('row.accountAliasCancel')),
+    state?.error === undefined ? null : h('p', { className: 'dsm-workbuddy-pool-error dsm-workbuddy-pool-alias-error', role: 'alert' }, state.error),
+    state?.notice === undefined ? null : h('p', { className: 'dsm-workbuddy-pool-alias-status', role: 'status' }, state.notice),
   )
 }

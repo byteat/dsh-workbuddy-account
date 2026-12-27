@@ -53,11 +53,21 @@ function rowNames(container: HTMLElement): string[] {
 }
 
 function aliasRows(container: HTMLElement): HTMLElement[] {
-  return Array.from(container.querySelectorAll<HTMLElement>('.dsm-workbuddy-pool-alias-row'))
+  return Array.from(container.querySelectorAll<HTMLElement>('.dsm-workbuddy-pool-row'))
 }
 
-describe('#541 account page aliases', () => {
-  it('shows full upstream names unmasked and “alias · full name” when an alias is set', async () => {
+async function openInlineAlias(m: Awaited<ReturnType<typeof mount>>, index: number): Promise<HTMLElement> {
+  const trigger = aliasRows(m.container)[index]?.querySelector<HTMLButtonElement>('.dsm-workbuddy-pool-alias-trigger')
+  if (trigger === undefined || trigger === null) throw new Error('inline alias trigger missing')
+  await m.click(trigger)
+  await m.settle()
+  const editor = aliasRows(m.container)[index]?.querySelector<HTMLElement>('.dsm-workbuddy-pool-alias-inline')
+  if (editor === null || editor === undefined) throw new Error('inline alias editor did not open')
+  return editor
+}
+
+describe('#541 in-place account nickname/alias editing', () => {
+  it('shows full upstream names unmasked and “alias · full name” with one inline edit button per account row', async () => {
     const m = await mount(AccountPool, poolProps({
       pool: poolOf({
         enabled: false,
@@ -69,27 +79,21 @@ describe('#541 account page aliases', () => {
         ],
       }),
     }))
-    // Pool table keeps its own order (B then A), labels follow alias rules.
     expect(rowNames(m.container)).toEqual(['账号B', '工作 · 账号A'])
     expect(m.text()).not.toContain('***')
-    // The manual picker shows the same alias-aware labels in pool order.
     const options = Array.from(m.container.querySelectorAll<HTMLOptionElement>('.dsm-workbuddy-pool-account-select option'))
     expect(options.map(option => option.textContent)).toEqual(['账号B', '工作 · 账号A'])
-    // Editor lists ORIGINAL identities in management order, never ids.
-    const rows = aliasRows(m.container)
-    expect(rows).toHaveLength(2)
-    expect(rows[0]?.textContent).toContain('登录账号：账号A')
-    expect(rows[1]?.textContent).toContain('登录账号：账号B')
-    // The alias editor itself never carries the internal id (not even as an
-    // attribute); the surrounding picker may use it only as an option value.
-    const editorHtml = rows.map(row => row.outerHTML).join('')
-    expect(editorHtml).not.toContain(ID_1)
-    expect(editorHtml).not.toContain(ID_2)
+    // No standalone alias block; each account row carries its own edit trigger.
+    expect(m.container.querySelector('.dsm-workbuddy-pool-aliases')).toBeNull()
+    const triggers = Array.from(m.container.querySelectorAll<HTMLButtonElement>('.dsm-workbuddy-pool-alias-trigger'))
+    expect(triggers).toHaveLength(2)
+    expect(triggers[0]?.getAttribute('aria-label')).toBe('修改“账号B”的昵称')
+    expect(triggers[1]?.getAttribute('aria-label')).toBe('修改“工作 · 账号A”的昵称')
+    expect(m.container.querySelectorAll('.dsm-workbuddy-pool-alias-inline')).toHaveLength(0)
     expect(m.text()).not.toContain(ID_1)
     expect(m.text()).not.toContain(ID_2)
     await m.unmount()
 
-    // With the pool on, the current badge uses the same label.
     const active = await mount(AccountPool, poolProps({
       pool: poolOf({
         enabled: true,
@@ -103,13 +107,12 @@ describe('#541 account page aliases', () => {
     await active.unmount()
   })
 
-  it('falls back to the management-list number only for an empty upstream name', async () => {
+  it('opens the editor in place for the clicked row and labels numbered fallbacks', async () => {
     const m = await mount(AccountPool, poolProps({
       pool: poolOf({
         enabled: false,
         memberAccountIds: [ID_2, ID_1],
         effectiveMemberAccountIds: [ID_2, ID_1],
-        // Pool order is B then A; ordinals come from the account-management list.
         accounts: [
           accountOf({ accountId: ID_2, accountName: '', ordinal: 2, current: false, member: true }),
           accountOf({ accountId: ID_1, accountName: '', ordinal: 1, current: true, member: true }),
@@ -117,9 +120,10 @@ describe('#541 account page aliases', () => {
       }),
     }))
     expect(rowNames(m.container)).toEqual(['账号 2', '账号 1'])
-    const rows = aliasRows(m.container)
-    expect(rows[0]?.textContent).toContain('登录账号：账号 1')
-    expect(rows[1]?.textContent).toContain('登录账号：账号 2')
+    const editor = await openInlineAlias(m, 0)
+    expect(editor.querySelector('input')?.getAttribute('aria-label')).toBe('“账号 2”的昵称')
+    expect(aliasRows(m.container)[0]?.querySelector('.dsm-workbuddy-pool-alias-trigger')?.getAttribute('aria-expanded')).toBe('true')
+    expect(aliasRows(m.container)[1]?.querySelector('.dsm-workbuddy-pool-alias-inline')).toBeNull()
     await m.unmount()
 
     const english = await mount(AccountPool, poolProps({
@@ -135,14 +139,16 @@ describe('#541 account page aliases', () => {
       }),
     }))
     expect(rowNames(english.container)).toEqual(['Account 2', 'Account 1'])
-    expect(english.text()).toContain('Account aliases')
-    expect(english.text()).toContain('Signed-in account: Account 1')
-    expect(english.buttons().some(button => button.textContent === 'Save alias')).toBe(true)
-    expect(english.buttons().some(button => button.textContent === 'Clear alias')).toBe(true)
+    expect(english.buttons().some(button => button.getAttribute('title') === 'Edit nickname (local only)')).toBe(true)
+    const enEditor = await openInlineAlias(english, 0)
+    expect(enEditor.querySelector('input')?.getAttribute('aria-label')).toBe('Nickname for Account 2')
+    expect(enEditor.querySelector('.dsm-workbuddy-pool-alias-save')?.textContent).toBe('Save alias')
+    expect(enEditor.querySelector('.dsm-workbuddy-pool-alias-clear')?.textContent).toBe('Clear alias')
+    expect(enEditor.querySelector('.dsm-workbuddy-pool-alias-cancel')?.textContent).toBe('Cancel')
     await english.unmount()
   })
 
-  it('saves the trimmed alias via the protected route, updates every label and clears back to the full name', async () => {
+  it('saves the trimmed nickname via the protected route, updates every label and clears back to the full name', async () => {
     const onRefresh = vi.fn(async () => true)
     let mode: 'save' | 'clear' = 'save'
     const calls = stubFetch((url, init) => {
@@ -158,40 +164,39 @@ describe('#541 account page aliases', () => {
       return { body: { accountId: ID_1, alias: '工作' } }
     })
     const m = await mount(AccountPool, poolProps({ onRefresh }))
-    const input = m.container.querySelector<HTMLInputElement>('.dsm-workbuddy-pool-alias-input')
+    const editor = await openInlineAlias(m, 0)
+    const input = editor.querySelector<HTMLInputElement>('.dsm-workbuddy-pool-alias-input')
     if (input === null) throw new Error('alias input missing')
-    expect(input.getAttribute('aria-label')).toBe('“账号A”的别名')
+    expect(input.getAttribute('aria-label')).toBe('“账号A”的昵称')
     await m.typeInto(input, '  工作  ')
-    const row = aliasRows(m.container)[0] as HTMLElement
-    await m.click(row.querySelector('.dsm-workbuddy-pool-alias-save') as Element)
+    await m.click(editor.querySelector('.dsm-workbuddy-pool-alias-save') as Element)
     await m.settle()
     expect(calls).toHaveLength(1)
     expect(rowNames(m.container)).toEqual(['工作 · 账号A', '账号B'])
     expect(input.value).toBe('工作')
     expect(onRefresh).toHaveBeenCalledTimes(1)
-    expect(row.textContent).toContain('别名已保存')
-    // The same label reaches the manual account picker.
+    expect(editor.textContent).toContain('别名已保存')
     const selectedOption = m.container.querySelector<HTMLOptionElement>('.dsm-workbuddy-pool-account-select option:checked')
     expect(selectedOption?.textContent).toBe('工作 · 账号A')
 
     mode = 'clear'
-    await m.click(row.querySelector('.dsm-workbuddy-pool-alias-clear') as Element)
+    await m.click(editor.querySelector('.dsm-workbuddy-pool-alias-clear') as Element)
     await m.settle()
     expect(calls).toHaveLength(2)
     expect(rowNames(m.container)).toEqual(['账号A', '账号B'])
     expect(input.value).toBe('')
-    expect(row.textContent).toContain('别名已清除')
-    expect((row.querySelector('.dsm-workbuddy-pool-alias-clear') as HTMLButtonElement).disabled).toBe(true)
+    expect(editor.textContent).toContain('别名已清除')
+    expect((editor.querySelector('.dsm-workbuddy-pool-alias-clear') as HTMLButtonElement).disabled).toBe(true)
     await m.unmount()
   })
 
   it('shows the stored collision number returned by the Host and allows clearing it', async () => {
     stubFetch(() => ({ body: { accountId: ID_1, alias: '工作 2' } }))
     const m = await mount(AccountPool, poolProps())
-    const input = m.container.querySelector<HTMLInputElement>('.dsm-workbuddy-pool-alias-input') as HTMLInputElement
+    const editor = await openInlineAlias(m, 0)
+    const input = editor.querySelector<HTMLInputElement>('.dsm-workbuddy-pool-alias-input') as HTMLInputElement
     await m.typeInto(input, '工作')
-    const row = aliasRows(m.container)[0] as HTMLElement
-    await m.click(row.querySelector('.dsm-workbuddy-pool-alias-save') as Element)
+    await m.click(editor.querySelector('.dsm-workbuddy-pool-alias-save') as Element)
     await m.settle()
     expect(rowNames(m.container)).toEqual(['工作 2 · 账号A', '账号B'])
     expect(input.value).toBe('工作 2')
@@ -200,11 +205,11 @@ describe('#541 account page aliases', () => {
 
   it('retires a local alias override when a newer Host value arrives', async () => {
     stubFetch(() => ({ body: { accountId: ID_1, alias: '工作' } }))
-    const props = poolProps()
-    const m = await mount(AccountPool, props)
-    const input = m.container.querySelector<HTMLInputElement>('.dsm-workbuddy-pool-alias-input') as HTMLInputElement
+    const m = await mount(AccountPool, poolProps())
+    const editor = await openInlineAlias(m, 0)
+    const input = editor.querySelector<HTMLInputElement>('.dsm-workbuddy-pool-alias-input') as HTMLInputElement
     await m.typeInto(input, '工作')
-    await m.click(m.container.querySelector('.dsm-workbuddy-pool-alias-save') as Element)
+    await m.click(editor.querySelector('.dsm-workbuddy-pool-alias-save') as Element)
     await m.settle()
     expect(rowNames(m.container)).toEqual(['工作 · 账号A', '账号B'])
 
@@ -226,30 +231,29 @@ describe('#541 account page aliases', () => {
   it('rejects invalid input client-side with localized copy and sends no request', async () => {
     const calls = stubFetch(() => ({ body: { accountId: ID_1, alias: 'never' } }))
     const m = await mount(AccountPool, poolProps())
-    const input = m.container.querySelector<HTMLInputElement>('.dsm-workbuddy-pool-alias-input') as HTMLInputElement
-    const row = aliasRows(m.container)[0] as HTMLElement
-    const save = row.querySelector('.dsm-workbuddy-pool-alias-save') as HTMLButtonElement
+    const editor = await openInlineAlias(m, 1)
+    const input = editor.querySelector<HTMLInputElement>('.dsm-workbuddy-pool-alias-input') as HTMLInputElement
+    const save = editor.querySelector('.dsm-workbuddy-pool-alias-save') as HTMLButtonElement
     await m.typeInto(input, 'x'.repeat(33))
     await m.click(save)
     expect(calls).toHaveLength(0)
-    expect(row.querySelector('[role="alert"]')?.textContent).toBe('最多 32 个可见字符。')
+    expect(editor.querySelector('[role="alert"]')?.textContent).toBe('最多 32 个可见字符。')
     await m.typeInto(input, 'a\u202Eb')
     await m.click(save)
     expect(calls).toHaveLength(0)
-    expect(row.querySelector('[role="alert"]')?.textContent).toBe('不允许双向文本覆盖字符。')
+    expect(editor.querySelector('[role="alert"]')?.textContent).toBe('不允许双向文本覆盖字符。')
     await m.typeInto(input, 'a\u0000b')
     await m.click(save)
     expect(calls).toHaveLength(0)
-    expect(row.querySelector('[role="alert"]')?.textContent).toBe('不允许控制字符或不可见字符。')
+    expect(editor.querySelector('[role="alert"]')?.textContent).toBe('不允许控制字符或不可见字符。')
     await m.unmount()
 
-    // English wording for the same guard.
     const english = await mount(AccountPool, poolProps({ t: enT }))
-    const enInput = english.container.querySelector<HTMLInputElement>('.dsm-workbuddy-pool-alias-input') as HTMLInputElement
-    const enRow = aliasRows(english.container)[0] as HTMLElement
+    const enEditor = await openInlineAlias(english, 1)
+    const enInput = enEditor.querySelector<HTMLInputElement>('.dsm-workbuddy-pool-alias-input') as HTMLInputElement
     await english.typeInto(enInput, 'a\u202Eb')
-    await english.click(enRow.querySelector('.dsm-workbuddy-pool-alias-save') as Element)
-    expect(enRow.querySelector('[role="alert"]')?.textContent).toBe('Bidirectional override characters are not allowed.')
+    await english.click(enEditor.querySelector('.dsm-workbuddy-pool-alias-save') as Element)
+    expect(enEditor.querySelector('[role="alert"]')?.textContent).toBe('Bidirectional override characters are not allowed.')
     await english.unmount()
   })
 
@@ -260,17 +264,35 @@ describe('#541 account page aliases', () => {
       return { status: 404, body: { error: 'account-not-found' } }
     })
     const m = await mount(AccountPool, poolProps())
-    const rows = aliasRows(m.container)
-    const input1 = rows[0]?.querySelector<HTMLInputElement>('.dsm-workbuddy-pool-alias-input') as HTMLInputElement
+    const editor1 = await openInlineAlias(m, 0)
+    const input1 = editor1.querySelector<HTMLInputElement>('.dsm-workbuddy-pool-alias-input') as HTMLInputElement
     await m.typeInto(input1, '工作')
-    await m.click(rows[0]?.querySelector('.dsm-workbuddy-pool-alias-save') as Element)
+    await m.click(editor1.querySelector('.dsm-workbuddy-pool-alias-save') as Element)
     await m.settle()
-    expect(rows[0]?.querySelector('[role="alert"]')?.textContent).toBe('不允许控制字符或不可见字符。')
-    const input2 = rows[1]?.querySelector<HTMLInputElement>('.dsm-workbuddy-pool-alias-input') as HTMLInputElement
+    expect(editor1.querySelector('[role="alert"]')?.textContent).toBe('不允许控制字符或不可见字符。')
+    const editor2 = await openInlineAlias(m, 1)
+    const input2 = editor2.querySelector<HTMLInputElement>('.dsm-workbuddy-pool-alias-input') as HTMLInputElement
     await m.typeInto(input2, '工作')
-    await m.click(rows[1]?.querySelector('.dsm-workbuddy-pool-alias-save') as Element)
+    await m.click(editor2.querySelector('.dsm-workbuddy-pool-alias-save') as Element)
     await m.settle()
-    expect(rows[1]?.querySelector('[role="alert"]')?.textContent).toBe('该账号已不在本机登录列表中。')
+    expect(editor2.querySelector('[role="alert"]')?.textContent).toBe('该账号已不在本机登录列表中。')
+    await m.unmount()
+  })
+
+  it('cancels without residual state or layout shift and reopens cleanly', async () => {
+    const calls = stubFetch(() => ({ body: { accountId: ID_1, alias: 'never' } }))
+    const m = await mount(AccountPool, poolProps())
+    const editor = await openInlineAlias(m, 0)
+    const input = editor.querySelector<HTMLInputElement>('.dsm-workbuddy-pool-alias-input') as HTMLInputElement
+    await m.typeInto(input, '草稿')
+    await m.click(editor.querySelector('.dsm-workbuddy-pool-alias-cancel') as Element)
+    await m.settle()
+    expect(aliasRows(m.container)[0]?.querySelector('.dsm-workbuddy-pool-alias-inline')).toBeNull()
+    expect(m.container.querySelectorAll('.dsm-workbuddy-pool-alias-inline')).toHaveLength(0)
+    expect(calls).toHaveLength(0)
+    expect(rowNames(m.container)).toEqual(['账号A', '账号B'])
+    const reopened = await openInlineAlias(m, 0)
+    expect(reopened.querySelector<HTMLInputElement>('.dsm-workbuddy-pool-alias-input')?.value).toBe('')
     await m.unmount()
   })
 })
@@ -293,7 +315,6 @@ describe('#541 session and subtask account options', () => {
   it('shows full names and alias · full name in the main session menu and subtask defaults', async () => {
     stubFetch(() => ({ body: menuOf() }))
     const m = await mount(AccountChoices as any, { region: 'cn', t: zhT })
-    await m.click(m.button('会话账号'))
     await m.settle()
     const selects = Array.from(m.container.querySelectorAll('select'))
     expect(selects).toHaveLength(2)
@@ -340,7 +361,6 @@ describe('#541 session and subtask account options', () => {
       ],
     }) }))
     const m = await mount(AccountChoices as any, { region: 'cn', t: enT })
-    await m.click(m.button('Session account'))
     await m.settle()
     const labels = Array.from(m.container.querySelectorAll('select option')).map(option => option.textContent)
     expect(labels).toContain('Account 1')
@@ -409,54 +429,50 @@ describe('#541 session and subtask account options', () => {
   })
 })
 
-describe('layout: session account row and alias editor inside the account pool card', () => {
-  it('renders the session account toggle inside the pool head and its expanded subitems as aligned labelled fields', async () => {
+describe('layout: session account row and inline nickname editing inside the account pool card', () => {
+  it('expands the session account selectors by default and supports collapse/re-expand', async () => {
     stubFetch(() => ({ body: menuOf() }))
     const m = await mount(AccountChoices as any, { region: 'cn', t: zhT })
-    const toggle = m.container.querySelector('.dsm-workbuddy-session-toggle')
-    expect(toggle?.textContent).toContain('会话账号')
-    expect(toggle?.getAttribute('aria-expanded')).toBe('false')
-    await m.click(m.button('会话账号'))
     await m.settle()
-    const panel = m.container.querySelector('.dsm-workbuddy-session-panel')
+    let panel = m.container.querySelector('.dsm-workbuddy-session-panel')
     expect(panel).toBeTruthy()
     expect(panel?.querySelector('.dsm-workbuddy-session-toggle')?.getAttribute('aria-expanded')).toBe('true')
-    const fields = Array.from(panel?.querySelectorAll('.dsm-workbuddy-session-field') ?? [])
-    expect(fields).toHaveLength(2)
-    expect(fields.map(field => field.querySelector('.dsm-workbuddy-session-field-label')?.textContent))
-      .toEqual([zh['sessionAccount.main'], zh['sessionAccount.child']])
-    for (const field of fields) expect(field.querySelector('select.dsm-workbuddy-session-select')).toBeTruthy()
+    expect(panel?.querySelectorAll('.dsm-workbuddy-session-field')).toHaveLength(2)
+    // Collapse, then re-expand.
+    await m.click(panel!.querySelector('.dsm-workbuddy-session-toggle') as Element)
+    await m.settle()
+    expect(m.container.querySelector('.dsm-workbuddy-session-fields')).toBeNull()
+    expect(m.container.querySelector('.dsm-workbuddy-session-toggle')?.getAttribute('aria-expanded')).toBe('false')
+    await m.click(m.button('会话账号'))
+    await m.settle()
+    panel = m.container.querySelector('.dsm-workbuddy-session-panel')
+    expect(panel?.querySelectorAll('.dsm-workbuddy-session-field')).toHaveLength(2)
     await m.unmount()
   })
 
-  it('places the session account row in the pool header and groups alias rows into cards with aligned controls', async () => {
+  it('places the session account row in the pool header and opens nickname editing inline on the account row', async () => {
     stubFetch(() => ({ body: menuOf() }))
     const m = await mount(AccountPool as any, poolProps({
       sessionAccount: <AccountChoices region='cn' t={zhT} /> as any,
     }))
     const head = m.container.querySelector('.dsm-workbuddy-pool-head')
     expect(head?.querySelector('.dsm-workbuddy-pool-session .dsm-workbuddy-session-toggle')?.textContent).toContain('会话账号')
-    // The row sits after the notes and before the members sub-card.
+    expect(head?.querySelector('.dsm-workbuddy-pool-session .dsm-workbuddy-session-fields')).toBeTruthy()
     const children = Array.from(head?.children ?? [])
     const sessionIndex = children.findIndex(node => node.classList.contains('dsm-workbuddy-pool-session'))
     expect(sessionIndex).toBeGreaterThan(0)
     expect(sessionIndex).toBe(children.length - 1)
-    const aliases = m.container.querySelector('.dsm-workbuddy-pool-aliases')
-    expect(aliases?.querySelector('.dsm-workbuddy-pool-aliases-title')?.textContent).toBe('账号别名')
-    expect(aliases?.querySelector('.dsm-workbuddy-pool-note')?.textContent).toContain('仅本机显示')
-    const rows = aliasRows(m.container)
-    expect(rows).toHaveLength(2)
-    for (const row of rows) {
-      expect(row.querySelector('.dsm-workbuddy-pool-alias-identity')?.textContent).toContain('登录账号：')
-      expect(row.querySelector('.dsm-workbuddy-pool-alias-input')).toBeTruthy()
-      expect(row.querySelector('.dsm-workbuddy-pool-alias-save')?.textContent).toBe('保存别名')
-      expect(row.querySelector('.dsm-workbuddy-pool-alias-clear')?.textContent).toBe('清除别名')
-    }
-    // The stylesheet ships actual layout rules for both areas (no bare text stack).
+    // Inline editing lives inside the clicked account row, spanning its full width.
+    expect(m.container.querySelector('.dsm-workbuddy-pool-aliases')).toBeNull()
+    const editor = await openInlineAlias(m, 0)
+    const row = aliasRows(m.container)[0] as HTMLElement
+    expect(row.querySelector('.dsm-workbuddy-pool-alias-inline-slot .dsm-workbuddy-pool-alias-input')).toBeTruthy()
+    expect(editor.querySelector('.dsm-workbuddy-pool-alias-save')?.textContent).toBe('保存别名')
+    expect(editor.querySelector('.dsm-workbuddy-pool-alias-clear')?.textContent).toBe('清除别名')
+    expect(editor.querySelector('.dsm-workbuddy-pool-alias-cancel')?.textContent).toBe('取消')
     for (const selector of [
       '.dsm-workbuddy-pool-session', '.dsm-workbuddy-session-panel', '.dsm-workbuddy-session-fields',
-      '.dsm-workbuddy-pool-aliases', '.dsm-workbuddy-pool-alias-row', '.dsm-workbuddy-pool-alias-controls',
-      '.dsm-workbuddy-pool-alias-input',
+      '.dsm-workbuddy-pool-alias-trigger', '.dsm-workbuddy-pool-alias-inline-slot', '.dsm-workbuddy-pool-alias-inline',
     ]) expect(WORKBUDDY_CARD_CSS).toContain(selector)
     await m.unmount()
   })

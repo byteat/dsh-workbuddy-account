@@ -2219,11 +2219,18 @@ export function apply(ctx: Context, config: Config): void {
       get?(key: string): { get?(id: string): AccountSession | undefined } | undefined
       sessions?: { get?(id: string): AccountSession | undefined }
     }
-    try {
-      return host.get?.('sessions')?.get?.(id)
-    } catch {
-      return host.sessions?.get?.(id)
+    for (const read of [
+      () => host.get?.('sessions')?.get?.(id),
+      () => host.sessions?.get?.(id),
+    ]) {
+      try {
+        const found = read()
+        if (found !== undefined) return found
+      } catch {
+        // One host binding may be a restricted proxy; try the next.
+      }
     }
+    return undefined
   }
   const bindings = sessionAccounts(lookupSession)
   // Private local account aliases (#541): state under DSH_HOME, never settings,
@@ -2435,38 +2442,63 @@ export function apply(ctx: Context, config: Config): void {
       cascadeRetryAt: async modelId => (await chatCandidates(region, modelId)).retryAt,
       onSessionServed: (id, account) => bindings.served(region, id, account),
       sessionRoute: async (id, modelId, signal) => {
-        // 1.5.0 session routing stays authoritative: resolve the live session,
-        // read its preference, and route only to its eligible account.
-        // `undefined` is ONLY for the explicit 「跟随全局」 preference (or auto
-        // mode with the pool switched off) — the user chose that in the session
-        // menu. Any lookup/read/availability error returns `null` (fail closed
-        // with an actionable 409, never a silent switch to another account and
-        // never a 403 AUTH error).
-        let session: AccountSession | null | undefined
-        try {
-          session = sessionForAccountRoute(lookupSession, id)
-        } catch (error: unknown) {
-          ctx.logger.warn('dsh-workbuddy-account: session lookup failed', error)
-          return null
-        }
-        if (!session) {
-          ctx.logger.warn('dsh-workbuddy-account: no live session for the requested session id')
-          return null
-        }
+        // 1.5.0 session routing stays authoritative:
+        // - an explicit MANUAL preference is a binding and fails closed (null ->
+        //   actionable 409) when its account is unavailable;
+        // - `follow` and `auto` delegate to the pool's OWN auto selector
+        //   (`prepareAccount` -> `applyPoolSelection`) whenever the session is
+        //   unknown, its preference cannot be read, or the stricter session
+        //   availability check finds no candidate. That is still session/pool
+        //   auto-routing, not a silent switch to a different manual account; it
+        //   also covers hosts where `ctx.get('sessions')` does not expose a
+        //   live Session for the request's session id.
+        const session = sessionForAccountRoute(lookupSession, id)
+        if (!session) return undefined
         let snapshot: Awaited<ReturnType<typeof bindings.snapshot>>
         try {
           snapshot = await bindings.snapshot(region, session)
         } catch (error: unknown) {
-          ctx.logger.warn('dsh-workbuddy-account: session preference unreadable', error)
-          return null
-        }
-        const { choice, served, confirm } = snapshot
-        if (choice === 'follow') return undefined
-        const prefs = poolPreferencesOf(current(), region)
-        if (choice === 'auto' && !prefs.enabled) {
-          // Turning the pool off never enables rotation behind the user’s back.
+          ctx.logger.warn('dsh-workbuddy-account: session preference unreadable; using pool auto selection', error)
           return undefined
         }
+        const { choice, served, confirm } = snapshot
+        const prefs = poolPreferencesOf(current(), region)
+        if (choice === 'follow' || (choice === 'auto' && !prefs.enabled)) return undefined
+        if (choice !== 'auto') {
+          // Explicit manual preference: fail closed if the account cannot serve.
+          try {
+            const routeAccounts = await stacks[region].store.accounts()
+            const routeGuard = modelId ? guardFor(region) : undefined
+            const availability = await sessionAccountAvailability({
+              accounts: routeAccounts,
+              memberIds: new Set(prefs.memberAccountIds),
+              probes: await readPoolProbes(region),
+              credits: await readPoolCredits(region),
+              resets: routeGuard && modelId
+                ? await routeGuard.accountResets(modelId, routeAccounts.map(account => account.id))
+                : undefined,
+              poolEnabled: prefs.enabled,
+              creditFloor: prefs.creditFloor,
+              modelId,
+            })
+            const candidates = sessionAccountCandidates(choice, [], served, availability)
+            for (const account of candidates) {
+              signal.throwIfAborted()
+              const credential = await store.credentialForUse(account).catch(() => undefined)
+              if (credential && workbuddyAccountId(credential) === account) return { credential, confirm }
+            }
+            ctx.logger.warn('dsh-workbuddy-account: the session\'s preferred account is unavailable; refusing to bill another account')
+            return null
+          } catch (error: unknown) {
+            if (signal.aborted) throw error
+            ctx.logger.warn('dsh-workbuddy-account: manual session route failed', error)
+            return null
+          }
+        }
+        // `auto`: use 1.5.0's session-aware pool ranking first, and fall back to
+        // the pool's own selector (same `chatCandidates` + `rankPool`) if the
+        // stricter availability view has no candidate. A cooldown decision
+        // (`retryAt` / number) is still honoured and never bypassed.
         try {
           if (prefs.enabled) {
             await refreshDepletedPoolCredits(region, signal)
@@ -2474,41 +2506,36 @@ export function apply(ctx: Context, config: Config): void {
           }
           const routeAccounts = await stacks[region].store.accounts()
           const routeGuard = modelId ? guardFor(region) : undefined
+          const resets = routeGuard && modelId
+            ? await routeGuard.accountResets(modelId, routeAccounts.map(account => account.id))
+            : undefined
           const availability = await sessionAccountAvailability({
             accounts: routeAccounts,
             memberIds: new Set(prefs.memberAccountIds),
             probes: await readPoolProbes(region),
             credits: await readPoolCredits(region),
-            resets: routeGuard && modelId
-              ? await routeGuard.accountResets(modelId, routeAccounts.map(account => account.id))
-              : undefined,
+            resets,
             poolEnabled: prefs.enabled,
             creditFloor: prefs.creditFloor,
             modelId,
           })
-          let candidates: string[]
-          if (choice === 'auto') {
-            const { members, retryAt } = await chatCandidates(region, modelId)
-            if (retryAt !== undefined) return retryAt
-            const rows = rankPool(members, Date.now(), prefs.orderAccountIds, store.rotatedAccount(), prefs.creditFloor)
-            candidates = sessionAccountCandidates(choice, rows
-              .filter(row => !row.excludedBy)
-              .map(row => row.account.id), served, availability)
-          } else {
-            // A manual preference is a binding, not a hint. If it is no longer
-            // eligible, fail closed instead of silently billing another account.
-            candidates = sessionAccountCandidates(choice, [], served, availability)
-          }
+          const { members, retryAt } = await chatCandidates(region, modelId)
+          if (retryAt !== undefined) return retryAt
+          const rows = rankPool(members, Date.now(), prefs.orderAccountIds, store.rotatedAccount(), prefs.creditFloor)
+          const candidates = sessionAccountCandidates(choice, rows
+            .filter(row => !row.excludedBy)
+            .map(row => row.account.id), served, availability)
           for (const account of candidates) {
             signal.throwIfAborted()
             const credential = await store.credentialForUse(account).catch(() => undefined)
             if (credential && workbuddyAccountId(credential) === account) return { credential, confirm }
           }
-          throw new Error('No eligible WorkBuddy session account')
+          ctx.logger.warn('dsh-workbuddy-account: session auto route found no candidate; delegating to the pool auto selector')
+          return undefined
         } catch (error: unknown) {
           if (signal.aborted) throw error
-          ctx.logger.warn('dsh-workbuddy-account: session account routing failed', error)
-          return null
+          ctx.logger.warn('dsh-workbuddy-account: automatic session route failed; delegating to the pool auto selector', error)
+          return undefined
         }
       },
       prepareAccount: async (signal, modelId) => {

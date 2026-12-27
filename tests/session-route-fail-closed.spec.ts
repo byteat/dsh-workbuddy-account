@@ -7,8 +7,9 @@
  *
  * - explicit 「跟随全局」 preference -> legacy global selection, 200
  * - normal session with an available manual preference -> that account serves, 200
- * - unknown session / lookup throws / unavailable preference -> fail closed 409
- *   with an actionable message (open 「会话账号」 / check pool or sign-in), 0 upstream calls
+ * - unknown session / lookup throws -> pool auto selection still serves a
+ *   normal account (no 409 on healthy accounts)
+ * - unavailable manual preference -> fail closed 409 with actionable message
  */
 import { mkdtemp } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -118,7 +119,7 @@ afterEach(async () => {
   else process.env['DSH_HOME'] = previousDshHome
 })
 
-describe('session account routing stays authoritative and fails closed with actionable guidance', () => {
+describe('session account routing stays authoritative without blocking healthy accounts', () => {
   it('routes a live session with an available manual preference to that exact account', async () => {
     const firstId = await seedPluginVaultAccount({ region: 'cn', uid: 'uid-1', uin: '100000000001', nickname: 'Alpha', accessToken: 'fixture-alpha', domain: 'www.codebuddy.cn' })
     await seedPluginVaultAccount({ region: 'cn', uid: 'uid-2', uin: '100000000002', nickname: 'Beta', accessToken: 'fixture-beta', domain: 'www.codebuddy.cn' })
@@ -150,23 +151,22 @@ describe('session account routing stays authoritative and fails closed with acti
     expect(upstream).toBe(1)
   }, 30_000)
 
-  it('fails closed with an actionable 409 when the session is not in the host store', async () => {
+  it('serves a healthy account via pool auto selection when the session is not in the host store', async () => {
     await seedPluginVaultAccount({ region: 'cn', uid: 'uid-1', uin: '100000000001', nickname: 'Alpha', accessToken: 'fixture-alpha', domain: 'www.codebuddy.cn' })
     let upstream = 0
     vi.spyOn(WorkBuddyUpstreamClient.prototype, 'chatStream').mockImplementation(async () => {
       upstream++
       return { ok: true, response: sseResponse() } as never
     })
-    await mountPlugin({}, { get: () => undefined })
+    // Real DSH 0.3 host case: session lookup returns undefined for this id.
+    await mountPlugin({ regions: { cn: { pool: { enabled: true, memberAccountIds: ['a'.repeat(24)] } } } }, { get: () => undefined })
     const result = await callModel('unknown-session')
-    // 409 is NOT classified as AUTH by the host (401/403 would be).
-    expect(result.events).toContain('finish:error:PI_AI_ERROR')
-    expect(result.events.join(' ')).toContain('会话账号')
-    expect(result.events.join(' ')).not.toContain('finish:error:AUTH')
-    expect(upstream).toBe(0)
+    expect(result.events).toContain('text-delta')
+    expect(result.events.join(' ')).not.toContain('会话账号')
+    expect(upstream).toBe(1)
   }, 30_000)
 
-  it('fails closed with an actionable 409 when the sessions lookup throws', async () => {
+  it('serves a healthy account via pool auto selection when the sessions lookup throws', async () => {
     await seedPluginVaultAccount({ region: 'cn', uid: 'uid-1', uin: '100000000001', nickname: 'Alpha', accessToken: 'fixture-alpha', domain: 'www.codebuddy.cn' })
     let upstream = 0
     vi.spyOn(WorkBuddyUpstreamClient.prototype, 'chatStream').mockImplementation(async () => {
@@ -175,8 +175,25 @@ describe('session account routing stays authoritative and fails closed with acti
     })
     await mountPlugin({}, { get: () => { throw new Error('session store unavailable') } })
     const result = await callModel('any-session')
-    expect(result.events.join(' ')).toContain('会话账号')
-    expect(upstream).toBe(0)
+    expect(result.events).toContain('text-delta')
+    expect(upstream).toBe(1)
+  }, 30_000)
+
+  it('serves via pool auto selection when auto session availability sees a stale membership snapshot', async () => {
+    const accountId = await seedPluginVaultAccount({ region: 'cn', uid: 'uid-1', uin: '100000000001', nickname: 'Alpha', accessToken: 'fixture-alpha', domain: 'www.codebuddy.cn' })
+    let upstream = 0
+    vi.spyOn(WorkBuddyUpstreamClient.prototype, 'chatStream').mockImplementation(async () => {
+      upstream++
+      return { ok: true, response: sseResponse() } as never
+    })
+    const session = { id: 'sess-auto-stale', header: { createdAt: Date.now() } }
+    // Pool membership is correct, but the availability view uses a stale id:
+    // the stricter session candidate list is empty while the pool itself is healthy.
+    await mountPlugin({ regions: { cn: { pool: { enabled: true, memberAccountIds: [accountId, 'f'.repeat(24)] } } } }, { get: (id: string) => id === session.id ? session : undefined })
+    expect((await postSessionAccount({ session: session.id, field: 'choice', value: 'auto' })).status).toBe(200)
+    const result = await callModel(session.id)
+    expect(result.events).toContain('text-delta')
+    expect(upstream).toBe(1)
   }, 30_000)
 
   it('fails closed with an actionable 409 when an explicit manual preference is unavailable', async () => {
