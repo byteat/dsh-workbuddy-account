@@ -716,7 +716,7 @@ describe('the redesigned single settings page', () => {
     expect(source).toContain("region: 'global',")
     // ONE timer map keyed by region, and the tick delegates to the engine.
     expect(source).toContain('const autoCheckinTimers: Partial<Record<WorkBuddyRegion, ReturnType<typeof setTimeout>>> = {}')
-    expect(source).toContain('await checkinEngines[region].tick()')
+    expect(source).toContain('tickRegionCheckin(region, checkinEngines')
     // The legacy pool check-in batch (a second writer/claim path) is gone.
     expect(source).not.toMatch(/\bcheckinAllAccounts\s*\(/)
     // The pool action and the Settings page both drive the SAME engine.

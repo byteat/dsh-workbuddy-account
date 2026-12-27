@@ -1761,6 +1761,38 @@ export const WORKBUDDY_CARD_CSS = `
   border:1px solid var(--dsw-alias-border-l2,#3a3d45);
 }
 
+/* 会话账号行与其展开子项（#541）：嵌在「账号池」标题块内，整宽卡片行，
+   展开后主会话/子任务两个下拉并排，窄栏自动折成一列，不越界不挤压标题。 */
+.dsm-workbuddy-pool-session{width:100%;min-width:0;margin-top:6px}
+.dsm-workbuddy-session-panel{display:flex;flex-direction:column;gap:8px;width:100%;min-width:0;box-sizing:border-box;padding:8px 10px;border:1px solid var(--dswba-border,var(--dsw-alias-border-l2,#36373b));border-radius:10px;background:var(--dswba-card,var(--dsw-alias-bg-layer-2,#232529))}
+.dsm-workbuddy-session-toggle{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-width:0;box-sizing:border-box;padding:5px 10px;border:1px solid var(--dswba-border,var(--dsw-alias-border-l2,#36373b));border-radius:8px;background:var(--dswba-card-strong,var(--dsw-alias-bg-layer-3,#2a2c33));color:inherit;font:inherit;font-size:12.5px;font-weight:600;line-height:20px;text-align:left;cursor:pointer}
+.dsm-workbuddy-session-toggle:hover:not(:disabled){border-color:var(--dsw-alias-label-dimmed,#777)}
+.dsm-workbuddy-session-toggle:focus-visible{outline:2px solid var(--dswba-brand,var(--dsw-alias-brand-primary,#5686fe));outline-offset:1px}
+.dsm-workbuddy-session-toggle-label{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dsm-workbuddy-session-chevron{flex:0 0 auto;opacity:.72;font-size:14px;line-height:20px}
+.dsm-workbuddy-session-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 12px;margin:0;padding:0;border:0;min-width:0}
+.dsm-workbuddy-session-field{display:flex;flex-direction:column;gap:4px;min-width:0}
+.dsm-workbuddy-session-field-label{font-size:12px;line-height:18px;color:var(--dswba-sub,var(--dsw-alias-label-secondary,#c6c9d0))}
+.dsm-workbuddy-session-select{width:100%;min-width:0;box-sizing:border-box;height:28px;padding:2px 8px;border:1px solid var(--dswba-border,var(--dsw-alias-border-l2,#36373b));border-radius:8px;background:var(--dswba-card-strong,var(--dsw-alias-bg-layer-3,#2a2c33));color:inherit;font-size:12px;text-overflow:ellipsis}
+.dsm-workbuddy-session-error{grid-column:1 / -1;margin:0;font-size:12px;line-height:18px;color:var(--dswba-red,#e5484d)}
+@container (max-width:430px){
+  .dsm-workbuddy-session-fields{grid-template-columns:minmax(0,1fr)}
+}
+/* 账号别名（#541）：按当前设置页卡片/行分组，标题与说明留出呼吸，
+   每个账号一张子卡：身份一行，输入框 + 保存/清除按钮一行对齐。 */
+.dsm-workbuddy-pool-aliases{display:flex;flex-direction:column;gap:8px;width:100%;min-width:0;margin-top:8px;padding:10px 12px;box-sizing:border-box;border:1px solid var(--dswba-border,var(--dsw-alias-border-l2,#36373b));border-radius:12px;background:var(--dswba-card,var(--dsw-alias-bg-layer-2,#232529))}
+.dsm-workbuddy-pool-aliases-title{margin:0;font-size:13px;font-weight:650;line-height:1.4}
+.dsm-workbuddy-pool-alias-row{display:flex;flex-direction:column;gap:6px;width:100%;min-width:0;padding:8px 10px;box-sizing:border-box;border:1px solid var(--dswba-border-soft,var(--dsw-alias-border-l1,rgba(127,127,127,.24)));border-radius:9px;background:var(--dswba-card,var(--dsw-alias-bg-layer-2,#232529))}
+.dsm-workbuddy-pool-alias-identity{font-size:12px;font-weight:600;line-height:18px;color:var(--dswba-sub,var(--dsw-alias-label-secondary,#c6c9d0));overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dsm-workbuddy-pool-alias-controls{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0}
+.dsm-workbuddy-pool-alias-input{flex:1 1 180px;min-width:0;max-width:100%;box-sizing:border-box;height:28px;padding:2px 8px;border:1px solid var(--dswba-border,var(--dsw-alias-border-l2,#36373b));border-radius:8px;background:var(--dswba-card-strong,var(--dsw-alias-bg-layer-3,#2a2c33));color:inherit;font-size:12px}
+.dsm-workbuddy-pool-alias-save,.dsm-workbuddy-pool-alias-clear{flex:0 0 auto;height:28px;min-height:28px}
+.dsm-workbuddy-pool-alias-error,.dsm-workbuddy-pool-alias-status{margin:0;font-size:12px;line-height:1.45}
+.dsm-workbuddy-pool-alias-error{color:var(--dswba-red,var(--dsw-alias-state-error-primary,#e5484d))}
+.dsm-workbuddy-pool-alias-status{color:var(--dswba-green,var(--dsw-alias-state-success-primary,#12a150))}
+@container (max-width:430px){
+  .dsm-workbuddy-pool-alias-input{flex:1 1 100%}
+}
 ` + seriesLayoutCss('workbuddy') + `
 /* ---- 单一设置入口的整体签到风格（最终层，覆盖 seriesLayoutCss）------------
    用户要求：图片上的各界面及子页面/选项全部按国际版签到面板改造。
@@ -2467,4 +2499,5 @@ export const WORKBUDDY_COMPOSER_CSS = `
 @media (prefers-reduced-motion:reduce){
   .dsm-workbuddy-cli-live-dot{animation:none;opacity:.8}
 }
+
 `

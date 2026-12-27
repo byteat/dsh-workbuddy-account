@@ -113,7 +113,15 @@ export function AccountChoices({ region, model, t, owner }: Props & { model?: st
     void request({}, controller.signal).then(setMenu, () => { if (!controller.signal.aborted) setFailed(true) })
     return () => controller.abort()
   }, [region, model, session, owner ? true : expanded])
-  if (!owner && !expanded) return <button type='button' onClick={() => setExpanded(true)}>{t('sessionAccount.title')} ›</button>
+  // Standalone trigger on the account page: a full-width row inside the pool
+  // card, not a loose native-looking button between the tabs and the heading.
+  const standaloneToggle = (open: boolean, onToggle: () => void) => (
+    <button type='button' className='dsm-workbuddy-session-toggle' aria-expanded={open} onClick={onToggle}>
+      <span className='dsm-workbuddy-session-toggle-label'>{t('sessionAccount.title')}</span>
+      <span className='dsm-workbuddy-session-chevron' aria-hidden='true'>{open ? '▾' : '›'}</span>
+    </button>
+  )
+  if (!owner && !expanded) return standaloneToggle(false, () => setExpanded(true))
   async function save(field: string, value: string) {
     setBusy(true)
     setFailed(false)
@@ -125,7 +133,15 @@ export function AccountChoices({ region, model, t, owner }: Props & { model?: st
       owner?.reportFailure(t('sessionAccount.failure'))
     } finally { setBusy(false) }
   }
-  if (!menu) return failed ? <span role='alert'>{t('sessionAccount.failure')}</span> : null
+  if (!menu) {
+    if (owner) return failed ? <span role='alert'>{t('sessionAccount.failure')}</span> : null
+    return (
+      <div className='dsm-workbuddy-session-panel'>
+        {standaloneToggle(true, () => setExpanded(false))}
+        {failed && <span className='dsm-workbuddy-session-error' role='alert'>{t('sessionAccount.failure')}</span>}
+      </div>
+    )
+  }
   // Full upstream name, or 「alias · full name」; numbered fallback only when
   // the upstream gave no name. A pre-#541 Host that only sends `label` keeps
   // its own answer rather than being rendered as unnamed (#541).
@@ -178,14 +194,22 @@ export function AccountChoices({ region, model, t, owner }: Props & { model?: st
     </button>)}
     </>}
   </>
-  return <fieldset disabled={busy} style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
-    <legend>{t('sessionAccount.title')}</legend>
-    {(['main', 'child'] as const).map(field => <label key={field}>{t(`sessionAccount.${field}`)}{' '}
-      <select value={menu[field]} onChange={e => void save(field, e.currentTarget.value)}>
-        {!options.some(o => o.id === menu[field]) && menu[field] !== 'inherit' && <option disabled value={menu[field]}>{t('sessionAccount.missing')}</option>}
-        {field === 'child' && <option value='inherit'>{t('sessionAccount.inherit')}</option>}
-        {options.map(({ id, available, optionLabel }) => <option key={id} value={id} disabled={!available}>{optionLabel}</option>)}
-      </select></label>)}
-    {failed && <span role='alert'>{t('sessionAccount.failure')}</span>}
-  </fieldset>
+  return (
+    <div className='dsm-workbuddy-session-panel'>
+      {standaloneToggle(true, () => setExpanded(false))}
+      <fieldset disabled={busy} className='dsm-workbuddy-session-fields'>
+        {(['main', 'child'] as const).map(field => (
+          <label key={field} className='dsm-workbuddy-session-field'>
+            <span className='dsm-workbuddy-session-field-label'>{t(`sessionAccount.${field}`)}</span>
+            <select className='dsm-workbuddy-session-select' value={menu[field]} onChange={e => void save(field, e.currentTarget.value)}>
+              {!options.some(o => o.id === menu[field]) && menu[field] !== 'inherit' && <option disabled value={menu[field]}>{t('sessionAccount.missing')}</option>}
+              {field === 'child' && <option value='inherit'>{t('sessionAccount.inherit')}</option>}
+              {options.map(({ id, available, optionLabel }) => <option key={id} value={id} disabled={!available}>{optionLabel}</option>)}
+            </select>
+          </label>
+        ))}
+        {failed && <span className='dsm-workbuddy-session-error' role='alert'>{t('sessionAccount.failure')}</span>}
+      </fieldset>
+    </div>
+  )
 }

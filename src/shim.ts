@@ -2031,14 +2031,39 @@ export function createWorkBuddyShim(options: WorkBuddyShimOptions): WorkBuddyShi
       return Math.max(until, earliest ?? 0)
     }
     if (hold !== undefined) return writeCascadePause(req, res, { until: await retryAt(hold) })
-    // A deadline is a routing decision, not a selection error. Never fall back
-    // to the saved credential when every candidate is known to be cooling.
+    // Session routing is the authority for a request that carries a session id.
+    // `undefined` means the session explicitly chose 「跟随全局」 (or turned off
+    // automatic rotation) — that is 1.5.0's intended semantics, not an error
+    // fallback. `null` (or a thrown route error) means the session has NO usable
+    // account: fail closed instead of silently billing another account.
+    //
+    // The failure MUST NOT be a 403: the host maps 401/403 to `message.failure.auth`
+    // and shows 「API密钥无效（403）。请在设置里检查该模型的API Key」, which sends
+    // users to re-enter a key that is not the problem. A 409 with a localised,
+    // actionable message keeps the fail-closed boundary while telling the user
+    // exactly what to do (pick an account in 「会话账号」 / check pool or sign-in).
     const session = accountSessionId(req.headers[WORKBUDDY_CREDIT_HEADER])
-    const route = session && options.sessionRoute
-      ? await options.sessionRoute(session, requestModelId, controller.signal).catch(() => null)
-      : undefined
+    let route: Awaited<ReturnType<NonNullable<WorkBuddyShimOptions['sessionRoute']>>> | undefined
+    let routeError: unknown
+    if (session && options.sessionRoute) {
+      try {
+        route = await options.sessionRoute(session, requestModelId, controller.signal)
+      } catch (error: unknown) {
+        routeError = error
+        route = null
+      }
+    }
     if (controller.signal.aborted) return
-    if (route === null) return writeOpenAIError(res, 403, 'account_unavailable', 'WorkBuddy session account unavailable; check the account or pool.')
+    if (route === null) {
+      if (routeError !== undefined) {
+        logger?.warn('dsh-workbuddy-account: session account routing failed', routeError)
+      }
+      return writeOpenAIError(
+        res, 409, 'session_account_unavailable',
+        '当前会话没有可用的 WorkBuddy 账号，请在「会话账号」中选择可用账号，或检查账号池与登录状态 / No usable WorkBuddy account for this session: pick an available account in the Session account menu, or check the account pool and sign-in status.',
+        undefined, { 'x-should-retry': 'false' },
+      )
+    }
     if (typeof route === 'number') return writeCascadePause(req, res, { until: route })
     const until = route ? undefined : await prepareAccount?.(controller.signal, requestModelId).catch(error => {
       logger?.warn('dsh-workbuddy-account: pool account selection failed', error)

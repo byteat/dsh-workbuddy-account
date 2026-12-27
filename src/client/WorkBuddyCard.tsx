@@ -4493,10 +4493,10 @@ function WorkBuddyCardBody({
                         `onBusyChange`): both write into ONE region slot and the
                         Host merges per-region, so concurrent saves could revert
                         each other. */}
-                    <AccountChoices key={`${activeRegion}|${accountAliasKey}`} region={activeRegion} t={t} />
                     <AccountPool
                       t={t}
                       region={activeRegion}
+                      sessionAccount={<AccountChoices key={`${activeRegion}|${accountAliasKey}`} region={activeRegion} t={t} />}
                       {...status.pool === undefined ? {} : { pool: status.pool }}
                       {...settingsScope === undefined ? {} : { settingsScope }}
                       {...autoCheckinHoisted === undefined ? {} : { autoCheckinHoisted }}

@@ -7,6 +7,7 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { AccountPool } from '../src/client/AccountPool.tsx'
+import { WORKBUDDY_CARD_CSS } from '../src/client/styles.ts'
 import { AccountChoices, AccountMenu } from '../src/client/SessionAccount.tsx'
 import { en, zh } from '../src/client/locales.ts'
 import { accountOf, fakeScope, mount, poolOf, stubFetch } from './pool-render-helpers.tsx'
@@ -404,6 +405,59 @@ describe('#541 session and subtask account options', () => {
     expect(available.disabled).toBe(false)
     expect(available.textContent).toContain('42 积分')
     expect(available.textContent).toContain('只读：桌面端凭据')
+    await m.unmount()
+  })
+})
+
+describe('layout: session account row and alias editor inside the account pool card', () => {
+  it('renders the session account toggle inside the pool head and its expanded subitems as aligned labelled fields', async () => {
+    stubFetch(() => ({ body: menuOf() }))
+    const m = await mount(AccountChoices as any, { region: 'cn', t: zhT })
+    const toggle = m.container.querySelector('.dsm-workbuddy-session-toggle')
+    expect(toggle?.textContent).toContain('会话账号')
+    expect(toggle?.getAttribute('aria-expanded')).toBe('false')
+    await m.click(m.button('会话账号'))
+    await m.settle()
+    const panel = m.container.querySelector('.dsm-workbuddy-session-panel')
+    expect(panel).toBeTruthy()
+    expect(panel?.querySelector('.dsm-workbuddy-session-toggle')?.getAttribute('aria-expanded')).toBe('true')
+    const fields = Array.from(panel?.querySelectorAll('.dsm-workbuddy-session-field') ?? [])
+    expect(fields).toHaveLength(2)
+    expect(fields.map(field => field.querySelector('.dsm-workbuddy-session-field-label')?.textContent))
+      .toEqual([zh['sessionAccount.main'], zh['sessionAccount.child']])
+    for (const field of fields) expect(field.querySelector('select.dsm-workbuddy-session-select')).toBeTruthy()
+    await m.unmount()
+  })
+
+  it('places the session account row in the pool header and groups alias rows into cards with aligned controls', async () => {
+    stubFetch(() => ({ body: menuOf() }))
+    const m = await mount(AccountPool as any, poolProps({
+      sessionAccount: <AccountChoices region='cn' t={zhT} /> as any,
+    }))
+    const head = m.container.querySelector('.dsm-workbuddy-pool-head')
+    expect(head?.querySelector('.dsm-workbuddy-pool-session .dsm-workbuddy-session-toggle')?.textContent).toContain('会话账号')
+    // The row sits after the notes and before the members sub-card.
+    const children = Array.from(head?.children ?? [])
+    const sessionIndex = children.findIndex(node => node.classList.contains('dsm-workbuddy-pool-session'))
+    expect(sessionIndex).toBeGreaterThan(0)
+    expect(sessionIndex).toBe(children.length - 1)
+    const aliases = m.container.querySelector('.dsm-workbuddy-pool-aliases')
+    expect(aliases?.querySelector('.dsm-workbuddy-pool-aliases-title')?.textContent).toBe('账号别名')
+    expect(aliases?.querySelector('.dsm-workbuddy-pool-note')?.textContent).toContain('仅本机显示')
+    const rows = aliasRows(m.container)
+    expect(rows).toHaveLength(2)
+    for (const row of rows) {
+      expect(row.querySelector('.dsm-workbuddy-pool-alias-identity')?.textContent).toContain('登录账号：')
+      expect(row.querySelector('.dsm-workbuddy-pool-alias-input')).toBeTruthy()
+      expect(row.querySelector('.dsm-workbuddy-pool-alias-save')?.textContent).toBe('保存别名')
+      expect(row.querySelector('.dsm-workbuddy-pool-alias-clear')?.textContent).toBe('清除别名')
+    }
+    // The stylesheet ships actual layout rules for both areas (no bare text stack).
+    for (const selector of [
+      '.dsm-workbuddy-pool-session', '.dsm-workbuddy-session-panel', '.dsm-workbuddy-session-fields',
+      '.dsm-workbuddy-pool-aliases', '.dsm-workbuddy-pool-alias-row', '.dsm-workbuddy-pool-alias-controls',
+      '.dsm-workbuddy-pool-alias-input',
+    ]) expect(WORKBUDDY_CARD_CSS).toContain(selector)
     await m.unmount()
   })
 })

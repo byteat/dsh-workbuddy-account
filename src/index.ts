@@ -202,7 +202,6 @@ import {
 import { readPoolCredits, readPoolProbes, readPoolRotation, writePoolCredits, writePoolProbes, writePoolRotation, reconcilePoolCredits } from './account-pool-store.ts'
 import {
   emptyAutoCheckinState,
-  isDue,
   localDayKey,
   AUTO_CHECKIN_IDLE_MS,
 } from './auto-checkin.ts'
@@ -233,6 +232,7 @@ import type { WorkBuddyRegion } from './upstream.ts'
 import { attachBusyLevels } from './busy.ts'
 import type { WorkBuddyBusyLevel } from './busy.ts'
 import { registerWorkBuddyStatusRoute } from './web-status.ts'
+import { tickRegionCheckin } from './checkin-tick.ts'
 import { sessionAccountCandidates, sessionAccounts, sessionForAccountRoute, type AccountSession } from './session-accounts.ts'
 import { sessionAccountAvailability } from './session-account-availability.ts'
 import { assertTrustedAuthority } from './loopback.ts'
@@ -2209,7 +2209,22 @@ export function apply(ctx: Context, config: Config): void {
    *  the startup read still in flight, so it cannot land stale rates afterwards. */
   const catalogRefreshEpoch: Partial<Record<WorkBuddyRegion, number>> = {}
   const cascade = createCascadeGuard({ warn: text => ctx.logger.warn(text) })
-  const lookupSession = (id: string) => (ctx as unknown as { get(key: string): { get(key: string): AccountSession | undefined } | undefined }).get('sessions')?.get(id)
+  // DSH 0.3 exposes `ctx.sessions` (the SessionStore service) and cordis
+  // `ctx.get('sessions')` resolves the same instance, but the traceable proxy
+  // can differ across host builds. Try both before concluding a session is
+  // missing; a lookup error is logged rather than silently turned into a
+  // different account.
+  const lookupSession = (id: string): AccountSession | undefined => {
+    const host = ctx as unknown as {
+      get?(key: string): { get?(id: string): AccountSession | undefined } | undefined
+      sessions?: { get?(id: string): AccountSession | undefined }
+    }
+    try {
+      return host.get?.('sessions')?.get?.(id)
+    } catch {
+      return host.sessions?.get?.(id)
+    }
+  }
   const bindings = sessionAccounts(lookupSession)
   // Private local account aliases (#541): state under DSH_HOME, never settings,
   // credentials or an upstream payload. One store instance shares its writer
@@ -2420,52 +2435,81 @@ export function apply(ctx: Context, config: Config): void {
       cascadeRetryAt: async modelId => (await chatCandidates(region, modelId)).retryAt,
       onSessionServed: (id, account) => bindings.served(region, id, account),
       sessionRoute: async (id, modelId, signal) => {
-        const session = sessionForAccountRoute(lookupSession, id)
-        if (!session) return null
-        const { choice, served, confirm } = await bindings.snapshot(region, session)
+        // 1.5.0 session routing stays authoritative: resolve the live session,
+        // read its preference, and route only to its eligible account.
+        // `undefined` is ONLY for the explicit 「跟随全局」 preference (or auto
+        // mode with the pool switched off) — the user chose that in the session
+        // menu. Any lookup/read/availability error returns `null` (fail closed
+        // with an actionable 409, never a silent switch to another account and
+        // never a 403 AUTH error).
+        let session: AccountSession | null | undefined
+        try {
+          session = sessionForAccountRoute(lookupSession, id)
+        } catch (error: unknown) {
+          ctx.logger.warn('dsh-workbuddy-account: session lookup failed', error)
+          return null
+        }
+        if (!session) {
+          ctx.logger.warn('dsh-workbuddy-account: no live session for the requested session id')
+          return null
+        }
+        let snapshot: Awaited<ReturnType<typeof bindings.snapshot>>
+        try {
+          snapshot = await bindings.snapshot(region, session)
+        } catch (error: unknown) {
+          ctx.logger.warn('dsh-workbuddy-account: session preference unreadable', error)
+          return null
+        }
+        const { choice, served, confirm } = snapshot
         if (choice === 'follow') return undefined
         const prefs = poolPreferencesOf(current(), region)
-        if (prefs.enabled) {
-          await refreshDepletedPoolCredits(region, signal)
-          await ensurePoolCredits(region, signal)
+        if (choice === 'auto' && !prefs.enabled) {
+          // Turning the pool off never enables rotation behind the user’s back.
+          return undefined
         }
-        const routeAccounts = await stacks[region].store.accounts()
-        const routeGuard = modelId ? guardFor(region) : undefined
-        const availability = await sessionAccountAvailability({
-          accounts: routeAccounts,
-          memberIds: new Set(prefs.memberAccountIds),
-          probes: await readPoolProbes(region),
-          credits: await readPoolCredits(region),
-          resets: routeGuard && modelId
-            ? await routeGuard.accountResets(modelId, routeAccounts.map(account => account.id))
-            : undefined,
-          poolEnabled: prefs.enabled,
-          creditFloor: prefs.creditFloor,
-          modelId,
-        })
-        let candidates: string[]
-        if (choice === 'auto') {
-          if (!prefs.enabled) {
-            // Turning the pool off never enables rotation behind the user’s back.
-            return undefined
+        try {
+          if (prefs.enabled) {
+            await refreshDepletedPoolCredits(region, signal)
+            await ensurePoolCredits(region, signal)
           }
-          const { members, retryAt } = await chatCandidates(region, modelId)
-          if (retryAt !== undefined) return retryAt
-          const rows = rankPool(members, Date.now(), prefs.orderAccountIds, store.rotatedAccount(), prefs.creditFloor)
-          candidates = sessionAccountCandidates(choice, rows
-            .filter(row => !row.excludedBy)
-            .map(row => row.account.id), served, availability)
-        } else {
-          // A manual preference is a binding, not a hint. If it is no longer
-          // eligible, fail closed instead of silently billing another account.
-          candidates = sessionAccountCandidates(choice, [], served, availability)
+          const routeAccounts = await stacks[region].store.accounts()
+          const routeGuard = modelId ? guardFor(region) : undefined
+          const availability = await sessionAccountAvailability({
+            accounts: routeAccounts,
+            memberIds: new Set(prefs.memberAccountIds),
+            probes: await readPoolProbes(region),
+            credits: await readPoolCredits(region),
+            resets: routeGuard && modelId
+              ? await routeGuard.accountResets(modelId, routeAccounts.map(account => account.id))
+              : undefined,
+            poolEnabled: prefs.enabled,
+            creditFloor: prefs.creditFloor,
+            modelId,
+          })
+          let candidates: string[]
+          if (choice === 'auto') {
+            const { members, retryAt } = await chatCandidates(region, modelId)
+            if (retryAt !== undefined) return retryAt
+            const rows = rankPool(members, Date.now(), prefs.orderAccountIds, store.rotatedAccount(), prefs.creditFloor)
+            candidates = sessionAccountCandidates(choice, rows
+              .filter(row => !row.excludedBy)
+              .map(row => row.account.id), served, availability)
+          } else {
+            // A manual preference is a binding, not a hint. If it is no longer
+            // eligible, fail closed instead of silently billing another account.
+            candidates = sessionAccountCandidates(choice, [], served, availability)
+          }
+          for (const account of candidates) {
+            signal.throwIfAborted()
+            const credential = await store.credentialForUse(account).catch(() => undefined)
+            if (credential && workbuddyAccountId(credential) === account) return { credential, confirm }
+          }
+          throw new Error('No eligible WorkBuddy session account')
+        } catch (error: unknown) {
+          if (signal.aborted) throw error
+          ctx.logger.warn('dsh-workbuddy-account: session account routing failed', error)
+          return null
         }
-        for (const account of candidates) {
-          signal.throwIfAborted()
-          const credential = await store.credentialForUse(account).catch(() => undefined)
-          if (credential && workbuddyAccountId(credential) === account) return { credential, confirm }
-        }
-        throw new Error('No eligible WorkBuddy session account')
       },
       prepareAccount: async (signal, modelId) => {
         await refreshDepletedPoolCredits(region, signal)
@@ -6167,63 +6211,59 @@ export function apply(ctx: Context, config: Config): void {
   }
 
   /**
-   * The automatic daily check-in (issue #191).
+   * The automatic daily check-in (issue #191), one scheduler per region.
    *
-   * A single timer per region, armed only when the user ticks the switch. The
-   * rules live in `src/auto-checkin.ts` (pure) and the memory in
-   * `src/auto-checkin-store.ts`; this block owns only the two things those
-   * modules deliberately do not: a real clock and a real batch call.
+   * Domestic and international share ONE policy: each region's engine picks a
+   * deterministic random local trigger for the day within ±30 minutes of the
+   * shared `checkinHour`, and only that region's own engine runs when its own
+   * target is due. A region that is due NEVER forces the other region to run —
+   * the earlier cross-region call bypassed the other region's window and made
+   * domestic accounts check in right after midnight whenever the international
+   * schedule fired. The legacy CN pool auto-checkin (the midnight timer) is not
+   * scheduled anywhere; both regions are driven only by these engines.
    *
-   * ## Why a re-arming one-shot instead of `setInterval`
-   *
-   * The interval is not constant: a failure walks a widening backoff, a finished
-   * day idles, and a day rollover resets everything. `setInterval` can only
-   * express a fixed period, so the delay is computed per tick and the timer is
-   * re-armed from the tick's own `finally`. The alternative — a 30-minute
-   * `setInterval` plus "is it due?" inside — would sleep past the short first
-   * retries (30 s, 60 s) and make a transient fault look like a 30-minute outage.
-   *
-   * ## Why the timer never stops
-   *
-   * Even when the day is finished the timer re-arms at {@link AUTO_CHECKIN_IDLE_MS}.
-   * A timer that stops after its first successful day cannot notice the next
-   * local midnight, so the feature would silently work exactly once — the
-   * failure mode this whole design exists to avoid. The idle tick costs no
-   * request: `isDue` answers "nothing pending" before any I/O.
-   *
-   * ## Why it is safe to run alongside a manual press
-   *
-   * `checkinAllAccounts` reads status first and reports `already` WITHOUT a
-   * claim, so two overlapping runs cannot double-claim. The batch is also
-   * serial, so the worst case is one redundant status request per account.
+   * A re-arming one-shot timer per region keeps the next wake-up inside the
+   * window: it sleeps at most 30 minutes, so the check-in lands on the first
+   * tick at or after the region's target and never before it. After a run, only
+   * the region that ran refreshes its pool balances.
    */
-  // Both regions are driven by their own check-in engine on the SAME one-shot
-  // timer framework: one scheduler per region, no second setInterval daemon,
-  // and no legacy CN pool auto-checkin writer that could double-claim.
   const autoCheckinTimers: Partial<Record<WorkBuddyRegion, ReturnType<typeof setTimeout>>> = {}
   /** Guards against a second tick landing while one is still running. */
   const autoCheckinRunning: Partial<Record<WorkBuddyRegion, boolean>> = {}
 
   /**
-   * One tick: when EITHER region's schedule is due, run the check-in for BOTH
-   * regions. Each engine skips its own accounts that are already checked in
-   * today (`checkinOne` returns `already` without a second claim).
+   * Keep both engines on the same shared settings. The settings route already
+   * writes both, but a state file restored or migrated from an older build can
+   * leave one region with a stale `checkinHour`; aligning before every tick
+   * makes the selected time authoritative for both regions.
+   */
+  async function alignSharedCheckinSettings(): Promise<void> {
+    try {
+      const canonical = (await checkinEngines.global.getState()).settings
+      const domestic = (await checkinEngines.cn.getState()).settings
+      if (JSON.stringify(canonical) !== JSON.stringify(domestic)) {
+        await checkinEngines.cn.updateSettings(canonical)
+      }
+    } catch (error: unknown) {
+      ctx.logger.warn('dsh-workbuddy-account: could not align the shared check-in settings', error)
+    }
+  }
+
+  /**
+   * One tick for ONE region: its own engine decides whether its own ±30 minute
+   * target has arrived and runs only its own accounts. The other region keeps
+   * its own timer and its own random target.
    */
   async function autoCheckinTick(region: WorkBuddyRegion): Promise<void> {
     if (autoCheckinRunning[region] === true) return
     autoCheckinRunning[region] = true
     try {
-      const decision = await checkinEngines[region].tick()
-      const other: WorkBuddyRegion = region === 'cn' ? 'global' : 'cn'
-      if (decision?.action === 'run') {
-        await checkinEngines[other].runCheckin({ trigger: 'auto' })
-        await Promise.all([
-          poolMembersOf(region).catch(() => undefined),
-          poolMembersOf(other).catch(() => undefined),
-        ])
-        await applyPoolSelection(region).catch(() => undefined)
-      }
-      const waitMs = decision?.nextRunAtMs === null || decision?.nextRunAtMs === undefined
+      await alignSharedCheckinSettings()
+      const decision = await tickRegionCheckin(region, checkinEngines, async ranRegion => {
+        await poolMembersOf(ranRegion).catch(() => undefined)
+        await applyPoolSelection(ranRegion).catch(() => undefined)
+      })
+      const waitMs = decision.nextRunAtMs === null || decision.nextRunAtMs === undefined
         ? 30 * 60_000
         : Math.max(5_000, Math.min(30 * 60_000, decision.nextRunAtMs - Date.now()))
       scheduleAutoCheckin(region, waitMs)
@@ -6276,18 +6316,9 @@ export function apply(ctx: Context, config: Config): void {
   // One shared settings object for both regions. The international engine
   // existed before the domestic one (whose state file is new), so its stored
   // settings are the canonical starting point when the two disagree on boot;
-  // after this every change goes through the shared settings route.
-  void (async () => {
-    try {
-      const canonical = (await checkinEngines.global.getState()).settings
-      const domestic = (await checkinEngines.cn.getState()).settings
-      if (JSON.stringify(canonical) !== JSON.stringify(domestic)) {
-        await checkinEngines.cn.updateSettings(canonical)
-      }
-    } catch (error: unknown) {
-      ctx.logger.warn('dsh-workbuddy-account: could not align the shared check-in settings', error)
-    }
-  })()
+  // after this every change goes through the shared settings route and every
+  // tick re-aligns them before deciding.
+  void alignSharedCheckinSettings()
   syncAutoCheckin()
   ctx.effect(() => () => { stopAutoCheckin() })
 

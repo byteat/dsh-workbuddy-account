@@ -258,6 +258,12 @@ export interface AccountPoolProps {
    */
   accountTools?: ReactNode
   /**
+   * 「会话账号」row (main session / subtask default pickers). Rendered inside
+   * the pool head, under the title and notes, so it reads as part of the pool
+   * card instead of a loose button wedged between the tabs and the heading.
+   */
+  sessionAccount?: ReactNode
+  /**
    * 设备头档位与每账号覆盖值（`src/client/device-profile.ts`）。
    *
    * 四个一起可选：一个没有挂 `/device-profile` 路由的 Host 不会传它们，这时
@@ -426,7 +432,7 @@ function formatClock(value: number): string {
  * section implying the feature exists.
  */
 export function AccountPool(props: AccountPoolProps): ReturnType<typeof h> | null {
-  const { t, region, pool, settingsScope, siblingBusy, onBusyChange, onSaved, onRefresh, onRescan, rescanning, onSelectAccount, selectingAccount, accountTools } = props
+  const { t, region, pool, settingsScope, siblingBusy, onBusyChange, onSaved, onRefresh, onRescan, rescanning, onSelectAccount, selectingAccount, accountTools, sessionAccount } = props
   const { deviceMode, deviceProfiles, deviceDerived, onDeviceModeChange, onSaveDeviceProfile, realTier } = props
   const { autoCheckinHoisted, generalSettingsHoisted, generalSettingsSlot, batchButtonsHoisted, onBatchControl, onAutoCheckinDraft, onAutoCheckinDraftControl } = props
   /**
@@ -1706,6 +1712,11 @@ export function AccountPool(props: AccountPoolProps): ReturnType<typeof h> | nul
       // duplicating the active region's badge here.
       manualPicker !== null
         ? manualPicker
+        : null,
+      // The session-account row belongs to the pool's header block: it is the
+      // same card surface, full width, and expands in place below the notes.
+      sessionAccount !== undefined && sessionAccount !== null
+        ? h('div', { className: 'dsm-workbuddy-pool-session' }, sessionAccount)
         : null,
     ),
 

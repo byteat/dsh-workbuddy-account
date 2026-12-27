@@ -116,7 +116,7 @@ export function sessionAccounts(lookup: (id: string) => AccountSession | undefin
   return { created, snapshot, menu, served }
 }
 
-/** `null` means a session route was requested but its session is no longer live. */
+/** `null` means the requested session is not live; callers fall back to the legacy selection. */
 export function sessionForAccountRoute(
   lookup: (id: string) => AccountSession | undefined,
   id: string,

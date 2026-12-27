@@ -83,21 +83,22 @@ it('attributes five overlapping HTTP streams without touching the region selecti
   } finally { await shim.close() }
 })
 
-it('does not bypass a shared cooldown or fall back when a session lookup fails', async () => {
+it('keeps a shared cooldown, then fails closed with an actionable 409 when session routing throws', async () => {
   let held = true, resolved = 0, sent = 0, routed = 0
   const shim = createWorkBuddyShim({
-    store: { resolve: async () => { resolved++; throw new Error('global') } } as never,
+    store: { resolve: async () => { resolved++; return { uid: 'global', accessToken: 'token', refreshToken: 'refresh', domain: 'www.codebuddy.cn', expiresAt: Date.now() + 3_600_000 } as unknown as WorkBuddyCredential } } as never,
     catalog: new WorkBuddyCatalog(),
-    cascadeGuard: () => ({ check: async () => held ? Date.now() + 60_000 : undefined } as never),
-    sessionRoute: async () => { routed++; throw new Error('unavailable') },
+    cascadeGuard: () => ({ check: async () => held ? Date.now() + 60_000 : undefined, enter: async () => ({}), limit: async () => undefined, finish: async () => {} } as never),
+    sessionRoute: async () => { routed++; throw new Error('session store unreadable') },
     client: { chatStream: async () => {
       sent++
-      return { ok: true, response: new Response('data: {"choices":[{"index":0,"delta":{"content":"global"},"finish_reason":null}]}\n\ndata: [DONE]\n\n') }
+      return { ok: true, response: new Response('data: {"choices":[{"index":0,"delta":{"content":"global"},"finish_reason":null}]}\n\ndata: {"choices":[{"index":0,"delta":{},"finish_reason":"stop"}]}\n\ndata: [DONE]\n\n') }
     } } as never,
   })
   try {
     await shim.ready
     const statuses: number[] = []
+    const bodies: string[] = []
     async function* stream() {
       const res = await fetch(`${shim.baseUrl()}/v1/chat/completions`, {
         method: 'POST', headers: { authorization: `Bearer ${shim.token()}`, 'content-type': 'application/json',
@@ -105,31 +106,33 @@ it('does not bypass a shared cooldown or fall back when a session lookup fails',
         body: JSON.stringify({ model: 'hy4flash-free', stream: true, messages: [{ role: 'user', content: 'test' }] }),
       })
       statuses.push(res.status)
-      await res.text()
+      bodies.push(await res.text())
     }
     for await (const _ of captureWorkBuddyCredits(stream, true, 'fixture')) { /* consume */ }
-    expect(routed).toBe(0)
+    expect([routed, resolved, sent]).toEqual([0, 0, 0])
     held = false
     for await (const _ of captureWorkBuddyCredits(stream, true, 'fixture')) { /* consume */ }
-    expect(statuses).toEqual([429, 403])
+    expect(statuses).toEqual([429, 409])
     expect([routed, resolved, sent]).toEqual([1, 0, 0])
+    expect(bodies[1]).toContain('session_account_unavailable')
+    expect(bodies[1]).toContain('会话账号')
   } finally { await shim.close() }
 })
 
-it('fails closed when a requested session route has no live session', async () => {
+it('fails closed with an actionable 409 when the requested session is unknown (no legacy fallback)', async () => {
   let resolved = 0, sent = 0
   const shim = createWorkBuddyShim({
-    store: { resolve: async () => { resolved++; return { uid: 'global' } as WorkBuddyCredential } } as never,
+    store: { resolve: async () => { resolved++; return { uid: 'global', accessToken: 'token', refreshToken: 'refresh', domain: 'www.codebuddy.cn', expiresAt: Date.now() + 3_600_000 } as unknown as WorkBuddyCredential } } as never,
     catalog: new WorkBuddyCatalog(),
     sessionRoute: async id => sessionForAccountRoute(() => undefined, id) === null ? null : undefined,
     client: { chatStream: async () => {
       sent++
-      return { ok: true, response: new Response('data: {"choices":[{"index":0,"delta":{"content":"global"},"finish_reason":null}]}\n\ndata: [DONE]\n\n') }
+      return { ok: true, response: new Response('data: {"choices":[{"index":0,"delta":{"content":"global"},"finish_reason":null}]}\n\ndata: {"choices":[{"index":0,"delta":{},"finish_reason":"stop"}]}\n\ndata: [DONE]\n\n') }
     } } as never,
   })
   try {
     await shim.ready
-    let status = 0
+    let status = 0, body = ''
     async function* stream() {
       const res = await fetch(`${shim.baseUrl()}/v1/chat/completions`, {
         method: 'POST', headers: { authorization: `Bearer ${shim.token()}`, 'content-type': 'application/json',
@@ -137,10 +140,40 @@ it('fails closed when a requested session route has no live session', async () =
         body: JSON.stringify({ model: 'hy4flash-free', stream: true, messages: [{ role: 'user', content: 'test' }] }),
       })
       status = res.status
-      await res.text()
+      body = await res.text()
     }
     for await (const _ of captureWorkBuddyCredits(stream, true, 'missing-session')) { /* consume */ }
-    expect({ status, resolved, sent }).toEqual({ status: 403, resolved: 0, sent: 0 })
+    expect({ status, resolved, sent }).toEqual({ status: 409, resolved: 0, sent: 0 })
+    expect(body).toContain('会话账号')
+  } finally { await shim.close() }
+})
+
+it('still fails closed (409, not a 403 AUTH error) when a manual preference is unavailable', async () => {
+  let resolved = 0, sent = 0, routed = 0
+  const shim = createWorkBuddyShim({
+    store: { resolve: async () => { resolved++; return { uid: 'global', accessToken: 'token', refreshToken: 'refresh', domain: 'www.codebuddy.cn', expiresAt: Date.now() + 3_600_000 } as unknown as WorkBuddyCredential } } as never,
+    catalog: new WorkBuddyCatalog(),
+    sessionRoute: async () => { routed++; return null },
+    client: { chatStream: async () => {
+      sent++
+      return { ok: true, response: new Response('data: {"choices":[{"index":0,"delta":{"content":"global"},"finish_reason":null}]}\n\ndata: {"choices":[{"index":0,"delta":{},"finish_reason":"stop"}]}\n\ndata: [DONE]\n\n') }
+    } } as never,
+  })
+  try {
+    await shim.ready
+    let status = 0, body = ''
+    async function* stream() {
+      const res = await fetch(`${shim.baseUrl()}/v1/chat/completions`, {
+        method: 'POST', headers: { authorization: `Bearer ${shim.token()}`, 'content-type': 'application/json',
+          [WORKBUDDY_CREDIT_HEADER]: workBuddyCreditRequestId()! },
+        body: JSON.stringify({ model: 'hy4flash-free', stream: true, messages: [{ role: 'user', content: 'test' }] }),
+      })
+      status = res.status
+      body = await res.text()
+    }
+    for await (const _ of captureWorkBuddyCredits(stream, true, 'manual-pin')) { /* consume */ }
+    expect({ status, routed, resolved, sent }).toEqual({ status: 409, routed: 1, resolved: 0, sent: 0 })
+    expect(body).toContain('会话账号')
   } finally { await shim.close() }
 })
 

@@ -1401,9 +1401,15 @@ describe('the refresh interval is a real, validated setting', () => {
 async function pinCheckinWindowDue(): Promise<void> {
   const dir = resolveGlobalCheckinStateDir()
   await mkdir(dir, { recursive: true })
-  const settings = { autoCheckin: true, checkinHour: (new Date().getHours() + 23) % 24, retryMinutes: 30, minSpacingMs: 600, includeAccountIds: [], excludeAccountIds: [] }
+  const now = new Date()
+  const day = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
+  // Pin an explicit target one minute in the past for today. Computing
+  // `checkinHour = (hour + 23) % 24` alone is NOT always due: at UTC hour 0
+  // (08:00–08:59 Asia/Shanghai) `23:00` is still 23 hours in the future.
+  const settings = { autoCheckin: true, checkinHour: now.getHours(), retryMinutes: 30, minSpacingMs: 600, includeAccountIds: [], excludeAccountIds: [] }
+  const dailyTarget = { day, hour: now.getHours(), atMs: now.getTime() - 60_000 }
   for (const name of ['cn-checkin.json', 'global-checkin.json']) {
-    await writeFile(join(dir, name), JSON.stringify({ version: 2, settings, cache: {}, history: [], lastRun: null, dailyTarget: null }), 'utf8')
+    await writeFile(join(dir, name), JSON.stringify({ version: 2, settings, cache: {}, history: [], lastRun: null, dailyTarget }), 'utf8')
   }
 }
 
