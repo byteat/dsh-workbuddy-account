@@ -1761,11 +1761,13 @@ export const WORKBUDDY_CARD_CSS = `
   border:1px solid var(--dsw-alias-border-l2,#3a3d45);
 }
 
-/* 会话账号行与其展开子项（#541）：位于账号列表与提示行之间（AccountPool 的
-   主渲染里紧跟 .dsm-workbuddy-pool-members），不再属于「账号池」标题块。
-   展开后的主会话/子任务两个下拉直接平铺在父卡片内——面板本身没有边框、背景
-   与内边距，折叠按钮也只保留标题行的排版，不画成嵌套小卡片；窄栏自动折成一列。 */
-.dsm-workbuddy-pool-session{width:100%;min-width:0}
+/* 会话账号整块（#541）：位于账号列表与提示行之间（AccountPool 的主渲染里紧跟
+   .dsm-workbuddy-pool-members），不再属于「账号池」标题块。
+   外层 .dsm-workbuddy-pool-session 就是这一块的卡片：边框/圆角/背景/内边距与
+   账号池其他卡片一致；卡片内部（.dsm-workbuddy-session-panel 与折叠标题）不再
+   画第二层边框或背景，展开后的主会话 / 子任务两个下拉直接平铺在这张卡片内；
+   窄栏自动折成一列。 */
+.dsm-workbuddy-pool-session{display:flex;flex-direction:column;gap:8px;width:100%;min-width:0;box-sizing:border-box;padding:8px 10px;border:1px solid var(--dswba-border,var(--dsw-alias-border-l2,#36373b));border-radius:12px;background:var(--dswba-card,var(--dsw-alias-bg-layer-2,#232529))}
 .dsm-workbuddy-session-panel{display:flex;flex-direction:column;gap:8px;width:100%;min-width:0;box-sizing:border-box;padding:0;border:0;border-radius:0;background:transparent}
 .dsm-workbuddy-session-toggle{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-width:0;box-sizing:border-box;padding:4px 0;border:0;border-radius:0;background:transparent;color:inherit;font:inherit;font-size:12.5px;font-weight:600;line-height:20px;text-align:left;cursor:pointer}
 .dsm-workbuddy-session-toggle:hover:not(:disabled){opacity:.78}

@@ -746,7 +746,21 @@ export async function runPoolBatch(input: PoolBatchRun): Promise<void> {
       // numbers on screen come from the usage route. Re-read it here, or the
       // panel keeps showing pre-check-in credits until the next 60s poll and a
       // fresh probe outcome stays invisible.
-      onRefresh?.()
+      //
+      // AWAITED: the caller's busy flag / button loading state is cleared in
+      // the `finally` below, so without this wait the batch buttons turned
+      // idle while the usage documents (one per region for a `scopeAll` run)
+      // were still in flight — a second click could start a duplicate batch,
+      // and the panel still showed pre-batch numbers. The re-read is display
+      // freshness only, so a failing `onRefresh` MUST NOT turn the completed
+      // batch into a reported failure: `refreshUsage` already resolves
+      // undefined on a failed fetch, and the catch here also contains any
+      // other `onRefresh` implementation's rejection.
+      try {
+        await onRefresh?.()
+      } catch {
+        // See above: the batch already landed; the next poll repairs the view.
+      }
     } catch (error: unknown) {
       const message = error instanceof Error ? error.message : t('row.requestFailed')
       if (isMounted()) {
@@ -1380,7 +1394,14 @@ export function AccountPool(props: AccountPoolProps): ReturnType<typeof h> | nul
           outcome: outcomeText(t, outcome),
         }), outcomeOk(outcome) ? 'ok' : 'warn')
       }
-      onRefresh?.()
+      // Keep the row's busy veil up until the usage snapshot that carries this
+      // measurement has landed; a display-refresh failure is not a test failure.
+      try {
+        await onRefresh?.()
+      } catch {
+        // refreshUsage resolves undefined on its own failures; swallow any
+        // other onRefresh rejection so the measurement above stays truthful.
+      }
     } catch (error: unknown) {
       const message = error instanceof Error ? error.message : t('row.requestFailed')
       if (mounted.current) {

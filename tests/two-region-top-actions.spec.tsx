@@ -452,6 +452,11 @@ describe('session account block placement and flat layout (v1.5.3)', () => {
       expect(fields).not.toBeNull()
       expect(session!.querySelectorAll('.dsm-workbuddy-session-field')).toHaveLength(2)
       expect(fields!.querySelectorAll('.dsm-workbuddy-session-field-label').length).toBeGreaterThan(0)
+      // One outer card wraps the whole block (toggle + both fields); there is no
+      // second .dsm-workbuddy-session-panel nested inside it in the DOM.
+      expect(session!.querySelector('.dsm-workbuddy-session-toggle')).not.toBeNull()
+      expect(session!.querySelectorAll('.dsm-workbuddy-session-panel')).toHaveLength(1)
+      expect(session!.querySelector('.dsm-workbuddy-session-panel .dsm-workbuddy-session-panel')).toBeNull()
     } finally {
       await m.unmount()
     }
@@ -473,13 +478,15 @@ describe('session account block placement and flat layout (v1.5.3)', () => {
     }
   })
 
-  it('expanded session content is flat: the panel draws no border, background or padding', () => {
+  it('draws ONE outer card around the session block; expanded content stays flat inside it', () => {
     const css = WORKBUDDY_CARD_CSS
-    // The panel is a plain layout column, not a nested card.
+    // The outer wrapper is the card: border, radius, background and padding.
+    expect(css).toContain('.dsm-workbuddy-pool-session{display:flex;flex-direction:column;gap:8px;width:100%;min-width:0;box-sizing:border-box;padding:8px 10px;border:1px solid var(--dswba-border,var(--dsw-alias-border-l2,#36373b));border-radius:12px;background:var(--dswba-card,var(--dsw-alias-bg-layer-2,#232529))}')
+    // Inside the card nothing draws a second card: the panel is a plain layout column.
     expect(css).toContain('.dsm-workbuddy-session-panel{display:flex;flex-direction:column;gap:8px;width:100%;min-width:0;box-sizing:border-box;padding:0;border:0;border-radius:0;background:transparent}')
     // The toggle is a plain header row (no border / background / radius).
     expect(css).toContain('.dsm-workbuddy-session-toggle{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-width:0;box-sizing:border-box;padding:4px 0;border:0;border-radius:0;background:transparent;')
-    // The old nested-card border/background/padding must be gone.
+    // The old nested-card border/background/padding on the inner panel must be gone.
     expect(css).not.toContain('.dsm-workbuddy-session-panel{display:flex;flex-direction:column;gap:8px;width:100%;min-width:0;box-sizing:border-box;padding:8px 10px;border:1px solid')
     // The two selects keep their own input border (they are inputs, not a card).
     expect(css).toContain('.dsm-workbuddy-session-select{')
