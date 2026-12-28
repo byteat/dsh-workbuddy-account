@@ -9,6 +9,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { act } from 'react'
 import { UnifiedSettingsPanel } from '../src/client/UnifiedSettingsPanel.tsx'
 import { DeviceProfileDialog } from '../src/client/DeviceProfileDialog.tsx'
+import { WorkBuddyCard } from '../src/client/WorkBuddyCard.tsx'
 import { WORKBUDDY_CARD_CSS } from '../src/client/styles.ts'
 import { en, zh } from '../src/client/locales.ts'
 import { decideScheduler, randomCheckinTargetFor } from '../src/global-checkin.ts'
@@ -260,5 +261,37 @@ describe('v1.5.5 nine-item regression', () => {
     expect(read('DeviceSdkPanel.tsx')).toContain(`{t('sdk.unavailable')}`)
     expect(read('DeviceProfileDialog.tsx')).toContain(`{t('row.deviceModeRealBlocked')}`)
     expect(read('OAuthSignIn.tsx')).toContain(`{t('row.oauthWaiting',`)
+  })
+
+  it('8e. ledger and standalone preference descriptions live in popups; status hints stay', async () => {
+    stubFetch(url => ({
+      body: String(url).includes('/usage') ? usageOf('cn')
+        : String(url).includes('/device') ? { mode: 'virtual' }
+          : {},
+    }))
+    const m = await mount(WorkBuddyCard as never, {
+      t, settingsScope: fakeScope({ regions: { cn: {} } }), view: 'page',
+    })
+    await m.settle()
+    const source = readFileSync(resolve(process.cwd(), 'src/client/WorkBuddyCard.tsx'), 'utf8')
+    expect(source).toContain("HoverCard title={t('row.creditLedgerLabel')} body={t('row.creditLedgerHint')}")
+    expect(source).toContain("InfoButton title={t('row.creditLedgerLabel')} body={t('row.creditLedgerHint')}")
+    // No static description keys remain as pref-hint body paragraphs.
+    const hintLines = source.split('\n').filter(l => l.includes('dsm-workbuddy-pref-hint'))
+    const staticKeys = [
+      'row.imageToolHint', 'row.videoToolHint', 'row.videoModelHint', 'row.imageModelHint',
+      'row.mediaModelsHint', 'row.cliBridgeHint', 'row.webSearchHint', 'row.cnBaseHint',
+      'row.pollIntervalLead', 'row.sidebarPanelLead', 'row.dropAllThinkingLead', 'row.iconStyleLead',
+      'row.upstreamHint', 'row.channelRejectHint', 'row.modelToolsHint', 'row.showCreditsHintInline',
+      'row.showNewModelsHintInline', 'row.creditLedgerHint', 'row.creditPositionHintInline',
+    ]
+    for (const key of staticKeys) {
+      expect(hintLines.some(l => l.includes(key)), `${key} should not be a pref-hint body`).toBe(false)
+    }
+    // Status / configuration value hints stay visible.
+    expect(hintLines.some(l => l.includes('row.sessionTitleModel'))).toBe(true)
+    expect(hintLines.some(l => l.includes('row.extraPrefixesCount'))).toBe(true)
+    expect(source).toContain('{activeRegionOn ? null : creditPositionDisabledCaption}')
+    await m.unmount()
   })
 })

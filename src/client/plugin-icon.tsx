@@ -78,9 +78,9 @@ export function IconStylePreference({ t }: { t: (key: CopyKey) => string }): JSX
   return h('div', { className: 'dsm-icon-preference' },
     h('div', { className: 'dsm-icon-preference-copy' },
       h('span', { className: 'dsm-icon-preference-title-wrap' },
-        h(HoverCard, { title: t('row.iconStyleLabel'), body: t('row.iconStyleHint') },
+        h(HoverCard, { title: t('row.iconStyleLabel'), body: `${t('row.iconStyleLead')} ${t('row.iconStyleHint')}` },
           h('b', null, t('row.iconStyleLabel'))),
-        h(InfoButton, { title: t('row.iconStyleLabel'), body: t('row.iconStyleHint'), label: t('row.iconStyleLabel') }),
+        h(InfoButton, { title: t('row.iconStyleLabel'), body: `${t('row.iconStyleLead')} ${t('row.iconStyleHint')}`, label: t('row.iconStyleLabel') }),
       )),
     h('div', { className: 'dsm-icon-choices', role: 'radiogroup', 'aria-label': t('row.iconStyleLabel') },
       ...(['original', 'claude'] as const).map(variant => h('button', {

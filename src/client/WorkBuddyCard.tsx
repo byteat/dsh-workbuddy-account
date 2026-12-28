@@ -3435,8 +3435,12 @@ function WorkBuddyCardBody({
         }}
       />
       <span className="dsm-workbuddy-pref-copy">
-        <span className="dsm-workbuddy-pref-label">{t('row.imageToolLabel')}</span>
-        <span className="dsm-workbuddy-pref-hint">{t('row.imageToolHint')}</span>
+        <span className="dsm-workbuddy-pref-label-wrap">
+          <HoverCard title={t('row.imageToolLabel')} body={t('row.imageToolHint')}>
+            <span className="dsm-workbuddy-pref-label">{t('row.imageToolLabel')}</span>
+          </HoverCard>
+          <InfoButton title={t('row.imageToolLabel')} body={t('row.imageToolHint')} label={t('row.imageToolLabel')} />
+        </span>
       </span>
     </label>
   )
@@ -3461,8 +3465,12 @@ function WorkBuddyCardBody({
         }}
       />
       <span className="dsm-workbuddy-pref-copy">
-        <span className="dsm-workbuddy-pref-label">{t('row.videoToolLabel')}</span>
-        <span className="dsm-workbuddy-pref-hint">{t('row.videoToolHint')}</span>
+        <span className="dsm-workbuddy-pref-label-wrap">
+          <HoverCard title={t('row.videoToolLabel')} body={t('row.videoToolHint')}>
+            <span className="dsm-workbuddy-pref-label">{t('row.videoToolLabel')}</span>
+          </HoverCard>
+          <InfoButton title={t('row.videoToolLabel')} body={t('row.videoToolHint')} label={t('row.videoToolLabel')} />
+        </span>
       </span>
     </label>
   )
@@ -3512,8 +3520,12 @@ function WorkBuddyCardBody({
     : (
       <div className="dsm-workbuddy-pref dsm-workbuddy-media">
         <span className="dsm-workbuddy-pref-copy">
-          <span className="dsm-workbuddy-pref-label">{t('row.videoModelLabel')}</span>
-          <span className="dsm-workbuddy-pref-hint">{t('row.videoModelHint')}</span>
+          <span className="dsm-workbuddy-pref-label-wrap">
+            <HoverCard title={t('row.videoModelLabel')} body={t('row.videoModelHint')}>
+              <span className="dsm-workbuddy-pref-label">{t('row.videoModelLabel')}</span>
+            </HoverCard>
+            <InfoButton title={t('row.videoModelLabel')} body={t('row.videoModelHint')} label={t('row.videoModelLabel')} />
+          </span>
           {videoModelTags.map(tag => {
             const group = activeMedia.filter(model => model.tags.includes(tag))
             if (group.length === 0) return null
@@ -3579,8 +3591,12 @@ function WorkBuddyCardBody({
         return (
           <div className="dsm-workbuddy-pref dsm-workbuddy-media">
             <span className="dsm-workbuddy-pref-copy">
-              <span className="dsm-workbuddy-pref-label">{t('row.imageModelLabel')}</span>
-              <span className="dsm-workbuddy-pref-hint">{t('row.imageModelHint')}</span>
+              <span className="dsm-workbuddy-pref-label-wrap">
+                <HoverCard title={t('row.imageModelLabel')} body={t('row.imageModelHint')}>
+                  <span className="dsm-workbuddy-pref-label">{t('row.imageModelLabel')}</span>
+                </HoverCard>
+                <InfoButton title={t('row.imageModelLabel')} body={t('row.imageModelHint')} label={t('row.imageModelLabel')} />
+              </span>
               <label className="dsm-workbuddy-media-row">
                 <select
                   className="dsm-workbuddy-image-model-select"
@@ -3605,7 +3621,12 @@ function WorkBuddyCardBody({
     <div className="dsm-workbuddy-pref dsm-workbuddy-media">
       <span className="dsm-workbuddy-pref-copy">
         <span className="dsm-workbuddy-pref-lead">
-          <span className="dsm-workbuddy-pref-label">{t('row.mediaModelsLabel')}</span>
+          <span className="dsm-workbuddy-pref-label-wrap">
+            <HoverCard title={t('row.mediaModelsLabel')} body={t('row.mediaModelsHint')}>
+              <span className="dsm-workbuddy-pref-label">{t('row.mediaModelsLabel')}</span>
+            </HoverCard>
+            <InfoButton title={t('row.mediaModelsLabel')} body={t('row.mediaModelsHint')} label={t('row.mediaModelsLabel')} />
+          </span>
           {/* Not `dsm-workbuddy-pref-indent`: that class belongs to the credit
               position picker and the suite resolves it with querySelector,
               which must keep landing on the picker. The roster is a block of
@@ -3625,7 +3646,6 @@ function WorkBuddyCardBody({
             {mediaBusy ? t('row.mediaModelsRefreshing') : t('row.mediaModelsRefresh')}
           </button>
         </span>
-        <span className="dsm-workbuddy-pref-hint">{t('row.mediaModelsHint')}</span>
         {mediaError !== undefined
           ? <span className="dsm-workbuddy-media-error">{t('row.mediaModelsError', { message: mediaError })}</span>
           : activeMedia === undefined
@@ -3672,8 +3692,12 @@ function WorkBuddyCardBody({
         }}
       />
       <span className="dsm-workbuddy-pref-copy">
-        <span className="dsm-workbuddy-pref-label">{t('row.cliBridgeLabel')}</span>
-        <span className="dsm-workbuddy-pref-hint">{t('row.cliBridgeHint')}</span>
+        <span className="dsm-workbuddy-pref-label-wrap">
+          <HoverCard title={t('row.cliBridgeLabel')} body={t('row.cliBridgeHint')}>
+            <span className="dsm-workbuddy-pref-label">{t('row.cliBridgeLabel')}</span>
+          </HoverCard>
+          <InfoButton title={t('row.cliBridgeLabel')} body={t('row.cliBridgeHint')} label={t('row.cliBridgeLabel')} />
+        </span>
       </span>
     </label>
   )
@@ -3693,8 +3717,12 @@ function WorkBuddyCardBody({
         }}
       />
       <span className="dsm-workbuddy-pref-copy">
-        <span className="dsm-workbuddy-pref-label">{t('row.webSearchLabel')}</span>
-        <span className="dsm-workbuddy-pref-hint">{t('row.webSearchHint')}</span>
+        <span className="dsm-workbuddy-pref-label-wrap">
+          <HoverCard title={t('row.webSearchLabel')} body={t('row.webSearchHint')}>
+            <span className="dsm-workbuddy-pref-label">{t('row.webSearchLabel')}</span>
+          </HoverCard>
+          <InfoButton title={t('row.webSearchLabel')} body={t('row.webSearchHint')} label={t('row.webSearchLabel')} />
+        </span>
         {webSearchTakeoverFailed() ? (
           <span className="dsm-workbuddy-web-search-error">{t('row.webSearchTakeoverFailed')}</span>
         ) : null}
@@ -3778,8 +3806,12 @@ function WorkBuddyCardBody({
       <div className="dsm-workbuddy-cnbase" title={t('row.cnBaseHint')}>
         <label className="dsm-workbuddy-cnbase-row">
           <span className="dsm-workbuddy-pref-copy">
-            <span className="dsm-workbuddy-pref-label">{t('row.cnBaseLabel')}</span>
-            <span className="dsm-workbuddy-pref-hint">{t('row.cnBaseHint')}</span>
+            <span className="dsm-workbuddy-pref-label-wrap">
+              <HoverCard title={t('row.cnBaseLabel')} body={t('row.cnBaseHint')}>
+                <span className="dsm-workbuddy-pref-label">{t('row.cnBaseLabel')}</span>
+              </HoverCard>
+              <InfoButton title={t('row.cnBaseLabel')} body={t('row.cnBaseHint')} label={t('row.cnBaseLabel')} />
+            </span>
           </span>
           <input
             type="url"
@@ -3843,11 +3875,14 @@ function WorkBuddyCardBody({
    */
   const pollIntervalPreference = (
     <div className="dsm-workbuddy-prefs">
-      <span className="dsm-workbuddy-pref-hint">{t('row.pollIntervalLead')}</span>
       <label className="dsm-workbuddy-pref dsm-workbuddy-upstream-pref" title={t('row.pollIntervalHint')}>
         <span className="dsm-workbuddy-pref-copy">
-          <span className="dsm-workbuddy-pref-label">{t('row.pollIntervalLabel')}</span>
-          <span className="dsm-workbuddy-pref-hint">{t('row.pollIntervalHint')}</span>
+          <span className="dsm-workbuddy-pref-label-wrap">
+            <HoverCard title={t('row.pollIntervalLabel')} body={`${t('row.pollIntervalLead')} ${t('row.pollIntervalHint')}`}>
+              <span className="dsm-workbuddy-pref-label">{t('row.pollIntervalLabel')}</span>
+            </HoverCard>
+            <InfoButton title={t('row.pollIntervalLabel')} body={`${t('row.pollIntervalLead')} ${t('row.pollIntervalHint')}`} label={t('row.pollIntervalLabel')} />
+          </span>
           <select
             className="dsm-workbuddy-credit-position"
             value={String(pollIntervalValue())}
@@ -3876,7 +3911,6 @@ function WorkBuddyCardBody({
        group — so it took the panel's 18px gap as a row rather than as a group,
        and its own single-row spacing came out different from the four above it. */
     <div className="dsm-workbuddy-prefs">
-      <span className="dsm-workbuddy-pref-hint">{t('row.sidebarPanelLead')}</span>
       <label className="dsm-workbuddy-pref" title={t('row.sidebarPanelHint')}>
         <input
           type="checkbox"
@@ -3888,8 +3922,12 @@ function WorkBuddyCardBody({
           }}
         />
         <span className="dsm-workbuddy-pref-copy">
-          <span className="dsm-workbuddy-pref-label">{t('row.sidebarPanelLabel')}</span>
-          <span className="dsm-workbuddy-pref-hint">{t('row.sidebarPanelHint')}</span>
+          <span className="dsm-workbuddy-pref-label-wrap">
+            <HoverCard title={t('row.sidebarPanelLabel')} body={`${t('row.sidebarPanelLead')} ${t('row.sidebarPanelHint')}`}>
+              <span className="dsm-workbuddy-pref-label">{t('row.sidebarPanelLabel')}</span>
+            </HoverCard>
+            <InfoButton title={t('row.sidebarPanelLabel')} body={`${t('row.sidebarPanelLead')} ${t('row.sidebarPanelHint')}`} label={t('row.sidebarPanelLabel')} />
+          </span>
         </span>
       </label>
     </div>
@@ -3988,7 +4026,12 @@ function WorkBuddyCardBody({
             </select>
           </label>
           <label className="dsm-workbuddy-cli-bridge-pick" title={t('row.cliBridgeRegionOrderHint')}>
-            <span className="dsm-workbuddy-pref-label">{t('row.cliBridgeRegionOrderLabel')}</span>
+            <span className="dsm-workbuddy-pref-label-wrap">
+              <HoverCard title={t('row.cliBridgeRegionOrderLabel')} body={t('row.cliBridgePickersHint')}>
+                <span className="dsm-workbuddy-pref-label">{t('row.cliBridgeRegionOrderLabel')}</span>
+              </HoverCard>
+              <InfoButton title={t('row.cliBridgeRegionOrderLabel')} body={t('row.cliBridgePickersHint')} label={t('row.cliBridgeRegionOrderLabel')} />
+            </span>
             <select
               className="dsm-workbuddy-cli-bridge-select"
               value={cliBridgeRegionOrderPinned}
@@ -4004,7 +4047,6 @@ function WorkBuddyCardBody({
             </select>
           </label>
         </span>
-        <span className="dsm-workbuddy-pref-hint">{t('row.cliBridgePickersHint')}</span>
       </span>
     </div>
   )
@@ -4024,7 +4066,6 @@ function WorkBuddyCardBody({
    */
   const upstreamSwitches = (
     <div className="dsm-workbuddy-prefs">
-      <span className="dsm-workbuddy-pref-hint">{t('row.upstreamHint')}</span>
       {([
         ['usageIdentity', 'row.usageIdentityLabel', 'row.usageIdentityHint', usageIdentityValue(), usageIdentityBusy, setUsageIdentityOn],
         ['keepPromptLast', 'row.keepPromptLastLabel', 'row.keepPromptLastHint', keepPromptLastValue(), keepPromptLastBusy, setKeepPromptLastOn],
@@ -4047,8 +4088,12 @@ function WorkBuddyCardBody({
             }}
           />
           <span className="dsm-workbuddy-pref-copy">
-            <span className="dsm-workbuddy-pref-label">{t(labelKey)}</span>
-            <span className="dsm-workbuddy-pref-hint">{t(hintKey)}</span>
+            <span className="dsm-workbuddy-pref-label-wrap">
+              <HoverCard title={t(labelKey)} body={field === 'usageIdentity' ? `${t('row.upstreamHint')} ${t(hintKey)}` : t(hintKey)}>
+                <span className="dsm-workbuddy-pref-label">{t(labelKey)}</span>
+              </HoverCard>
+              <InfoButton title={t(labelKey)} body={field === 'usageIdentity' ? `${t('row.upstreamHint')} ${t(hintKey)}` : t(hintKey)} label={t(labelKey)} />
+            </span>
             {/* `sessionTitle` is the only one with a second value; it is shown
                 rather than edited because the id is already configurable in
                 `sessionTitle.model` and a free-text field here would be a
@@ -4089,7 +4134,6 @@ function WorkBuddyCardBody({
    */
   const channelRejectContinuePreference = (
     <div className="dsm-workbuddy-prefs">
-      <span className="dsm-workbuddy-pref-hint">{t('row.channelRejectHint')}</span>
       <label
         className="dsm-workbuddy-pref dsm-workbuddy-upstream-pref"
         title={t('row.channelRejectContinueHint')}
@@ -4108,8 +4152,12 @@ function WorkBuddyCardBody({
           }}
         />
         <span className="dsm-workbuddy-pref-copy">
-          <span className="dsm-workbuddy-pref-label">{t('row.channelRejectContinueLabel')}</span>
-          <span className="dsm-workbuddy-pref-hint">{t('row.channelRejectContinueHint')}</span>
+          <span className="dsm-workbuddy-pref-label-wrap">
+            <HoverCard title={t('row.channelRejectContinueLabel')} body={`${t('row.channelRejectHint')} ${t('row.channelRejectContinueHint')}`}>
+              <span className="dsm-workbuddy-pref-label">{t('row.channelRejectContinueLabel')}</span>
+            </HoverCard>
+            <InfoButton title={t('row.channelRejectContinueLabel')} body={`${t('row.channelRejectHint')} ${t('row.channelRejectContinueHint')}`} label={t('row.channelRejectContinueLabel')} />
+          </span>
           {channelRejectContinueValue().enabled
             ? (
               <span className="dsm-workbuddy-pref-hint">
@@ -4134,7 +4182,6 @@ function WorkBuddyCardBody({
    */
   const dropAllThinkingPreference = (
     <div className="dsm-workbuddy-prefs">
-      <span className="dsm-workbuddy-pref-hint">{t('row.dropAllThinkingLead')}</span>
       <label
         className="dsm-workbuddy-pref dsm-workbuddy-upstream-pref"
         title={t('row.dropAllThinkingHint')}
@@ -4152,8 +4199,12 @@ function WorkBuddyCardBody({
           }}
         />
         <span className="dsm-workbuddy-pref-copy">
-          <span className="dsm-workbuddy-pref-label">{t('row.dropAllThinkingLabel')}</span>
-          <span className="dsm-workbuddy-pref-hint">{t('row.dropAllThinkingHint')}</span>
+          <span className="dsm-workbuddy-pref-label-wrap">
+            <HoverCard title={t('row.dropAllThinkingLabel')} body={`${t('row.dropAllThinkingLead')} ${t('row.dropAllThinkingHint')} ${t('row.modelToolsHint')}`}>
+              <span className="dsm-workbuddy-pref-label">{t('row.dropAllThinkingLabel')}</span>
+            </HoverCard>
+            <InfoButton title={t('row.dropAllThinkingLabel')} body={`${t('row.dropAllThinkingLead')} ${t('row.dropAllThinkingHint')} ${t('row.modelToolsHint')}`} label={t('row.dropAllThinkingLabel')} />
+          </span>
         </span>
       </label>
     </div>
@@ -4168,7 +4219,6 @@ function WorkBuddyCardBody({
           each states the ONE thing a user needs before touching the controls
           under it (what these change / that they need a reload / that this one
           spends a request). */}
-      <span className="dsm-workbuddy-pref-hint">{t('row.modelToolsHint')}</span>
       {cliBridgePreference}
       {webSearchPreference}
       {/* The picker row is a property of the switch above it, like the seat
@@ -4207,10 +4257,21 @@ function WorkBuddyCardBody({
           }}
         />
         <span className="dsm-workbuddy-pref-copy">
-          <span className="dsm-workbuddy-pref-label">
-            {activeRegion === 'cn' ? t('row.showCreditsCn') : t('row.showCreditsGlobal')}
+          <span className="dsm-workbuddy-pref-label-wrap">
+            <HoverCard
+              title={activeRegion === 'cn' ? t('row.showCreditsCn') : t('row.showCreditsGlobal')}
+              body={t('row.showCreditsHintInline')}
+            >
+              <span className="dsm-workbuddy-pref-label">
+                {activeRegion === 'cn' ? t('row.showCreditsCn') : t('row.showCreditsGlobal')}
+              </span>
+            </HoverCard>
+            <InfoButton
+              title={activeRegion === 'cn' ? t('row.showCreditsCn') : t('row.showCreditsGlobal')}
+              body={t('row.showCreditsHintInline')}
+              label={activeRegion === 'cn' ? t('row.showCreditsCn') : t('row.showCreditsGlobal')}
+            />
           </span>
-          <span className="dsm-workbuddy-pref-hint">{t('row.showCreditsHintInline')}</span>
         </span>
       </label>
       <label
@@ -4232,8 +4293,12 @@ function WorkBuddyCardBody({
           }}
         />
         <span className="dsm-workbuddy-pref-copy">
-          <span className="dsm-workbuddy-pref-label">{t('row.showNewModels')}</span>
-          <span className="dsm-workbuddy-pref-hint">{t('row.showNewModelsHintInline')}</span>
+          <span className="dsm-workbuddy-pref-label-wrap">
+            <HoverCard title={t('row.showNewModels')} body={t('row.showNewModelsHintInline')}>
+              <span className="dsm-workbuddy-pref-label">{t('row.showNewModels')}</span>
+            </HoverCard>
+            <InfoButton title={t('row.showNewModels')} body={t('row.showNewModelsHintInline')} label={t('row.showNewModels')} />
+          </span>
         </span>
       </label>
       {/* Indented to the checkbox's LABEL (15px box + 10px row gap), not to the
@@ -4245,11 +4310,16 @@ function WorkBuddyCardBody({
       >
         <span className="dsm-workbuddy-pref-copy">
           <span className="dsm-workbuddy-pref-lead">
-            <span className="dsm-workbuddy-pref-label">{t('row.creditPositionLabel')}</span>
+            <span className="dsm-workbuddy-pref-label-wrap">
+              <HoverCard title={t('row.creditPositionLabel')} body={`${t('row.creditPositionHint')} ${t('row.creditPositionHintInline')}`}>
+                <span className="dsm-workbuddy-pref-label">{t('row.creditPositionLabel')}</span>
+              </HoverCard>
+              <InfoButton title={t('row.creditPositionLabel')} body={`${t('row.creditPositionHint')} ${t('row.creditPositionHintInline')}`} label={t('row.creditPositionLabel')} />
+            </span>
             {creditPositionPicker}
           </span>
           <span className="dsm-workbuddy-pref-hint">
-            {activeRegionOn ? creditPositionCaption : creditPositionDisabledCaption}
+            {activeRegionOn ? null : creditPositionDisabledCaption}
           </span>
         </span>
       </label>
@@ -4704,7 +4774,6 @@ function WorkBuddyCardBody({
                   {sidebarPanelPreference}
                   {pollIntervalPreference}
                   <div className="dsm-workbuddy-prefs">
-                    <span className="dsm-workbuddy-pref-hint">{t('row.iconStyleLead')}</span>
                     <IconStylePreference t={t} />
                   </div>
                 </div>
@@ -5405,8 +5474,12 @@ function WorkBuddyCardBody({
                           }}
                         />
                         <span className="dsm-workbuddy-pref-copy">
-                          <span className="dsm-workbuddy-pref-label">{t('row.creditLedgerLabel')}</span>
-                          <span className="dsm-workbuddy-pref-hint">{t('row.creditLedgerHint')}</span>
+                          <span className="dsm-workbuddy-pref-label-wrap">
+                            <HoverCard title={t('row.creditLedgerLabel')} body={t('row.creditLedgerHint')}>
+                              <span className="dsm-workbuddy-pref-label">{t('row.creditLedgerLabel')}</span>
+                            </HoverCard>
+                            <InfoButton title={t('row.creditLedgerLabel')} body={t('row.creditLedgerHint')} label={t('row.creditLedgerLabel')} />
+                          </span>
                         </span>
                       </label>
                       <WorkBuddyLedgerPanel

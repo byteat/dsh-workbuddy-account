@@ -117,7 +117,14 @@ describe('the channel-gate auto-continue switch', () => {
     // I was not looking", and neither is inferable from the control itself. The
     // harness translator returns keys, so the COPY is read from the dictionary.
     const { m } = await render({})
-    expect(m.container.textContent).toContain(t('row.channelRejectContinueHint'))
+    expect(m.container.textContent).not.toContain(t('row.channelRejectContinueHint'))
+    const popups: string[] = []
+    for (const btn of Array.from(m.container.querySelectorAll<HTMLElement>('.dswba-info-btn'))) {
+      await m.click(btn)
+      popups.push(m.container.querySelector('.dswba-info-card')?.textContent ?? '')
+      await m.click(btn)
+    }
+    expect(popups.join('|')).toContain(t('row.channelRejectContinueHint'))
     expect(en['row.channelRejectContinueHint']).toContain('CONSECUTIVE')
     expect(en['row.channelRejectContinueHint']).toContain('spends a real request')
     expect(zh['row.channelRejectContinueHint']).toContain('连续')

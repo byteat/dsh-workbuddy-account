@@ -1851,6 +1851,7 @@ export const WORKBUDDY_CARD_CSS = `
 .dswba-unified-settings-card-title-wrap{display:inline-flex;align-items:center;gap:0;min-width:0}
 .dsm-icon-preference-title-wrap{display:inline-flex;align-items:center;gap:0;min-width:0}
 .dsm-workbuddy-sdk-master-title,.dsm-workbuddy-device-field-label-wrap,.dsm-workbuddy-transfer-title-wrap,.dsm-workbuddy-device-title-wrap,.dsm-workbuddy-device-p3-label-wrap,.dsm-workbuddy-composer-panel-new-label-wrap,.dsm-workbuddy-diag-label-wrap{display:inline-flex;align-items:center;gap:0;min-width:0}
+.dsm-workbuddy-pref-label-wrap{display:inline-flex;align-items:center;gap:0;min-width:0}
 .dsm-workbuddy-sdk-master{margin-bottom:6px}
 .dsm-workbuddy-diag{margin-bottom:6px}
 .dswba-unified-card-row-title-hint{cursor:help}

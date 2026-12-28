@@ -147,7 +147,14 @@ describe('the upstream-identity switches', () => {
     // All four are sampled when the plugin mounts into the shim. Without this
     // line a user flips a switch, sees nothing, and concludes it is broken.
     const { m } = await render({})
-    expect(m.container.textContent).toContain(t('row.upstreamHint'))
+    expect(m.container.textContent).not.toContain(t('row.upstreamHint'))
+    const popups: string[] = []
+    for (const btn of Array.from(m.container.querySelectorAll<HTMLElement>('.dswba-info-btn'))) {
+      await m.click(btn)
+      popups.push(m.container.querySelector('.dswba-info-card')?.textContent ?? '')
+      await m.click(btn)
+    }
+    expect(popups.join('|')).toContain(t('row.upstreamHint'))
   })
 })
 

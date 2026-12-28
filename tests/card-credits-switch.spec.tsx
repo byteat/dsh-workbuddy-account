@@ -389,10 +389,17 @@ describe('the readout renders as preference lines, not as the pool heading\'s ex
     // block the way the reference card's preferences do. A 「积分」 heading one
     // line under the tab hint would name the same thing twice.
     const m = await renderPool(usageWithPool('cn'), { regions: { cn: {} } })
-    const hints = Array.from(m.container.querySelectorAll('.dsm-workbuddy-pref-hint'))
-      .map(node => node.textContent)
-    expect(hints).toContain('row.showCreditsHintInline')
-    expect(hints).toContain('row.creditPositionHintInline')
+    // Descriptions now live in the title hover / ⓘ popups, not body prose.
+    expect(m.container.textContent).not.toContain('row.showCreditsHintInline')
+    expect(m.container.textContent).not.toContain('row.creditPositionHintInline')
+    const popups: string[] = []
+    for (const btn of Array.from(m.container.querySelectorAll<HTMLElement>('.dswba-info-btn'))) {
+      await m.click(btn)
+      popups.push(m.container.querySelector('.dswba-info-card')?.textContent ?? '')
+      await m.click(btn)
+    }
+    expect(popups.join('|')).toContain('row.showCreditsHintInline')
+    expect(popups.join('|')).toContain('row.creditPositionHintInline')
     expect(m.container.querySelector('.dsm-workbuddy-prefs h3')).toBeNull()
   })
 

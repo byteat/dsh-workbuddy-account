@@ -121,7 +121,14 @@ describe('生图模型选择器（issue #241）', () => {
     // 把那条 hint 画出来」——提示整个丢掉时，用户只看到一个孤零零的下拉框。
     const m = await render()
     expect(m.text()).toContain('row.imageModelLabel')
-    expect(m.text()).toContain('row.imageModelHint')
+    expect(m.text()).not.toContain('row.imageModelHint')
+    const popups: string[] = []
+    for (const btn of Array.from(m.container.querySelectorAll<HTMLElement>('.dswba-info-btn'))) {
+      await m.click(btn)
+      popups.push(m.container.querySelector('.dswba-info-card')?.textContent ?? '')
+      await m.click(btn)
+    }
+    expect(popups.join('|')).toContain('row.imageModelHint')
   })
 
   it('宿主已经存了 v3.0 时就显示 v3.0', async () => {
