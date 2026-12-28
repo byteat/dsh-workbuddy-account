@@ -93,6 +93,6 @@ export function IconStylePreference({ t }: { t: (key: CopyKey) => string }): JSX
           try { setIconStyle(next); setError(false); (event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>('[role=radio]')[next === 'original' ? 0 : 1])?.focus() } catch { setError(true) }
         },
         onClick: () => { try { setIconStyle(variant); setError(false) } catch { setError(true) } },
-      }, h(PluginIcon, { variant, size: 20 }), t(variant === 'claude' ? 'row.iconStyleClaude' : 'row.iconStyleOriginal')))),
+      }, h('span', { className: 'dsm-icon-choice-icon' }, h(PluginIcon, { variant, size: 20 })), t(variant === 'claude' ? 'row.iconStyleClaude' : 'row.iconStyleOriginal')))),
     error ? h('p', { role: 'alert', className: 'dsm-icon-save-error' }, t('row.iconStyleSaveFailed')) : null)
 }

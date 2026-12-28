@@ -77,9 +77,14 @@ describe('plugin icon preference', () => {
     expect(WORKBUDDY_CARD_CSS).toContain('box-shadow:inset 0 0 0 1px var(--dswba-brand)')
     expect(WORKBUDDY_CARD_CSS).toContain('content:"✓"')
     expect(WORKBUDDY_CARD_CSS).toContain('padding-right:22px')
+    expect(WORKBUDDY_CARD_CSS).toContain('.dsm-icon-choice-icon{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px')
+    expect(WORKBUDDY_CARD_CSS).toContain('button[aria-checked="true"] .dsm-icon-choice-icon{')
+    expect(WORKBUDDY_CARD_CSS).toContain('button:not([aria-checked="true"]){opacity:.65}')
     const element = await mount()
     expect(radio(element, 'claude').getAttribute('aria-checked')).toBe('true')
     expect(radio(element, 'original').getAttribute('aria-checked')).toBe('false')
+    expect(radio(element, 'claude').querySelector('.dsm-icon-choice-icon')).not.toBeNull()
+    expect(radio(element, 'original').querySelector('.dsm-icon-choice-icon')).not.toBeNull()
   })
 
   it('keeps the previous choice and reports a browser storage refusal', async () => {

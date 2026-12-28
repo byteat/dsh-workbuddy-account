@@ -22,6 +22,7 @@ export const WORKBUDDY_CARD_CSS = `
 .dsm-icon-choices{display:flex;flex-wrap:wrap;gap:6px}
 .dsm-icon-choices>button{appearance:none;display:inline-flex;align-items:center;gap:8px;font:inherit;font-size:12px;line-height:20px;color:inherit;background:transparent;border:1px solid var(--dsw-alias-border-l2,#777);border-radius:8px;padding:7px 10px;cursor:pointer}
 .dsm-icon-choices>button[aria-checked="true"]{border-color:var(--dsw-alias-brand-primary,#cf795b);background:var(--dsw-alias-bg-layer-2,#25262b)}
+.dsm-icon-choice-icon{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;flex:none;box-sizing:border-box;border-radius:6px}
 .dsm-icon-choices>button:focus-visible{outline:2px solid var(--dsw-alias-brand-primary,#cf795b);outline-offset:2px}
 .dsm-icon-save-error{flex-basis:100%;margin:0;color:var(--dsw-alias-state-error-primary,#c33);font-size:12px}
 
@@ -2193,6 +2194,10 @@ export const WORKBUDDY_CARD_CSS = `
 :is(.dswba-unified-workbuddy, .dswba-unified-settings-shell) .dswba-unified-settings-card .dsm-icon-choices button[aria-checked="true"]::after{
   content:"✓";position:absolute;right:7px;top:50%;transform:translateY(-50%);
   font-size:11px;line-height:1;color:var(--dswba-brand);
+}
+:is(.dswba-unified-workbuddy, .dswba-unified-settings-shell) .dswba-unified-settings-card .dsm-icon-choices button:not([aria-checked="true"]){opacity:.65}
+:is(.dswba-unified-workbuddy, .dswba-unified-settings-shell) .dswba-unified-settings-card .dsm-icon-choices button[aria-checked="true"] .dsm-icon-choice-icon{
+  background:var(--dswba-brand);color:#FFFFFF;padding:2px;box-shadow:0 0 0 2px rgba(47,124,246,.2);
 }
 `
 /**
