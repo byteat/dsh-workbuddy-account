@@ -1,11 +1,11 @@
-# 只读提示指向网页登录入口 / Point read-only hints to the web sign-in entry
+# 跳过原因如实显示 / Show the actual reason for skipped probes
 
 ## 中文
 
-- 「网页登录」即插件 OAuth 登录：通过浏览器授权把账号保存到插件金库。先切换国内版 / 国际版区域 tab，再分别点「网页登录」为两区添加账号；单入口随当前区域切换，不新增第二个登录按钮。
-- 桌面/导入凭据只读相关的跳过与空批次提示改为明确指向「网页登录」并说明先切对应区域 tab，不再出现悬空的「改用插件 OAuth」；「网页登录」按钮增加悬停说明，中英文案同步。
+- 修复「已跳过」一律套用桌面/导入只读长提示的问题：活动记录与模型行现按 Host 返回的 `result.message` 分流——国内池冷却守卫显示「国内池冷却或等待对话恢复，已跳过本次测试。」；桌面/导入只读凭据显示指向「网页登录」的本地化指引；无具体消息时显示中性「已跳过」。
+- 流式与整批两种测试返回、活动记录与模型行口径一致，不再把英文只读原文或只读指引拼到冷却跳过上；删除旧账号、重新网页登录后的新跳过记录如实反映原因（历史累积日志不随删号清除）。
 
 ## English
 
-- "Sign in on the web" IS the plugin OAuth sign-in: it authorizes in the browser and saves the account to the plugin vault. Switch between the Domestic / International region tabs and click "Sign in on the web" on each to add accounts for both regions; the single entry follows the active region, with no second sign-in button.
-- Skip and empty-batch hints about read-only desktop/import credentials now point explicitly to "Sign in on the web" and tell the user to switch to the matching region tab first, removing the dangling "use plugin OAuth" wording; the button gains a hover explanation, with zh/en copy in sync.
+- Fix skipped probes always showing the desktop/import read-only guidance: the activity log and model rows now follow the Host's `result.message` — the domestic cooldown guard shows its own reason, read-only desktop/import credentials show the localized "Sign in on the web" guidance, and an unspecified skip shows a neutral "Skipped".
+- Both streamed and whole-batch test answers use the same wording in the activity log and model rows; raw English read-only text is never appended to a cooldown skip. New skip entries after deleting an old account and signing in again report their actual reason (accumulated history logs are not cleared by account removal).

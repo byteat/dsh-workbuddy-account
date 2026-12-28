@@ -108,5 +108,6 @@
 "tests/two-region-top-actions.spec.tsx",
 "tests/batch-refresh-await.spec.tsx",
 "tests/nine-fixes.spec.tsx",
-"tests/oauth-entry-copy.spec.tsx"
+"tests/oauth-entry-copy.spec.tsx",
+"tests/skipped-reason.spec.tsx"
   ]}

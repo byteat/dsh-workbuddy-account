@@ -549,7 +549,7 @@ export async function runPoolBatch(input: PoolBatchRun): Promise<void> {
       }
       logRow(row, t('row.poolLogTestRow', {
         accountName: labelForRow(row.accountId, row.accountName),
-        outcome: outcomeText(t, outcome),
+        outcome: outcomeText(t, outcome, row?.result?.message),
       }), outcomeOk(outcome) ? 'ok' : 'warn')
     }
     try {
@@ -1392,7 +1392,7 @@ export function AccountPool(props: AccountPoolProps): ReturnType<typeof h> | nul
       } else {
         appendLog(t('row.poolLogTestRow', {
           accountName: labelForRow(accountId, row.accountName),
-          outcome: outcomeText(t, outcome),
+          outcome: outcomeText(t, outcome, row.result?.message),
         }), outcomeOk(outcome) ? 'ok' : 'warn')
       }
       // Keep the row's busy veil up until the usage snapshot that carries this

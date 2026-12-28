@@ -87,7 +87,23 @@ export function outcomeMarkText(t: Translate, outcome: WorkBuddyWebProbeOutcome)
 }
 
 /** A short, localizable label for one probe outcome. */
-export function outcomeText(t: Translate, outcome: WorkBuddyWebProbeOutcome): string {
+/**
+ * A skipped probe has several distinct causes — read-only desktop/import
+ * credentials, the domestic cooldown guard, or an unspecific skip. The old
+ * client rendered `row.probeSkipped` (the read-only + web sign-in guidance)
+ * for ALL of them, so a plugin OAuth account skipped by the CN cooldown was
+ * told it was a read-only desktop credential and to go sign in again.
+ * Preserve the Host's specific reason whenever it is available.
+ */
+export function skippedTextOf(t: Translate, message?: string): string {
+  const trimmed = (message ?? '').trim()
+  if (trimmed === '') return t('row.probeSkippedGeneric')
+  if (/国内池冷却或等待对话恢复/.test(trimmed)) return t('row.probeSkippedCooldown')
+  if (/desktop\/import credential is read-only/i.test(trimmed)) return t('row.probeSkipped')
+  return trimmed
+}
+
+export function outcomeText(t: Translate, outcome: WorkBuddyWebProbeOutcome, message?: string): string {
   switch (outcome) {
     case 'ok': return t('row.probeOk')
     case 'rate-limited': return t('row.poolExcludedRateLimited')
@@ -105,7 +121,7 @@ export function outcomeText(t: Translate, outcome: WorkBuddyWebProbeOutcome): st
     case 'channel-rejected': return t('row.probeChannelRejected')
     case 'not-found': return t('row.probeNotFound')
     case 'unavailable': return t('row.probeUnavailable')
-    case 'skipped': return t('row.probeSkipped')
+    case 'skipped': return skippedTextOf(t, message)
     default: return t('row.probeFailed')
   }
 }

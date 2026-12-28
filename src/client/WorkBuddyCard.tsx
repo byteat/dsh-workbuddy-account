@@ -110,7 +110,7 @@ import { busyIcon } from './busy-icon.tsx'
 import { promoBadgeColor, promoBadgeLabel, promoBadgeTooltip, uiLanguage } from './promo-badge.ts'
 import { inlineProbeReason } from './probe-reason.ts'
 import { remainingText } from './remaining.ts'
-import { availabilityLine, formatShortClock } from './account-state.ts'
+import { availabilityLine, formatShortClock, skippedTextOf } from './account-state.ts'
 import { IconStylePreference, PluginIcon } from './plugin-icon.tsx'
 import { updateStickyTabs } from './series-layout.ts'
 import { WORKBUDDY_CARD_CSS } from './styles.ts'
@@ -673,11 +673,8 @@ export function probeResultView(
     // button does not imply the user's whole account is unusable or that they
     // must re-login in the WorkBuddy app just to run a diagnostic.
     case 'skipped': {
-      const fallback = t('row.probeSkipped')
       return {
-        text: result.message === undefined || result.message === ''
-          ? fallback
-          : `${fallback} · ${result.message}`,
+        text: skippedTextOf(t, result.message),
         tone: 'warn',
       }
     }
