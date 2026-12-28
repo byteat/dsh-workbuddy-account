@@ -18,6 +18,7 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { HoverCard, InfoButton } from './HoverCard.tsx'
 import type { ReactElement, ReactNode } from 'react'
 import { fetchDeviceSdk, refreshDeviceSdk, revealDeviceSdk, setDeviceSdkEnabled } from './device-sdk.ts'
 import type { DeviceSdkReport } from './device-sdk.ts'
@@ -253,18 +254,21 @@ export function DeviceSdkPanel(props: DeviceSdkPanelProps): ReactElement | null 
           意义。关掉时下面的诊断块仍然渲染（它要如实回答 disabled），但拿值/复制/重取
           那几个动作会自然失效（没有 token）。 */}
       <div className="dsm-workbuddy-sdk-master">
-        <label className="dsm-workbuddy-sdk-switch">
-          <input
-            type="checkbox"
-            checked={sdkMasterEnabled ?? true}
-            disabled={savingMaster || sdkMasterEnabled === undefined}
-            onChange={event => { void saveMaster(event.target.checked) }}
-          />
-          <span>{t('sdk.masterLabel')}</span>
-        </label>
-        <p className="dsm-workbuddy-hint">{t('sdk.masterHint')}</p>
+        <span className="dsm-workbuddy-sdk-master-title">
+          <HoverCard title={t('sdk.masterLabel')} body={`${t('sdk.masterHint')} ${t('sdk.hint')}`}>
+            <label className="dsm-workbuddy-sdk-switch">
+              <input
+                type="checkbox"
+                checked={sdkMasterEnabled ?? true}
+                disabled={savingMaster || sdkMasterEnabled === undefined}
+                onChange={event => { void saveMaster(event.target.checked) }}
+              />
+              <span>{t('sdk.masterLabel')}</span>
+            </label>
+          </HoverCard>
+          <InfoButton title={t('sdk.masterLabel')} body={`${t('sdk.masterHint')} ${t('sdk.hint')}`} label={t('sdk.masterLabel')} />
+        </span>
       </div>
-      <p className="dsm-workbuddy-panel-note">{t('sdk.hint')}</p>
       <div className="dsm-workbuddy-diag">
         <Row label={t('sdk.state')}>
           <span className={`dsm-workbuddy-sdk-dot${stateOk ? ' dsm-workbuddy-sdk-dot-ok' : ''}`} aria-hidden="true" />
@@ -340,7 +344,12 @@ export function DeviceSdkPanel(props: DeviceSdkPanelProps): ReactElement | null 
         ? null
         : <>
             <div className="dsm-workbuddy-device-field">
-              <span className="dsm-workbuddy-device-field-label">{t('sdk.dirLabel')}</span>
+              <span className="dsm-workbuddy-device-field-label-wrap">
+                <HoverCard title={t('sdk.dirLabel')} body={t('sdk.dirHint')}>
+                  <span className="dsm-workbuddy-device-field-label">{t('sdk.dirLabel')}</span>
+                </HoverCard>
+                <InfoButton title={t('sdk.dirLabel')} body={t('sdk.dirHint')} label={t('sdk.dirLabel')} />
+              </span>
               <div className="dsm-workbuddy-sdk-dir-row">
                 <input
                   type="text"
@@ -372,23 +381,24 @@ export function DeviceSdkPanel(props: DeviceSdkPanelProps): ReactElement | null 
                 )}
               </div>
             </div>
-            <p className="dsm-workbuddy-hint">
-              {savedNote ? `${t('sdk.dirSaved')} ` : ''}
-              {t('sdk.dirHint')}
-            </p>
+            {savedNote ? <p className="dsm-workbuddy-hint">{t('sdk.dirSaved')}</p> : null}
 
             <div className="dsm-workbuddy-device-random-row">
-              <label className="dsm-workbuddy-sdk-switch">
-                <input
-                  type="checkbox"
-                  checked={fallback ?? true}
-                  disabled={savingFallback || fallback === undefined}
-                  onChange={event => { void saveFallback(event.target.checked) }}
-                />
-                <span>{t('sdk.fallbackLabel')}</span>
-              </label>
+              <span className="dsm-workbuddy-sdk-master-title">
+                <HoverCard title={t('sdk.fallbackLabel')} body={t('sdk.fallbackHint')}>
+                  <label className="dsm-workbuddy-sdk-switch">
+                    <input
+                      type="checkbox"
+                      checked={fallback ?? true}
+                      disabled={savingFallback || fallback === undefined}
+                      onChange={event => { void saveFallback(event.target.checked) }}
+                    />
+                    <span>{t('sdk.fallbackLabel')}</span>
+                  </label>
+                </HoverCard>
+                <InfoButton title={t('sdk.fallbackLabel')} body={t('sdk.fallbackHint')} label={t('sdk.fallbackLabel')} />
+              </span>
             </div>
-            <p className="dsm-workbuddy-hint">{t('sdk.fallbackHint')}</p>
           </>}
       {error === undefined ? null : <p className="dsm-workbuddy-device-error">{error}</p>}
     </>

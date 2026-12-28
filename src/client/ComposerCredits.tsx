@@ -63,6 +63,7 @@ import type { WorkBuddyWebAccountCredit, WorkBuddyWebModel, WorkBuddyWebRegion, 
 import type { WorkBuddySettingsKey } from './locales.ts'
 import type { WorkBuddyCardInjected } from './WorkBuddyCard.tsx'
 import { accountDisplayLabel, accountDisplayLabels } from './account-labels.ts'
+import { HoverCard, InfoButton } from './HoverCard.tsx'
 
 /**
  * Inject the readout's styles into the document head, once, on module load.
@@ -1230,10 +1231,14 @@ export function ComposerCredits(props: ComposerCreditsProps) {
                               ? 'dsm-workbuddy-composer-panel-new-row dsm-workbuddy-composer-panel-new-row-revealed'
                               : 'dsm-workbuddy-composer-panel-new-row'}
                           >
-                            <span className="dsm-workbuddy-composer-panel-new-label">{t('composer.newModelsRow')}</span>
+                            <span className="dsm-workbuddy-composer-panel-new-label-wrap">
+                              <HoverCard title={t('composer.newModelsRow')} body={t('composer.newModelsNote')}>
+                                <span className="dsm-workbuddy-composer-panel-new-label">{t('composer.newModelsRow')}</span>
+                              </HoverCard>
+                              <InfoButton title={t('composer.newModelsRow')} body={t('composer.newModelsNote')} label={t('composer.newModelsRow')} />
+                            </span>
                             <span className="dsm-workbuddy-composer-panel-new-list">{newModelNames.join(t('composer.newModelsSep'))}</span>
                           </p>
-                          <p className="dsm-workbuddy-composer-panel-note">{t('composer.newModelsNote')}</p>
                         </>
                       )}
                   {rosterSeenNote === undefined ? null : <p className="dsm-workbuddy-composer-panel-note">{rosterSeenNote}</p>}

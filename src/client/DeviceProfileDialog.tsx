@@ -24,6 +24,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { ReactElement } from 'react'
 import { isDeviceId, randomDeviceId } from './device-profile.ts'
+import { HoverCard, InfoButton } from './HoverCard.tsx'
 import type { Translate } from './searched-paths.ts'
 
 export interface DeviceProfileDialogProps {
@@ -132,8 +133,12 @@ export function DeviceProfileDialog(props: DeviceProfileDialogProps): ReactEleme
         aria-modal="true"
         aria-label={t('row.deviceDialogTitle', { accountName })}
       >
-        <h4 className="dsm-workbuddy-device-title">{t('row.deviceDialogTitle', { accountName })}</h4>
-        <p className="dsm-workbuddy-hint">{t('row.deviceDialogIntro')}</p>
+        <span className="dsm-workbuddy-device-title-wrap">
+          <HoverCard title={t('row.deviceDialogTitle', { accountName })} body={t('row.deviceDialogIntro')}>
+            <h4 className="dsm-workbuddy-device-title">{t('row.deviceDialogTitle', { accountName })}</h4>
+          </HoverCard>
+          <InfoButton title={t('row.deviceDialogTitle', { accountName })} body={t('row.deviceDialogIntro')} label={t('row.deviceDialogTitle', { accountName })} />
+        </span>
         {field('row.deviceMachineLabel', machineId, setMachineId, machineInvalid, derived?.machineId, firstField)}
         {field('row.deviceSessionLabel', sessionId, setSessionId, sessionInvalid, derived?.sessionId)}
         {/* 派生值整块缺席时只说一次：两行一模一样的"不可用"读起来像两个问题。 */}
@@ -141,23 +146,29 @@ export function DeviceProfileDialog(props: DeviceProfileDialogProps): ReactEleme
           ? null
           : <p className="dsm-workbuddy-device-derived-missing">{t(derivedNote)}</p>}
         <div className="dsm-workbuddy-device-random-row">
-          <button
-            type="button"
-            className="dsm-btn dsm-btn-outline"
-            // 一次填两个：它们描述的是同一台"设备"，只随机一半会让这个账号看起来
-            // 像两台机器拼出来的。
-            onClick={() => {
-              setMachineId(randomDeviceId())
-              setSessionId(randomDeviceId())
-            }}
-          >
-            {t('row.deviceRandom')}
-          </button>
-          <span className="dsm-workbuddy-hint">{t('row.deviceRandomHint')}</span>
+          <HoverCard title={t('row.deviceRandom')} body={t('row.deviceRandomHint')}>
+            <button
+              type="button"
+              className="dsm-btn dsm-btn-outline"
+              // 一次填两个：它们描述的是同一台"设备"，只随机一半会让这个账号看起来
+              // 像两台机器拼出来的。
+              onClick={() => {
+                setMachineId(randomDeviceId())
+                setSessionId(randomDeviceId())
+              }}
+            >
+              {t('row.deviceRandom')}
+            </button>
+          </HoverCard>
+          <InfoButton title={t('row.deviceRandom')} body={t('row.deviceRandomHint')} label={t('row.deviceRandom')} />
         </div>
         <div className="dsm-workbuddy-device-p3">
-          <span className="dsm-workbuddy-device-p3-label">{t('row.deviceDialogP3')}</span>
-          <span className="dsm-workbuddy-hint">{t('row.deviceDialogP3Hint')}</span>
+          <span className="dsm-workbuddy-device-p3-label-wrap">
+            <HoverCard title={t('row.deviceDialogP3')} body={t('row.deviceDialogP3Hint')}>
+              <span className="dsm-workbuddy-device-p3-label">{t('row.deviceDialogP3')}</span>
+            </HoverCard>
+            <InfoButton title={t('row.deviceDialogP3')} body={t('row.deviceDialogP3Hint')} label={t('row.deviceDialogP3')} />
+          </span>
         </div>
         {error === undefined ? null : <p className="dsm-workbuddy-device-error">{error}</p>}
         <div className="dsm-workbuddy-device-dialog-actions">

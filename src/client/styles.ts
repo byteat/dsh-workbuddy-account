@@ -1850,6 +1850,9 @@ export const WORKBUDDY_CARD_CSS = `
 .dswba-unified-card-row-title-wrap{display:inline-flex;align-items:center;gap:0;min-width:0}
 .dswba-unified-settings-card-title-wrap{display:inline-flex;align-items:center;gap:0;min-width:0}
 .dsm-icon-preference-title-wrap{display:inline-flex;align-items:center;gap:0;min-width:0}
+.dsm-workbuddy-sdk-master-title,.dsm-workbuddy-device-field-label-wrap,.dsm-workbuddy-transfer-title-wrap,.dsm-workbuddy-device-title-wrap,.dsm-workbuddy-device-p3-label-wrap,.dsm-workbuddy-composer-panel-new-label-wrap,.dsm-workbuddy-diag-label-wrap{display:inline-flex;align-items:center;gap:0;min-width:0}
+.dsm-workbuddy-sdk-master{margin-bottom:6px}
+.dsm-workbuddy-diag{margin-bottom:6px}
 .dswba-unified-card-row-title-hint{cursor:help}
 .dswba-unified-card-row-hint{font-size:12px;color:var(--dswba-sub);line-height:1.45;margin-top:2px}
 .dswba-unified-general-controls{display:flex;gap:8px;flex-wrap:wrap;align-items:center;min-width:0}
@@ -2474,6 +2477,7 @@ export const WORKBUDDY_COMPOSER_CSS = `
    not a notification, and the credits table above is the thing to read first. */
 .dsm-workbuddy-composer-panel-new-row-revealed{outline:none;border-radius:4px;background:var(--dsw-alias-interactive-bg-hover,rgba(127,127,127,.14))}
 .dsm-workbuddy-composer-panel-new-label{color:var(--dsw-alias-label-tertiary,GrayText)}
+.dsm-workbuddy-composer-panel-new-label-wrap{display:inline-flex;align-items:center;gap:0;min-width:0}
 .dsm-workbuddy-composer-panel-new-list{color:var(--dsw-alias-label-secondary,#444);overflow-wrap:anywhere}
 /* One class for BOTH footnotes: the definition of "new", and the version note
    when the on-disk history was written by a newer build. They are the same

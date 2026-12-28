@@ -4863,7 +4863,12 @@ function WorkBuddyCardBody({
                             />
                             <span className="sw-track" />
                           </label>
-                          <b className="dsm-workbuddy-pool-modebar-label">{t('row.multiplierRefreshLabel')}</b>
+                          <span className="dsm-workbuddy-pool-label-inline">
+                            <HoverCard title={t('row.multiplierRefreshLabel')} body={t('row.multiplierRefreshNote')}>
+                              <b className="dsm-workbuddy-pool-modebar-label">{t('row.multiplierRefreshLabel')}</b>
+                            </HoverCard>
+                            <InfoButton title={t('row.multiplierRefreshLabel')} body={t('row.multiplierRefreshNote')} label={t('row.multiplierRefreshLabel')} />
+                          </span>
                           {autoRefreshMultipliers
                             ? (
                                 <label className="dsm-workbuddy-multiplier-interval">
@@ -4889,7 +4894,6 @@ function WorkBuddyCardBody({
                               )
                             : null}
                         </div>
-                        <p className="dsm-workbuddy-pool-note">{t('row.multiplierRefreshNote')}</p>
                         {/* The last run, and ONLY when there is one to report.
                             Four states, worded differently on purpose: never run
                             shows nothing, a 429 names the time it will retry,
@@ -5264,7 +5268,12 @@ function WorkBuddyCardBody({
                   : <>
                       <div className="dsm-workbuddy-diag">
                         <div className="dsm-workbuddy-diag-row">
-                          <span className="dsm-workbuddy-diag-label">{t('row.diagRegion')}</span>
+                          <span className="dsm-workbuddy-diag-label-wrap">
+                            <HoverCard title={t('row.diagRegion')} body={t('row.diagHint')}>
+                              <span className="dsm-workbuddy-diag-label">{t('row.diagRegion')}</span>
+                            </HoverCard>
+                            <InfoButton title={t('row.diagRegion')} body={t('row.diagHint')} label={t('row.diagRegion')} />
+                          </span>
                           <span className="dsm-workbuddy-diag-value">
                             {status.region === 'cn' ? t('row.tabCn') : t('row.tabGlobal')}
                           </span>
@@ -5370,7 +5379,6 @@ function WorkBuddyCardBody({
                           })()}
                         </div>
                       </div>
-                      <p className="dsm-workbuddy-diag-hint">{t('row.diagHint')}</p>
                     </>}
               </div>
               {/* STATISTICS — the read-only credit ledger. Mounted only when its

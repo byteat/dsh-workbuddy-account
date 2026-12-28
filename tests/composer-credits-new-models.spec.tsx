@@ -97,9 +97,12 @@ describe('the "· N 新模型" opt-in switch', () => {
     if (segment === undefined) throw new Error('expected a new-model segment')
     segment.click()
     await on.settle()
-    // The test double `t` returns the KEY, so this asserts that the note is the
-    // new-model one rather than pinning the Chinese wording in two places.
-    expect(document.body.textContent).toContain('composer.newModelsNote')
+    // The description now lives in the title hover / ⓘ popup, not body prose.
+    expect(document.body.textContent).not.toContain('composer.newModelsNote')
+    const info = document.body.querySelector<HTMLElement>('.dswba-info-btn')
+    expect(info, 'no ⓘ beside the new-model label').not.toBeNull()
+    await on.click(info!)
+    expect(document.body.querySelector('.dswba-info-card')?.textContent).toContain('composer.newModelsNote')
     await on.unmount()
   })
 })

@@ -8,6 +8,7 @@ import { resolve } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { act } from 'react'
 import { UnifiedSettingsPanel } from '../src/client/UnifiedSettingsPanel.tsx'
+import { DeviceProfileDialog } from '../src/client/DeviceProfileDialog.tsx'
 import { WORKBUDDY_CARD_CSS } from '../src/client/styles.ts'
 import { en, zh } from '../src/client/locales.ts'
 import { decideScheduler, randomCheckinTargetFor } from '../src/global-checkin.ts'
@@ -217,5 +218,47 @@ describe('v1.5.5 nine-item regression', () => {
     expect(poolSrc).toContain("title: t('row.deviceModeTitle'), body: `${t('row.deviceModeHintVirtual')} ${t('row.deviceModeHintReal')}`")
     expect(poolSrc).toContain("modeHintBlocked\n              ? h('span', { className: 'dsm-workbuddy-hint' }, t('row.deviceModeRealUnsupported'))")
     await m.unmount()
+  })
+
+  it('8d. global pages move static descriptions into popups and keep status hints', async () => {
+    const m = await mount(DeviceProfileDialog as never, {
+      t, accountName: '账号A', saved: { machineId: '', sessionId: '' },
+      derived: undefined, derivedNote: undefined, saving: false, error: undefined,
+      onCancel: () => {}, onSave: () => {},
+    })
+    await m.settle()
+    for (const key of ['row.deviceDialogIntro', 'row.deviceRandomHint', 'row.deviceDialogP3Hint']) {
+      expect(m.text(), `${key} should not be in body`).not.toContain(key)
+    }
+    const popups: string[] = []
+    for (const btn of Array.from(m.container.querySelectorAll<HTMLElement>('.dswba-info-btn'))) {
+      await m.click(btn)
+      popups.push(m.container.querySelector('.dswba-info-card')?.textContent ?? '')
+      await m.click(btn)
+    }
+    const joined = popups.join('|')
+    expect(joined).toContain('row.deviceDialogIntro')
+    expect(joined).toContain('row.deviceRandomHint')
+    expect(joined).toContain('row.deviceDialogP3Hint')
+    await m.unmount()
+
+    const read = (file: string) => readFileSync(resolve(process.cwd(), 'src/client', file), 'utf8')
+    // Removed body paragraphs on SDK / transfer / composer / models / diagnostics.
+    expect(read('DeviceSdkPanel.tsx')).not.toContain(`<p className="dsm-workbuddy-hint">{t('sdk.masterHint')}</p>`)
+    expect(read('DeviceSdkPanel.tsx')).not.toContain(`<p className="dsm-workbuddy-panel-note">{t('sdk.hint')}</p>`)
+    expect(read('DeviceSdkPanel.tsx')).not.toContain(`<p className="dsm-workbuddy-hint">{t('sdk.fallbackHint')}</p>`)
+    expect(read('AccountTransfer.tsx')).not.toContain(`<p className="dsm-workbuddy-hint">{t('row.transferHint')}</p>`)
+    expect(read('AccountTransfer.tsx')).not.toContain(`<p className="dsm-workbuddy-hint">{t('row.transferSettingsSaltHint')}</p>`)
+    expect(read('ComposerCredits.tsx')).not.toContain(`<p className="dsm-workbuddy-composer-panel-note">{t('composer.newModelsNote')}</p>`)
+    expect(read('WorkBuddyCard.tsx')).not.toContain(`<p className="dsm-workbuddy-pool-note">{t('row.multiplierRefreshNote')}</p>`)
+    expect(read('WorkBuddyCard.tsx')).not.toContain(`<p className="dsm-workbuddy-diag-hint">{t('row.diagHint')}</p>`)
+    for (const file of ['DeviceSdkPanel.tsx', 'DeviceProfileDialog.tsx', 'AccountTransfer.tsx', 'ComposerCredits.tsx', 'WorkBuddyCard.tsx']) {
+      expect(read(file), `${file} uses InfoButton`).toContain('InfoButton')
+    }
+    // Status / warning / feedback stays visible.
+    expect(read('DeviceSdkPanel.tsx')).toContain(`{t('sdk.loading')}`)
+    expect(read('DeviceSdkPanel.tsx')).toContain(`{t('sdk.unavailable')}`)
+    expect(read('DeviceProfileDialog.tsx')).toContain(`{t('row.deviceModeRealBlocked')}`)
+    expect(read('OAuthSignIn.tsx')).toContain(`{t('row.oauthWaiting',`)
   })
 })

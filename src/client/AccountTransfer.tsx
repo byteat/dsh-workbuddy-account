@@ -27,7 +27,7 @@ import type { WorkBuddyWebRegion, WorkBuddyTransferPreview } from '../status-pat
 import type { Translate } from './searched-paths.ts'
 import { BusyOverlay } from './BusyOverlay.tsx'
 import { settlesWithin } from './OAuthSignIn.tsx'
-import { HoverCard } from './HoverCard.tsx'
+import { HoverCard, InfoButton } from './HoverCard.tsx'
 
 /** Props: the region tab, the card's copy, and the accounts the Host knows. */
 export interface AccountTransferProps {
@@ -295,8 +295,12 @@ export function AccountTransfer({ t, region, accounts, allAccounts, settingsCate
       {dialog === 'export'
         ? <div className="dsm-workbuddy-transfer-dialog" role="dialog" aria-label={t('row.transferExport')}>
             {resultBlock ?? <>
-            <p>{t('row.transferExportPick', { total: list.length })}</p>
-            <p className="dsm-workbuddy-hint">{t('row.transferHint')}</p>
+            <span className="dsm-workbuddy-transfer-title-wrap">
+              <HoverCard title={t('row.transferExportPick', { total: list.length })} body={t('row.transferHint')}>
+                <p>{t('row.transferExportPick', { total: list.length })}</p>
+              </HoverCard>
+              <InfoButton title={t('row.transferExport')} body={t('row.transferHint')} label={t('row.transferExport')} />
+            </span>
             {full
               ? <div className="dsm-workbuddy-transfer-selectall">
                   <button type="button" className="dsm-btn dsm-btn-outline" onClick={() => setSelected(new Set(list.map(a => a.id)))}>{t('row.transferSelectAll')}</button>
@@ -333,12 +337,16 @@ export function AccountTransfer({ t, region, accounts, allAccounts, settingsCate
             </ul>
             {full
               ? <div className="dsm-workbuddy-transfer-settings">
-                  <label>
-                    <input type="checkbox" checked={includeSettings} onChange={event => setIncludeSettings(event.target.checked)} />
-                    {' '}{t('row.transferSettingsTitle')}
-                    {' '}（{(settingsCategories ?? ['shared', 'regions', 'accounts', 'checkin']).map(key => label(SETTING_CATEGORY_LABELS[key] ?? key)).join(' / ')}）
-                  </label>
-                  <p className="dsm-workbuddy-hint">{t('row.transferSettingsHint')}</p>
+                  <span className="dsm-workbuddy-transfer-title-wrap">
+                    <HoverCard title={t('row.transferSettingsTitle')} body={t('row.transferSettingsHint')}>
+                      <label>
+                        <input type="checkbox" checked={includeSettings} onChange={event => setIncludeSettings(event.target.checked)} />
+                        {' '}{t('row.transferSettingsTitle')}
+                        {' '}（{(settingsCategories ?? ['shared', 'regions', 'accounts', 'checkin']).map(key => label(SETTING_CATEGORY_LABELS[key] ?? key)).join(' / ')}）
+                      </label>
+                    </HoverCard>
+                    <InfoButton title={t('row.transferSettingsTitle')} body={t('row.transferSettingsHint')} label={t('row.transferSettingsTitle')} />
+                  </span>
                 </div>
               : null}
             <div className="dsm-workbuddy-transfer-dialog-actions">
@@ -387,16 +395,18 @@ export function AccountTransfer({ t, region, accounts, allAccounts, settingsCate
                   </ul>
                   {preview.hasSettings === true
                     ? <div className="dsm-workbuddy-transfer-settings">
-                        <label>
-                          <input type="checkbox" checked={restoreSettings} onChange={event => setRestoreSettings(event.target.checked)} />
-                          {' '}{t('row.transferSettingsTitle')}
-                        </label>
+                        <span className="dsm-workbuddy-transfer-title-wrap">
+                          <HoverCard title={t('row.transferSettingsTitle')} body={t('row.transferSettingsSaltHint')}>
+                            <label>
+                              <input type="checkbox" checked={restoreSettings} onChange={event => setRestoreSettings(event.target.checked)} />
+                              {' '}{t('row.transferSettingsTitle')}
+                            </label>
+                          </HoverCard>
+                          <InfoButton title={t('row.transferSettingsTitle')} body={t('row.transferSettingsSaltHint')} label={t('row.transferSettingsTitle')} />
+                        </span>
                         <p className="dsm-workbuddy-hint">
                           {(preview.settingsCategories ?? []).map(key => label(SETTING_CATEGORY_LABELS[key] ?? key)).join(' / ')}
                         </p>
-                        {(preview.settingsCategories ?? []).includes('deviceSalt')
-                          ? <p className="dsm-workbuddy-hint">{t('row.transferSettingsSaltHint')}</p>
-                          : null}
                       </div>
                     : null}
                   <div className="dsm-workbuddy-transfer-dialog-actions">

@@ -54,7 +54,11 @@ describe('full account + settings transfer dialog', () => {
     await act(() => { input.dispatchEvent(new window.Event('change', { bubbles: true })); return Promise.resolve() })
     await view.settle()
     expect(view.text()).toContain('row.transferSettingsTitle')
-    expect(view.text()).toContain('row.transferSettingsSaltHint')
+    expect(view.text()).not.toContain('row.transferSettingsSaltHint')
+    const info = view.container.querySelector<HTMLElement>('.dswba-info-btn')!
+    await view.click(info)
+    expect(view.container.querySelector('.dswba-info-card')?.textContent).toContain('row.transferSettingsSaltHint')
+    await view.click(info)
     expect(view.text()).toContain('unified.region.cn')
     await view.click(view.button('row.transferImportConfirm'))
     await view.settle()
