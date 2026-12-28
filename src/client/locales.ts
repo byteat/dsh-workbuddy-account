@@ -436,7 +436,7 @@ export const en = {
   'row.probeModelNotFound': '✗ Model no longer served upstream (11102) — pick a live test model; this account is fine',
   'row.probeModelTier': 'This account plan does not include the model (not an API-key failure)',
   'row.probeUnavailable': '✗ The upstream could not be reached — no usable answer came back',
-  'row.probeSkipped': 'Skipped: this diagnostic/write action is read-only for desktop/import credentials; normal chat still works. Use plugin OAuth for diagnostics and automatic renewal',
+  'row.probeSkipped': 'Skipped: desktop/import credentials are read-only for diagnostics and writes; normal chat still works. To test or auto-renew, switch to the matching region tab and click "Sign in on the web" to add a plugin OAuth account',
   'row.probeFailed': '✗ Test failed',
   'row.probeFailedStatus': '✗ Test failed (HTTP {status})',
   'row.probeError': 'Could not run the test: {message}',
@@ -445,6 +445,7 @@ export const en = {
   // ---- OAuth sign-in (browser web page on both builds) ----
   'row.oauthTitle': 'Add an account by web sign-in',
   'row.oauthStart': 'Sign in on the web',
+  'row.oauthInfo': '"Sign in on the web" is the plugin OAuth sign-in: it authorizes in the browser and saves the account to the plugin vault. Switch between the Domestic / International region tabs and click "Sign in on the web" on each to add accounts for both regions.',
   'row.oauthStarting': 'Opening…',
   // The dialog opens the authorization page in the browser automatically
   // (placeholder-window-in-gesture); the copy/reopen buttons are the fallback
@@ -715,8 +716,8 @@ export const en = {
   'row.poolLogGrowthActivityDone': '{accountName}: active today',
   'row.poolLogGrowthAlready': '{accountName}: already done, skipped',
   'row.poolLogGrowthSkipped': '{accountName}: nothing to do, skipped',
-  'row.poolLogReadonlySkipped': '{accountName}: skipped — desktop/import credentials are read-only; use the WorkBuddy app or plugin OAuth',
-  'row.poolLogEmptyBatch': 'Nothing ran: all checked accounts use desktop/import credentials, which are read-only. Use the WorkBuddy app or sign in with plugin OAuth.',
+  'row.poolLogReadonlySkipped': '{accountName}: skipped — desktop/import credentials are read-only; use the WorkBuddy app, or switch to the matching region tab and click "Sign in on the web" to add a plugin OAuth account',
+  'row.poolLogEmptyBatch': 'Nothing ran: all checked accounts use desktop/import credentials, which are read-only. Use the WorkBuddy app, or switch to the matching region tab and click "Sign in on the web" to add a plugin OAuth account.',
   'row.poolLogGrowthFailed': '{accountName}: failed — {message}',
   'row.poolLogGrowthRedeemBatchDone': 'Growth redeem finished',
   'row.poolLogGrowthActivityBatchDone': 'Active-today run finished',
@@ -1529,7 +1530,7 @@ export const zh: Record<WorkBuddySettingsKey, string> = {
   'row.probeModelNotFound': '✗ 该模型上游已下线（11102）——请换一个在用的测试模型，账号本身没问题',
   'row.probeModelTier': '账号套餐不含该模型（不是 API 密钥失效）',
   'row.probeUnavailable': '✗ 连不上上游——上游没有给出可用答复',
-  'row.probeSkipped': '已跳过：桌面/导入凭据仅对诊断与写操作只读，普通聊天不受影响；如需测试或自动续期请改用插件 OAuth',
+  'row.probeSkipped': '已跳过：桌面/导入凭据仅对诊断与写操作只读，普通聊天不受影响；如需测试或自动续期，请先切到对应区域 tab 点「网页登录」添加插件 OAuth 账号',
   'row.probeFailed': '✗ 测试失败',
   'row.probeFailedStatus': '✗ 测试失败（HTTP {status}）',
   'row.probeError': '无法执行测试：{message}',
@@ -1538,6 +1539,7 @@ export const zh: Record<WorkBuddySettingsKey, string> = {
   // ---- OAuth 登录（国内版与国际版均为浏览器网页登录） ----
   'row.oauthTitle': '网页登录添加账号',
   'row.oauthStart': '网页登录',
+  'row.oauthInfo': '「网页登录」即插件 OAuth 登录：通过浏览器授权把账号保存到插件金库。先切换国内版 / 国际版区域 tab，再分别点「网页登录」为两区添加账号。',
   'row.oauthStarting': '正在打开…',
   // 弹窗内点击后自动在浏览器打开授权页（手势内占位窗口导航）；复制/重开按钮是
   // 打开被拦时的兜底。
@@ -1787,8 +1789,8 @@ export const zh: Record<WorkBuddySettingsKey, string> = {
   'row.poolLogGrowthActivityDone': '{accountName}：今日已活跃',
   'row.poolLogGrowthAlready': '{accountName}：今日已处理，跳过',
   'row.poolLogGrowthSkipped': '{accountName}：无可处理项，跳过',
-  'row.poolLogReadonlySkipped': '{accountName}：已跳过——桌面/导入凭据只读，请在 WorkBuddy 客户端操作或改用插件 OAuth',
-  'row.poolLogEmptyBatch': '未执行任何操作：勾选的账号均为桌面/导入只读凭据。请在 WorkBuddy 客户端操作，或改用插件 OAuth 登录。',
+  'row.poolLogReadonlySkipped': '{accountName}：已跳过——桌面/导入凭据只读，请在 WorkBuddy 客户端操作，或切到对应区域 tab 点「网页登录」添加插件 OAuth 账号',
+  'row.poolLogEmptyBatch': '未执行任何操作：勾选的账号均为桌面/导入只读凭据。请在 WorkBuddy 客户端操作，或切到对应区域 tab 点「网页登录」添加插件 OAuth 账号。',
   'row.poolLogGrowthFailed': '{accountName}：失败 — {message}',
   'row.poolLogGrowthRedeemBatchDone': '成长档位兑换完成',
   'row.poolLogGrowthActivityBatchDone': '今日活跃点亮完成',

@@ -27,6 +27,7 @@ import { OAUTH_POLL_INTERVAL_MS, WORKBUDDY_OAUTH_PATH, withWorkBuddyRouteAction 
 import type { WorkBuddyWebRegion } from '../status-paths.ts'
 import type { Translate } from './searched-paths.ts'
 import { BusyOverlay } from './BusyOverlay.tsx'
+import { HoverCard } from './HoverCard.tsx'
 
 /** Props: the region tab the section is rendered on, and the card's copy. */
 export interface OAuthSignInProps {
@@ -422,14 +423,16 @@ export function OAuthSignIn({ t, region, onAdded }: OAuthSignInProps): ReactElem
             belong to the dialog below, so opening, cancelling or finishing a
             sign-in can never widen this row or push the transfer buttons. */}
         <div className="dsm-workbuddy-bar-actions">
-          <button
-            type="button"
-            className="dsm-btn dsm-btn-outline"
-            disabled={phase.kind === 'opening'}
-            onClick={beginSignIn}
-          >
-            {phase.kind === 'opening' ? t('row.oauthStarting') : t(startKey)}
-          </button>
+          <HoverCard title={t(titleKey)} body={t('row.oauthInfo')}>
+            <button
+              type="button"
+              className="dsm-btn dsm-btn-outline"
+              disabled={phase.kind === 'opening'}
+              onClick={beginSignIn}
+            >
+              {phase.kind === 'opening' ? t('row.oauthStarting') : t(startKey)}
+            </button>
+          </HoverCard>
         </div>
       </section>
       {dialogOpen

@@ -101,5 +101,6 @@
 "tests/account-alias-ui.spec.tsx",
 "tests/two-region-top-actions.spec.tsx",
 "tests/batch-refresh-await.spec.tsx",
-"tests/nine-fixes.spec.tsx"
+"tests/nine-fixes.spec.tsx",
+"tests/oauth-entry-copy.spec.tsx"
   ]}
