@@ -43,8 +43,13 @@ describe('restore default model selection (#371)', () => {
     const save = m.button(t('row.save'))
     expect(save, 'Save must be clickable with an empty selection (#371)').toBeDefined()
     expect(save!.disabled).toBe(false)
-    // The hint says out loud what saving an empty selection means.
-    expect(m.text()).toContain('row.modelsEmptyHint')
+    // The hint now lives in the model heading's ⓘ popup, not body prose.
+    expect(m.text()).not.toContain('row.modelsEmptyHint')
+    const info = m.container.querySelector<HTMLElement>('.dsm-workbuddy-models-title-wrap .dswba-info-btn')
+    expect(info, 'model heading ⓘ is missing').not.toBeNull()
+    await m.click(info!)
+    expect(m.container.querySelector('.dswba-info-card')?.textContent).toContain('row.modelsEmptyHint')
+    await m.click(info!)
 
     save!.click()
     await m.settle()

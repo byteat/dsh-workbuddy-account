@@ -982,7 +982,7 @@ describe('the panel adds no spacing on top of the column gap', () => {
   it('keeps the panel margin-free', () => {
     const panel = ruleFor('.dsm-workbuddy-panel')
     expect(panel, 'the panel rule is missing').not.toBe('')
-    expect(panel, 'the panel must not add a top margin over the column gap').toBe('.dsm-workbuddy-panel{margin:0}')
+    expect(panel, 'the panel must not add a top margin over the column gap').toMatch(/^\.dsm-workbuddy-panel\{margin:0;/u)
   })
 
   it('keeps the pool free of top padding', () => {

@@ -4804,16 +4804,18 @@ function WorkBuddyCardBody({
                               marker beside the title is untouched. */}
                           <div>
                             <div className="dsm-workbuddy-models-title-row">
-                              <h3 className="dsm-workbuddy-models-title">
-                                {t('row.modelsTitle')}
-                                {dirty
-                                  ? <span className="dsm-workbuddy-models-dirty">{t('row.modelsDirty')}</span>
-                                  : null}
-                              </h3>
+                              <span className="dsm-workbuddy-models-title-wrap">
+                                <HoverCard title={t('row.modelsTitle')} body={t('row.modelsEmptyHint')}>
+                                  <h3 className="dsm-workbuddy-models-title">
+                                    {t('row.modelsTitle')}
+                                    {dirty
+                                      ? <span className="dsm-workbuddy-models-dirty">{t('row.modelsDirty')}</span>
+                                      : null}
+                                  </h3>
+                                </HoverCard>
+                                <InfoButton title={t('row.modelsTitle')} body={t('row.modelsEmptyHint')} label={t('row.modelsTitle')} />
+                              </span>
                             </div>
-                            {/* #371: say out loud that an empty selection is a
-                                saved default, not "no models at all". */}
-                            <p className="dsm-workbuddy-models-empty-hint">{t('row.modelsEmptyHint')}</p>
                           </div>
                           <div className="dsm-workbuddy-models-head-actions">
                             <button
@@ -5460,25 +5462,27 @@ function WorkBuddyCardBody({
               >
                 {panel === 'ledger'
                   ? <>
-                      <label className="dsm-workbuddy-pref" title={t('row.creditLedgerHint')}>
-                        <input
-                          type="checkbox"
-                          className="dsm-workbuddy-credit-ledger-check"
-                          checked={creditLedgerOn(activeRegion)}
-                          disabled={!activeRegionOn || togglingCredits === activeRegion || !canWrite || saving || poolBusy}
-                          onChange={(event: { target: { checked: boolean } }) => {
-                            void toggleCreditLedger(activeRegion, event.target.checked)
-                          }}
-                        />
-                        <span className="dsm-workbuddy-pref-copy">
-                          <span className="dsm-workbuddy-pref-label-wrap">
-                            <HoverCard title={t('row.creditLedgerLabel')} body={t('row.creditLedgerHint')}>
-                              <span className="dsm-workbuddy-pref-label">{t('row.creditLedgerLabel')}</span>
-                            </HoverCard>
-                            <InfoButton title={t('row.creditLedgerLabel')} body={t('row.creditLedgerHint')} label={t('row.creditLedgerLabel')} />
+                      <div className="dsm-workbuddy-prefs">
+                        <label className="dsm-workbuddy-pref" title={t('row.creditLedgerHint')}>
+                          <input
+                            type="checkbox"
+                            className="dsm-workbuddy-credit-ledger-check"
+                            checked={creditLedgerOn(activeRegion)}
+                            disabled={!activeRegionOn || togglingCredits === activeRegion || !canWrite || saving || poolBusy}
+                            onChange={(event: { target: { checked: boolean } }) => {
+                              void toggleCreditLedger(activeRegion, event.target.checked)
+                            }}
+                          />
+                          <span className="dsm-workbuddy-pref-copy">
+                            <span className="dsm-workbuddy-pref-label-wrap">
+                              <HoverCard title={t('row.creditLedgerLabel')} body={t('row.creditLedgerHint')}>
+                                <span className="dsm-workbuddy-pref-label">{t('row.creditLedgerLabel')}</span>
+                              </HoverCard>
+                              <InfoButton title={t('row.creditLedgerLabel')} body={t('row.creditLedgerHint')} label={t('row.creditLedgerLabel')} />
+                            </span>
                           </span>
-                        </span>
-                      </label>
+                        </label>
+                      </div>
                       <WorkBuddyLedgerPanel
                         region={activeRegion}
                         t={t}

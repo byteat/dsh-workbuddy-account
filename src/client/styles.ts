@@ -163,7 +163,7 @@ export const WORKBUDDY_CARD_CSS = `
  * between a tab row and the panel under it. This margin used to add 12px on top
  * of the 16px gap, and the panel's first block (the pool, with its own 16px top
  * padding) added a third layer. */
-.dsm-workbuddy-panel{margin:0}
+.dsm-workbuddy-panel{margin:0;min-width:0;max-width:100%;box-sizing:border-box}
 /* An ID- or class-level display rule on any panel would outrank the UA sheet's
    [hidden]{display:none} and paint a hidden panel over its siblings (the 5.20.1
    regression). Pinning the guard on the shared panel class protects every tab,
@@ -2101,13 +2101,14 @@ export const WORKBUDDY_CARD_CSS = `
    控件列 auto 负责不被挤压；极窄列由下面的 @container 退回单列，避免互相遮挡。
    统一设置页与独立 page 表面共用这一套网格，两个 surface 的模型卡片高度一致。 */
 :is(.dswba-unified-workbuddy, .dsm-workbuddy-page) .dsm-workbuddy-models,
-:is(.dswba-unified-workbuddy, .dsm-workbuddy-page) .dsm-workbuddy-model-list{border-color:var(--dswba-border);border-radius:10px;background:var(--dswba-card);container-type:inline-size}
+:is(.dswba-unified-workbuddy, .dsm-workbuddy-page) .dsm-workbuddy-model-list{border-color:var(--dswba-border);border-radius:10px;background:var(--dswba-card);container-type:inline-size;width:100%;max-width:100%;min-width:0;box-sizing:border-box}
+.dsm-workbuddy-models-title-wrap{display:inline-flex;align-items:center;gap:0;min-width:0}
 :is(.dswba-unified-workbuddy, .dsm-workbuddy-page) .dsm-workbuddy-usage .dsm-workbuddy-models{gap:6px;padding-top:6px}
-:is(.dswba-unified-workbuddy, .dsm-workbuddy-page) .dsm-workbuddy-model{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto auto;column-gap:8px;row-gap:3px;align-items:center;padding:6px 10px;border:1px solid var(--dswba-border-soft);border-radius:8px;background:var(--dswba-card)}
+:is(.dswba-unified-workbuddy, .dsm-workbuddy-page) .dsm-workbuddy-model{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto auto;column-gap:8px;row-gap:3px;align-items:center;padding:6px 10px;border:1px solid var(--dswba-border-soft);border-radius:8px;background:var(--dswba-card);width:100%;max-width:100%;min-width:0;box-sizing:border-box}
 :is(.dswba-unified-workbuddy, .dsm-workbuddy-page) .dsm-workbuddy-model-head,
 :is(.dswba-unified-workbuddy, .dsm-workbuddy-page) .dsm-workbuddy-model-details{display:contents}
 :is(.dswba-unified-workbuddy, .dsm-workbuddy-page) .dsm-workbuddy-model-enabled{grid-column:1;grid-row:1;gap:6px;flex:0 1 auto;min-width:0}
-:is(.dswba-unified-workbuddy, .dsm-workbuddy-page) .dsm-workbuddy-model-controls{grid-column:2;grid-row:1;justify-content:flex-end;gap:7px;flex:none;max-width:100%}
+:is(.dswba-unified-workbuddy, .dsm-workbuddy-page) .dsm-workbuddy-model-controls{grid-column:2;grid-row:1;justify-content:flex-end;gap:7px;flex:none;max-width:100%;min-width:0}
 :is(.dswba-unified-workbuddy, .dsm-workbuddy-page) .dsm-workbuddy-model-meta{grid-column:1;grid-row:2;gap:2px 8px;padding-inline-start:20px;min-width:0;font-size:11px;line-height:15px}
 :is(.dswba-unified-workbuddy, .dsm-workbuddy-page) .dsm-workbuddy-model-actions-buttons{grid-column:2;grid-row:2;display:flex;gap:6px;flex-wrap:wrap;margin-left:0;justify-content:flex-end}
 :is(.dswba-unified-workbuddy, .dsm-workbuddy-page) .dsm-workbuddy-model-probe-result{grid-column:1 / -1;padding:2px 8px;border-radius:999px;border-color:var(--dswba-border);background:var(--dswba-card-strong);color:var(--dswba-sub);font-size:11px;line-height:15px}

@@ -109,5 +109,6 @@
 "tests/batch-refresh-await.spec.tsx",
 "tests/nine-fixes.spec.tsx",
 "tests/oauth-entry-copy.spec.tsx",
-"tests/skipped-reason.spec.tsx"
+"tests/skipped-reason.spec.tsx",
+"tests/layout-alignment.spec.tsx"
   ]}
