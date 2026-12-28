@@ -1,11 +1,13 @@
-# 跳过原因如实显示 / Show the actual reason for skipped probes
+# 顶部标题精简、图标选中态与 ⓘ 不越界 / Shorter heading, icon selection state and ⓘ alignment
 
 ## 中文
 
-- 修复「已跳过」一律套用桌面/导入只读长提示的问题：活动记录与模型行现按 Host 返回的 `result.message` 分流——国内池冷却守卫显示「国内池冷却或等待对话恢复，已跳过本次测试。」；桌面/导入只读凭据显示指向「网页登录」的本地化指引；无具体消息时显示中性「已跳过」。
-- 流式与整批两种测试返回、活动记录与模型行口径一致，不再把英文只读原文或只读指引拼到冷却跳过上；删除旧账号、重新网页登录后的新跳过记录如实反映原因（历史累积日志不随删号清除）。
+- 顶部标题去掉「WorkBuddy」，改为「账户与签到」/ "Accounts & check-in"；副标题正文保持不动。
+- 「图标样式」两个选项补清晰选中态：品牌色双描边、轻染底与勾选标记，两种状态都预留勾选位，胶囊尺寸不跳变，深浅色均可辨。
+- 分区设置行标题与列宽收紧：标题可省略号截断，ⓘ 固定在标题列内不越界压住「国内版」标签与控件；中英长标签各精简 1–4 字，含义不变，完整说明仍在悬停与 ⓘ 弹窗中。
 
 ## English
 
-- Fix skipped probes always showing the desktop/import read-only guidance: the activity log and model rows now follow the Host's `result.message` — the domestic cooldown guard shows its own reason, read-only desktop/import credentials show the localized "Sign in on the web" guidance, and an unspecified skip shows a neutral "Skipped".
-- Both streamed and whole-batch test answers use the same wording in the activity log and model rows; raw English read-only text is never appended to a cooldown skip. New skip entries after deleting an old account and signing in again report their actual reason (accumulated history logs are not cleared by account removal).
+- The top heading drops "WorkBuddy" and reads "Accounts & check-in"; the subtitle copy stays untouched.
+- The "Icon style" choices now show a clear selected state: brand double border, light tint and a check mark, with space reserved in both states so the capsule size never jumps and both light and dark themes stay legible.
+- Regional setting titles and column widths are bounded: long titles ellipsize, and the ⓘ button stays inside the title column without overlapping the Domestic tag or controls; zh/en labels are shortened by 1–4 characters with the same meaning, while full explanations remain in the hover and ⓘ popups.

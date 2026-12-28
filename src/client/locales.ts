@@ -64,7 +64,7 @@ export const en = {
   'row.accountAliasErrorAccount': 'This account is no longer signed in on this computer.',
   'row.accountAliasErrorUnavailable': 'This Host does not support account aliases.',
   'nav.panel': 'WorkBuddy',
-  'unified.headerTitle': 'WorkBuddy account & check-in',
+  'unified.headerTitle': 'Accounts & check-in',
   'unified.headerSubtitle': 'Use WorkBuddy models in DSH: credit multipliers from the upstream catalog, per-model image input, account switching or pool rotation, plus daily auto check-in and a credits overview for both regions. Domestic and international are independent providers with separate plugin OAuth accounts.',
   'unified.autoCheckinLabel': 'Daily auto check-in',
   'unified.autoCheckinOn': 'On',
@@ -693,12 +693,12 @@ export const en = {
   'row.poolRefreshCredentials': 'Auto-renew',
   'row.poolRefreshCredentialsHint': 'Only plugin-owned sessions can be refreshed. Legacy records without proof of plugin ownership stay read-only. On: a renewable login within 5 days of expiry, or within a quarter of its own lifetime (whichever comes first), is refreshed ahead of time whenever used; the background pass checks renewable pool members. Desktop and imported credentials are read-only and never refreshed. Off: no early refresh; an expired renewable login is refreshed on demand next time it is used.',
   // Growth center (issue #286) — both switches opt-in, both regions.
-  'row.poolGrowthRedeem': 'Redeem growth rewards automatically',
+  'row.poolGrowthRedeem': 'Auto redeem growth',
   'row.poolGrowthRedeemHint': 'On: once a day the plugin redeems any streak tier the gateway marks available, for each pooled account. Locked tiers are skipped, so repeat runs write nothing. Available in both regions.',
   'row.poolGrowthArmed': 'Enabled — the first run will start shortly; progress shows here.',
   'row.poolGrowthRedeemToday': 'Redeemed: {done} of {total} today',
   'row.poolGrowthRedeemDone': 'Redeemed: all {total} today',
-  'row.poolGrowthActivity': 'Light up "active today" automatically',
+  'row.poolGrowthActivity': 'Auto light up active today',
   'row.poolGrowthActivityHint': 'On: once a day the plugin sends ONE short chat turn per pooled account through the console session, which lights up "active today". This spends a little credit. Accounts already active get no turn. Available in both regions.',
   'row.poolGrowthActivityToday': 'Active today: {done} of {total}',
   'row.poolGrowthActivityDone': 'Active today: all {total}',
@@ -990,9 +990,9 @@ export const en = {
   'row.cliBridgeRegionOrderCnOnly': 'CN only',
   'row.cliBridgeRegionOrderGlobalOnly': 'Global only',
   'row.cliBridgePickersHint': 'All three pickers write the global cliBridge block; "CLI default" on model and effort is an explicit empty value, not "unset" — the CLI then uses its own defaults; the region picker writes cliBridge.regionOrder.',
-  'row.imageToolLabel': 'Let the model draw images',
+  'row.imageToolLabel': 'Allow image generation',
   'row.imageToolHint': 'Adds the workbuddy_draw_image tool, which the MODEL may call on its own — about 5.71 credits per image on the CN gateway and about 0.03 on the international one, with no per-call confirmation. Ticking it here only authorizes THIS tab\'s region. Off everywhere means the tool is not registered at all.',
-  'row.videoToolLabel': 'Let the model generate videos',
+  'row.videoToolLabel': 'Allow video generation',
   'row.videoToolHint': 'Adds the workbuddy_draw_video tool, which the MODEL may call on its own — a video is an async task (submit, poll, then download) that costs WorkBuddy credits and runs tens of seconds to minutes, with no per-call confirmation. Ticking it here only authorizes THIS tab\'s region. Off everywhere means the tool is not registered at all.',
   'row.videoModelLabel': 'Video model per mode',
   'row.videoModelHint': 'Pinned separately for text-to-video and image-to-video, from THIS region\'s own catalog — a model id does not carry across regions. A call that names no model uses the pin; with nothing pinned the tool takes the first model of that group. A pin the catalog no longer carries quietly falls back to the first model instead of failing.',
@@ -1044,7 +1044,7 @@ export const en = {
   // the one thing that makes "new" honest: it is FIRST SEEN BY THIS MACHINE, not
   // newly listed upstream. On a fresh install every id is first-seen, so the
   // switch is off until someone asks for it.
-  'row.showNewModels': 'Show newly seen models',
+  'row.showNewModels': 'Show new models',
   'row.showNewModelsHint': 'Adds a "· N new models" segment beside the credit readout, and a "new" mark on those rows in the model picker. "New" means this machine recorded the model id for the first time — it says nothing about when the upstream listed it. Off by default: on a new install the whole roster is "new".',
   'row.showNewModelsHintInline': 'First seen by this machine, not newly listed upstream. Off by default — on a new install the whole roster counts as new.',
   // The supplement to a quota failure (issue #63), rendered as an INLINE
@@ -1191,7 +1191,7 @@ export const zh: Record<WorkBuddySettingsKey, string> = {
   'row.accountAliasErrorAccount': '该账号已不在本机登录列表中。',
   'row.accountAliasErrorUnavailable': '当前 Host 不支持账号别名。',
   'nav.panel': 'WorkBuddy',
-  'unified.headerTitle': 'WorkBuddy 账户与签到',
+  'unified.headerTitle': '账户与签到',
   'unified.headerSubtitle': '在 DSH 中使用 WorkBuddy 模型：按上游目录读取积分倍率、逐模型开关图片输入、多账号切换或账号池换号，并提供国内版与国际版的每日自动签到与积分概览；两端均只使用插件 OAuth 登录账号，桌面端/导入凭据只读。',
   'unified.autoCheckinLabel': '每天自动签到',
   'unified.autoCheckinOn': '已开启',
@@ -1738,7 +1738,7 @@ export const zh: Record<WorkBuddySettingsKey, string> = {
   'row.poolModeManual': '手动选号',
   'row.poolManualAccountLabel': '使用哪个账号',
   'row.poolManualAccountNone': '当前没有生效的账号',
-  "row.poolTargetLabel": "测试使用的模型",
+  "row.poolTargetLabel": "测试模型",
   'row.poolTargetHint': '你在这里使用哪个模型，测试就逐个账号测哪个。按模型分的额度让这两件事本来就是一回事：只有这个模型能应答，某行才算可用。「自动」跟随你聊天时实际用的模型。这里显示的倍率与模型页、切换模型标签同源，取完整目录并按当前生效促销价优先；只有上游确实未提供倍率时才不显示数字，缺失倍率不等于免费。',
   'row.poolTargetAutoOption': '跟随我选择的模型',
   // #376：积分安全线——账号被花到见底前主动避开，避免上游给用户发短信。
@@ -1769,12 +1769,12 @@ export const zh: Record<WorkBuddySettingsKey, string> = {
   'row.poolRefreshCredentials': '自动续期',
   'row.poolRefreshCredentialsHint': '只刷新插件持有的登录，无法确认归属的旧版记录只读。开启：可续期登录距到期不足 5 天、或不足自身寿命四分之一（取更早者）时，使用该账号会提前刷新；后台轮次只检查可续期的池成员。桌面端与导入凭据只读，不会续期。关闭：不会提前刷新；可续期登录真正过期后，下次使用时才按需刷新一次。',
   // 成长中心（issue #286）：两个开关均默认关闭，两个区都可用。
-  'row.poolGrowthRedeem': '自动兑换成长奖励',
+  'row.poolGrowthRedeem': '自动兑换成长',
   'row.poolGrowthRedeemHint': '开启：插件每天为池内每个账号兑换上游标记为可领的连签档位，已锁的档位跳过，因此重复运行不会重复写。国内版与国际版均可用。',
   'row.poolGrowthArmed': '已开启——即将首次运行，进度会显示在这里。',
   'row.poolGrowthRedeemToday': '已兑换 {done} / {total}',
   'row.poolGrowthRedeemDone': '已兑换 全部 {total}',
-  'row.poolGrowthActivity': '自动点亮「今日活跃」',
+  'row.poolGrowthActivity': '自动点亮今日活跃',
   'row.poolGrowthActivityHint': '开启：插件每天通过控制台会话为池内每个账号发一条简短对话，点亮「今日活跃」。这会消耗少量积分；今日已活跃的账号不会发。国内版与国际版均可用。',
   'row.poolGrowthActivityToday': '已点亮 {done} / {total}',
   'row.poolGrowthActivityDone': '已点亮 全部 {total}',
@@ -2043,9 +2043,9 @@ export const zh: Record<WorkBuddySettingsKey, string> = {
   'row.cliBridgeRegionOrderCnOnly': '仅国内',
   'row.cliBridgeRegionOrderGlobalOnly': '仅国际',
   'row.cliBridgePickersHint': '三个选择都写入全局 cliBridge 块；模型/档位的"CLI 默认"是显式的空值而非未设置，届时 CLI 使用自己的默认；区域选择写入 cliBridge.regionOrder。',
-  'row.imageToolLabel': '允许模型自主生图',
+  'row.imageToolLabel': '允许模型生图',
   'row.imageToolHint': '开启后模型可以自己调用 workbuddy_draw_image 画图——国内区约 5.71、国际区约 0.03 积分/张，没有逐次确认。在这里勾选只授权当前这一区的账号。两区都关着时该工具根本不会注册。',
-  'row.videoToolLabel': '允许模型自主生视频',
+  'row.videoToolLabel': '允许模型生视频',
   'row.videoToolHint': '开启后模型可以自己调用 workbuddy_draw_video 生成短视频——视频是异步任务（提交、轮询到完成、再下载到本地），要几十秒到几分钟，没有逐次确认。在这里勾选只授权当前这一区的账号。两区都关着时该工具根本不会注册。',
   'row.videoModelLabel': '按模式指定视频模型',
   'row.videoModelHint': '文生视频与图生视频各钉一个，选项只来自当前这一区自己的目录——模型 id 不跨区。调用时不填 model 就用这里钉的；什么都没钉就用该组第一个模型。钉住的模型如果目录里已经没有了，会安静地回落到第一个，而不是让这次生成失败。',
@@ -2069,10 +2069,10 @@ export const zh: Record<WorkBuddySettingsKey, string> = {
   'row.mediaTagImageToImage': '图生图',
   'row.mediaTagTextToVideo': '文生视频',
   'row.mediaTagImageToVideo': '图生视频',
-  'row.showCreditsLabel': '显示积分读数',
+  'row.showCreditsLabel': '显示积分',
   'row.showCreditsLabelHint': '按区域分别控制是否在输入框工具栏显示剩余积分；只有当前会话使用该区域模型时才出现，两区各自独立、点一下立即生效。',
-  'row.showCreditsCn': '显示积分读数',
-  'row.showCreditsGlobal': '显示积分读数',
+  'row.showCreditsCn': '显示积分',
+  'row.showCreditsGlobal': '显示积分',
   'row.showCreditsCnHint': '在对话输入框工具栏显示国内版（WB CN）剩余积分，仅当本会话使用 WB CN 模型时出现。点击可看各账号余额并一键测试勾选的账号（测试会真实消耗积分）。读数每 5 分钟自动刷新；各账号明细在面板打开时每 60 秒刷新。',
   // 积分显示在哪个位置（issue #62）。输入框工具栏是**共享**的 list 插槽，
   // 别的插件也注册在那里时本插件读数会消失（报告者遇到的就是这个），
@@ -2093,7 +2093,7 @@ export const zh: Record<WorkBuddySettingsKey, string> = {
   // 「新模型」段（opt-IN，默认关闭）。措辞必须带住那个让「新」站得住的前提：
   // 它是「本机首次见到」，不是「上游新上架」。全新安装时每个 id 都是首见，
   // 所以这个开关默认关着，等有人主动要才开。
-  'row.showNewModels': '显示新出现的模型',
+  'row.showNewModels': '显示新模型',
   'row.showNewModelsHint': '在积分读数旁多加一段「· N 新模型」，并在模型选择器里给这些行标一个「新」。这里的「新」指**本机首次记到这个模型 id**，与上游何时上架无关。默认关闭：全新安装时整个目录都算「新」，那个数字说明不了任何事。',
   'row.showNewModelsHintInline': '指本机首次见到，不是上游新上架。默认关闭——全新安装时整个目录都算新。',
   // 额度失败的补充（issue #63），渲染成**对话里的行内括号**——一句短话，没有对话框、

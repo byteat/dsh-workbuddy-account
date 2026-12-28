@@ -1846,8 +1846,8 @@ export const WORKBUDDY_CARD_CSS = `
 .dswba-unified-card-row-compact>.dswba-unified-card-row-copy{flex:1 1 200px;min-width:0}
 .dswba-unified-card-row-compact>.dswba-unified-general-controls{flex:0 0 auto}
 /* 行标题统一单行省略号，完整用途由 HoverCard 提供；不让长标题撑宽标题列。 */
-.dswba-unified-card-row-title{font-size:13px;font-weight:550;line-height:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.dswba-unified-card-row-title-wrap{display:inline-flex;align-items:center;gap:0;min-width:0}
+.dswba-unified-card-row-title{flex:0 1 auto;min-width:0;font-size:13px;font-weight:550;line-height:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dswba-unified-card-row-title-wrap{display:inline-flex;align-items:center;gap:0;min-width:0;max-width:100%;flex:0 1 auto;overflow:hidden}
 .dswba-unified-settings-card-title-wrap{display:inline-flex;align-items:center;gap:0;min-width:0}
 .dsm-icon-preference-title-wrap{display:inline-flex;align-items:center;gap:0;min-width:0}
 .dsm-workbuddy-sdk-master-title,.dsm-workbuddy-device-field-label-wrap,.dsm-workbuddy-transfer-title-wrap,.dsm-workbuddy-device-title-wrap,.dsm-workbuddy-device-p3-label-wrap,.dsm-workbuddy-composer-panel-new-label-wrap,.dsm-workbuddy-diag-label-wrap{display:inline-flex;align-items:center;gap:0;min-width:0}
@@ -2016,13 +2016,13 @@ export const WORKBUDDY_CARD_CSS = `
 /* 分区设置每行一行三列：标题 + 国内版 + 国际版，行高紧贴 28px 控件，
    不再把标题独占第一行、控件挤到第二行而浪费整半行空白。 */
 .dswba-unified-workbuddy .dswba-unified-regional .dswba-unified-general-row.dswba-unified-card-row-inline{
-  display:grid;grid-template-columns:minmax(100px,120px) minmax(0,1fr) minmax(0,1fr);gap:4px 8px;align-items:center;
+  display:grid;grid-template-columns:minmax(110px,140px) minmax(0,1fr) minmax(0,1fr);gap:4px 8px;align-items:center;
 }
 /* CN 专属行只有一列控件，不制造多余的空列。 */
 .dswba-unified-workbuddy .dswba-unified-regional .dswba-unified-general-row.dswba-unified-card-row-inline:not(:has(.dswba-unified-general-region-global)){
-  grid-template-columns:minmax(100px,120px) minmax(0,1fr);
+  grid-template-columns:minmax(110px,140px) minmax(0,1fr);
 }
-.dswba-unified-workbuddy .dswba-unified-regional .dswba-unified-general-row.dswba-unified-card-row-inline>.dswba-unified-card-row-copy{flex:none}
+.dswba-unified-workbuddy .dswba-unified-regional .dswba-unified-general-row.dswba-unified-card-row-inline>.dswba-unified-card-row-copy{flex:none;min-width:0;max-width:100%;overflow:hidden}
 .dswba-unified-workbuddy .dswba-unified-regional .dswba-unified-general-row.dswba-unified-card-row-inline>.dswba-unified-general-controls{display:contents}
 .dswba-unified-workbuddy .dswba-unified-regional .dswba-unified-general-row.dswba-unified-card-row-inline>.dswba-unified-general-controls>.dswba-unified-general-region{min-width:0;max-width:100%}
 /* 积分读数行：每区两行——第一行区域标签+开关，第二行位置下拉与开关左缘对齐；
@@ -2067,13 +2067,13 @@ export const WORKBUDDY_CARD_CSS = `
 /* 分区设置每行一行三列：标题 + 国内版 + 国际版，行高紧贴 28px 控件，
    不再把标题独占第一行、控件挤到第二行而浪费整半行空白。 */
 .dswba-unified-settings-shell .dswba-unified-regional .dswba-unified-general-row.dswba-unified-card-row-inline{
-  display:grid;grid-template-columns:minmax(100px,120px) minmax(0,1fr) minmax(0,1fr);gap:4px 8px;align-items:center;
+  display:grid;grid-template-columns:minmax(110px,140px) minmax(0,1fr) minmax(0,1fr);gap:4px 8px;align-items:center;
 }
 /* CN 专属行只有一列控件，不制造多余的空列。 */
 .dswba-unified-settings-shell .dswba-unified-regional .dswba-unified-general-row.dswba-unified-card-row-inline:not(:has(.dswba-unified-general-region-global)){
-  grid-template-columns:minmax(100px,120px) minmax(0,1fr);
+  grid-template-columns:minmax(110px,140px) minmax(0,1fr);
 }
-.dswba-unified-settings-shell .dswba-unified-regional .dswba-unified-general-row.dswba-unified-card-row-inline>.dswba-unified-card-row-copy{flex:none}
+.dswba-unified-settings-shell .dswba-unified-regional .dswba-unified-general-row.dswba-unified-card-row-inline>.dswba-unified-card-row-copy{flex:none;min-width:0;max-width:100%;overflow:hidden}
 .dswba-unified-settings-shell .dswba-unified-regional .dswba-unified-general-row.dswba-unified-card-row-inline>.dswba-unified-general-controls{display:contents}
 .dswba-unified-settings-shell .dswba-unified-regional .dswba-unified-general-row.dswba-unified-card-row-inline>.dswba-unified-general-controls>.dswba-unified-general-region{min-width:0;max-width:100%}
 /* 积分读数行：每区两行——第一行区域标签+开关，第二行位置下拉与开关左缘对齐；
@@ -2182,6 +2182,18 @@ export const WORKBUDDY_CARD_CSS = `
 .dswba-unified-oauth-guide{border:1px solid var(--dswba-border);border-radius:14px;background:var(--dswba-card)}
 .dswba-unified-oauth-guide .dsm-workbuddy-bar{justify-content:flex-start;margin:0}
 .dswba-unified-workbuddy .dsm-workbuddy-ledger-table-wrap,.dswba-unified-workbuddy .dsm-workbuddy-ledger-expiries,.dswba-unified-workbuddy .dsm-workbuddy-ledger-empty,.dswba-unified-workbuddy .dsm-workbuddy-ledger-disabled{border:1px solid var(--dswba-border);border-radius:13px;background:var(--dswba-card)}
+/* 「图标样式」选中态：统一设置页的两张设置卡重写了按钮底色与描边，
+   这里用更高特异性把选中项标成品牌色双描边 + 勾选标记；两态都预留右侧
+   勾选位，胶囊尺寸不跳变，深浅色均可辨。 */
+:is(.dswba-unified-workbuddy, .dswba-unified-settings-shell) .dswba-unified-settings-card .dsm-icon-choices button{position:relative;padding-right:22px}
+:is(.dswba-unified-workbuddy, .dswba-unified-settings-shell) .dswba-unified-settings-card .dsm-icon-choices button[aria-checked="true"]{
+  border-color:var(--dswba-brand);background:var(--dswba-card-strong);color:var(--dswba-brand);
+  box-shadow:inset 0 0 0 1px var(--dswba-brand);font-weight:600;
+}
+:is(.dswba-unified-workbuddy, .dswba-unified-settings-shell) .dswba-unified-settings-card .dsm-icon-choices button[aria-checked="true"]::after{
+  content:"✓";position:absolute;right:7px;top:50%;transform:translateY(-50%);
+  font-size:11px;line-height:1;color:var(--dswba-brand);
+}
 `
 /**
  * Composer credit readout styles, injected by the readout component itself.

@@ -70,6 +70,18 @@ describe('plugin icon preference', () => {
     expect(remounted.querySelector('svg.live-icon')).not.toBeNull()
   })
 
+  it('gives the selected icon style a visible checked state in the unified settings CSS', async () => {
+    const { WORKBUDDY_CARD_CSS } = await import('../src/client/styles.ts')
+    expect(WORKBUDDY_CARD_CSS).toContain('button[aria-checked="true"]')
+    expect(WORKBUDDY_CARD_CSS).toContain('border-color:var(--dswba-brand);background:var(--dswba-card-strong);color:var(--dswba-brand)')
+    expect(WORKBUDDY_CARD_CSS).toContain('box-shadow:inset 0 0 0 1px var(--dswba-brand)')
+    expect(WORKBUDDY_CARD_CSS).toContain('content:"✓"')
+    expect(WORKBUDDY_CARD_CSS).toContain('padding-right:22px')
+    const element = await mount()
+    expect(radio(element, 'claude').getAttribute('aria-checked')).toBe('true')
+    expect(radio(element, 'original').getAttribute('aria-checked')).toBe('false')
+  })
+
   it('keeps the previous choice and reports a browser storage refusal', async () => {
     const element = await mount()
     vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('denied') })
