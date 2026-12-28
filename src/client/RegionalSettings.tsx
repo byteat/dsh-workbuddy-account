@@ -19,7 +19,7 @@
  */
 import { createElement as h } from 'react'
 import { useEffect, useRef, useState } from 'react'
-import { HoverCard } from './HoverCard.tsx'
+import { HoverCard, InfoButton } from './HoverCard.tsx'
 import {
   writePoolPreferences,
   writeRegionCnBase,
@@ -435,10 +435,11 @@ export function RegionalSettings(props: RegionalSettingsProps) {
     'div',
     { className: 'dswba-unified-regional dswba-unified-settings-card dswba-hover-bound' },
     h('div', { className: 'dswba-unified-settings-card-head' },
-      h('div', { className: 'dswba-unified-settings-card-title' }, t('unified.regional.title')),
-      h('div', { className: 'dswba-unified-settings-card-sub' },
+      h('span', { className: 'dswba-unified-settings-card-title-wrap' },
         h(HoverCard, { title: t('unified.regional.title'), body: t('unified.regional.subtitle') },
-          h('span', { style: { cursor: 'help' } }, t('unified.regional.subtitle')))),
+          h('div', { className: 'dswba-unified-settings-card-title' }, t('unified.regional.title'))),
+        h(InfoButton, { title: t('unified.regional.title'), body: t('unified.regional.subtitle'), label: t('unified.regional.title') }),
+      ),
     ),
     h('div', { className: 'dswba-unified-general-regions' }, ...rows),
   )

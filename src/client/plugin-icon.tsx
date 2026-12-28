@@ -1,6 +1,7 @@
 import { createElement as h, useState, useSyncExternalStore } from 'react'
 import type { CSSProperties, JSX } from 'react'
 import { WORKBUDDY_PLUGIN_ICON } from './icon.ts'
+import { HoverCard, InfoButton } from './HoverCard.tsx'
 
 export type IconStyle = 'claude' | 'original'
 const storageKey = 'dsh-workbuddy-account.icon-style'
@@ -76,8 +77,11 @@ export function IconStylePreference({ t }: { t: (key: CopyKey) => string }): JSX
   const [error, setError] = useState(false)
   return h('div', { className: 'dsm-icon-preference' },
     h('div', { className: 'dsm-icon-preference-copy' },
-      h('b', null, t('row.iconStyleLabel')),
-      h('span', null, t('row.iconStyleHint'))),
+      h('span', { className: 'dsm-icon-preference-title-wrap' },
+        h(HoverCard, { title: t('row.iconStyleLabel'), body: t('row.iconStyleHint') },
+          h('b', null, t('row.iconStyleLabel'))),
+        h(InfoButton, { title: t('row.iconStyleLabel'), body: t('row.iconStyleHint'), label: t('row.iconStyleLabel') }),
+      )),
     h('div', { className: 'dsm-icon-choices', role: 'radiogroup', 'aria-label': t('row.iconStyleLabel') },
       ...(['original', 'claude'] as const).map(variant => h('button', {
         key: variant, type: 'button', role: 'radio', 'aria-checked': selected === variant,

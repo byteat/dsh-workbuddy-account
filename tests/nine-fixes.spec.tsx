@@ -190,4 +190,32 @@ describe('v1.5.5 nine-item regression', () => {
     expect(poolSrc).toContain("t('row.poolNoCandidateHint')")
     await m.unmount()
   })
+
+  it('8c. card subtitles, icon style and device mode descriptions live in hover/ⓘ popups', async () => {
+    stubFetch(url => ({
+      body: url.includes('global-checkin/state') ? stateOf(url.includes('region=cn') ? 'cn' : 'global')
+        : url.includes('/usage') ? usageOf(url.includes('region=cn') ? 'cn' : 'global') : {},
+    }))
+    const m = await mount(UnifiedSettingsPanel as never, { t, checkinT: t, settingsScope: fakeScope({}), surface: 'settings' })
+    await m.settle()
+    expect(m.container.querySelector('.dswba-unified-settings-card-sub'), 'card subtitles should be in popups').toBeNull()
+    expect(m.text()).not.toContain('unified.regional.subtitle')
+    expect(m.text()).not.toContain('row.iconStyleHint')
+    const popups: string[] = []
+    for (const btn of Array.from(m.container.querySelectorAll<HTMLElement>('.dswba-info-btn'))) {
+      await m.click(btn)
+      popups.push(m.container.querySelector('.dswba-info-card')?.textContent ?? '')
+      await m.click(btn)
+    }
+    const joined = popups.join('|')
+    expect(joined).toContain('unified.general.shared')
+    expect(joined).toContain('unified.regional.subtitle')
+    expect(joined).toContain('row.iconStyleHint')
+    // Device mode's static description is in the title hover/ⓘ too; the
+    // blocked/unsupported STATUS hint stays visible.
+    const poolSrc = readFileSync(resolve(process.cwd(), 'src/client/AccountPool.tsx'), 'utf8')
+    expect(poolSrc).toContain("title: t('row.deviceModeTitle'), body: `${t('row.deviceModeHintVirtual')} ${t('row.deviceModeHintReal')}`")
+    expect(poolSrc).toContain("modeHintBlocked\n              ? h('span', { className: 'dsm-workbuddy-hint' }, t('row.deviceModeRealUnsupported'))")
+    await m.unmount()
+  })
 })

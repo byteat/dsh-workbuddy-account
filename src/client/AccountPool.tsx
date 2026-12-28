@@ -2031,7 +2031,18 @@ export function AccountPool(props: AccountPoolProps): ReturnType<typeof h> | nul
       deviceMode === undefined || onDeviceModeChange === undefined
         ? null
         : h('div', { className: 'dsm-workbuddy-device-mode' },
-            h('span', { className: 'dsm-workbuddy-device-mode-title' }, t('row.deviceModeTitle')),
+            h('span', { className: 'dsm-workbuddy-device-mode-title-wrap' },
+              h(
+                HoverCard,
+                { title: t('row.deviceModeTitle'), body: `${t('row.deviceModeHintVirtual')} ${t('row.deviceModeHintReal')}` },
+                h('span', { className: 'dsm-workbuddy-device-mode-title' }, t('row.deviceModeTitle')),
+              ),
+              h(InfoButton, {
+                title: t('row.deviceModeTitle'),
+                body: `${t('row.deviceModeHintVirtual')} ${t('row.deviceModeHintReal')}`,
+                label: t('row.deviceModeTitle'),
+              }),
+            ),
             h('span', {
               className: 'dsm-workbuddy-device-mode-seg',
               role: 'group',
@@ -2050,12 +2061,11 @@ export function AccountPool(props: AccountPoolProps): ReturnType<typeof h> | nul
                 }, t(mode === 'virtual' ? 'row.deviceModeVirtual' : 'row.deviceModeReal'))
               }),
             ),
-            h('span', { className: 'dsm-workbuddy-hint' },
-              // 禁用时说的是"用不了以及为什么"，而不是当前档位的宣传语——后者会让
-              // 用户以为点一下就好了。
-              modeHintBlocked
-                ? t('row.deviceModeRealUnsupported')
-                : deviceMode === 'real' ? t('row.deviceModeHintReal') : t('row.deviceModeHintVirtual')),
+            // Static mode descriptions live in the title hover + ⓘ popup; only
+            // the blocked/unsupported STATUS hint stays visible in the body.
+            modeHintBlocked
+              ? h('span', { className: 'dsm-workbuddy-hint' }, t('row.deviceModeRealUnsupported'))
+              : null,
           ),
 
       h('div', { className: `dsm-workbuddy-pool-table${pool.checkinSupported ? ' dsm-workbuddy-pool-table-checkin' : ''}` },

@@ -14,7 +14,7 @@
  * @module dsh-workbuddy-account/client/GeneralSettings
  */
 import { createElement as h } from 'react'
-import { HoverCard } from './HoverCard.tsx'
+import { HoverCard, InfoButton } from './HoverCard.tsx'
 import { IconStylePreference } from './plugin-icon.tsx'
 import { CliBridgePickers } from './GeneralSettingsExtras.tsx'
 import {
@@ -122,8 +122,11 @@ export function GeneralSettings(props: GeneralSettingsProps) {
     'div',
     { className: 'dswba-unified-general dswba-unified-settings-card dswba-hover-bound' },
     h('div', { className: 'dswba-unified-settings-card-head' },
-      h('div', { className: 'dswba-unified-settings-card-title' }, t('unified.general.title')),
-      h('div', { className: 'dswba-unified-settings-card-sub' }, t('unified.general.shared')),
+      h('span', { className: 'dswba-unified-settings-card-title-wrap' },
+        h(HoverCard, { title: t('unified.general.title'), body: t('unified.general.shared') },
+          h('div', { className: 'dswba-unified-settings-card-title' }, t('unified.general.title'))),
+        h(InfoButton, { title: t('unified.general.title'), body: t('unified.general.shared'), label: t('unified.general.title') }),
+      ),
     ),
     h('div', { className: 'dswba-unified-general-shared' }, ...sharedRows),
     cliBridgeEnabledOf(config)
