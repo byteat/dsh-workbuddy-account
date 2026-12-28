@@ -584,7 +584,7 @@ export function tpsResultView(
 ): { text: string, tone: 'ok' | 'warn' | 'bad' } {
   const stamp = measuredAtMs === undefined ? '' : ` · ${t('row.tpsMeasuredAt', { at: formatDate(measuredAtMs) })}`
   if (result.outcome === 'skipped') {
-    return { text: `${result.message ?? t('row.probeSkipped')}${stamp}`, tone: 'warn' }
+    return { text: `${skippedTextOf(t, result.message)}${stamp}`, tone: 'warn' }
   }
   if (result.tokensPerSecond === undefined) {
     const reason = result.reason === 'few-chunks'

@@ -6,6 +6,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { outcomeText, skippedTextOf } from '../src/client/account-state.ts'
 import { runPoolBatch } from '../src/client/AccountPool.tsx'
+import { tpsResultView } from '../src/client/WorkBuddyCard.tsx'
 import { en, zh } from '../src/client/locales.ts'
 import { t } from './pool-render-helpers.tsx'
 
@@ -74,5 +75,18 @@ describe('skipped reason labels', () => {
       const rowLog = logs.find(text => text.includes('row.poolLogTestRow'))
       expect(rowLog).toContain(expected)
     }
+  })
+
+  it('tpsResultView splits skipped reasons the same way as model rows and the activity log', () => {
+    const zhT = (key: string): string => zh[key as keyof typeof zh] ?? key
+    const view = (message?: string) => tpsResultView(
+      { modelId: 'm1', outcome: 'skipped', samples: 0, ...message === undefined ? {} : { message } },
+      zhT, undefined,
+    )
+    expect(view(undefined).text).toBe('已跳过')
+    expect(view(cooldownReason).text).toBe(zh['row.probeSkippedCooldown'])
+    expect(view(readonlyReason).text).toBe(zh['row.probeSkipped'])
+    expect(view('自定义跳过原因').text).toBe('自定义跳过原因')
+    expect(view(undefined).tone).toBe('warn')
   })
 })
