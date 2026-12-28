@@ -116,6 +116,7 @@ import { updateStickyTabs } from './series-layout.ts'
 import { WORKBUDDY_CARD_CSS } from './styles.ts'
 import { searchReasonLabel, searchedView, signedOutNotice, signedOutText } from './searched-paths.ts'
 import type { Translate } from './searched-paths.ts'
+import { HoverCard, InfoButton } from './HoverCard.tsx'
 
 /**
  * #448 第四轮 review #4：统计面板的 fetcher 必须是稳定引用。
@@ -4318,7 +4319,9 @@ function WorkBuddyCardBody({
                         {regionStatus === undefined
                           ? null
                           : <span aria-hidden="true" className="dsm-workbuddy-tab-dot" style={dotStyle(regionStatus.status)} />}
-                        {region === 'cn' ? t('row.tabCn') : t('row.tabGlobal')}
+                        <HoverCard title={t('row.tabHint')} body={t('row.tabHint')}>
+                          <span className="dsm-workbuddy-tab-name">{region === 'cn' ? t('row.tabCn') : t('row.tabGlobal')}</span>
+                        </HoverCard>
                         {currentName === undefined
                           ? null
                           : <span
@@ -4347,15 +4350,10 @@ function WorkBuddyCardBody({
                     </div>
                   )
                 })}
+                <span className="dsm-workbuddy-tabs-info">
+                  <InfoButton title={t('row.tabHint')} body={t('row.tabHint')} label={t('row.tabHint')} />
+                </span>
               </div>
-              {/* What the two cells above ARE, stated once, directly under them.
-                   It used to sit inside the accounts panel — below the section
-                   tabs — where it read as a caption for the section tabs, the
-                   row that is not what it describes. A description of the
-                   region pair belongs against the region pair; and because it
-                   now lives outside every panel it stays readable from all five
-                   sections instead of disappearing with the first one. */}
-              <p className="dsm-workbuddy-models-summary dsm-workbuddy-tab-hint">{t('row.tabHint')}</p>
               {/* THE CARD'S SECTIONS. The region pair above is the SCOPE;
                   the shared area (sign-in tools + two settings cards) sits
                   BELOW every tabpanel and outside all of them, so switching

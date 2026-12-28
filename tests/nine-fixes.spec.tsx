@@ -160,4 +160,34 @@ describe('v1.5.5 nine-item regression', () => {
     expect(unifiedSrc).toContain("body: ct('footer.note')")
     expect(unifiedSrc).not.toContain("h('span', null, ct('footer.note'))")
   })
+
+  it('8b. only the three screenshot-exempt cards keep body descriptions; status hints stay', async () => {
+    stubFetch(url => ({
+      body: url.includes('global-checkin/state') ? stateOf(url.includes('region=cn') ? 'cn' : 'global')
+        : url.includes('/usage') ? usageOf(url.includes('region=cn') ? 'cn' : 'global') : {},
+    }))
+    const m = await mount(UnifiedSettingsPanel as never, { t, checkinT: t, settingsScope: fakeScope({}), surface: 'settings' })
+    await m.settle()
+    // The three exempt cards keep their copy verbatim.
+    expect(m.text()).toContain('unified.headerSubtitle')
+    expect(m.text()).toContain('unified.summary.checkedBreakdown')
+    expect(m.text()).toContain('unified.autoCheckinLabel')
+    // Static descriptions elsewhere are no longer rendered as body text.
+    expect(m.text()).not.toContain('row.poolRegionNote')
+    expect(m.text()).not.toContain('row.tabHint')
+    expect(m.container.querySelector('.dswba-unified-card-row-hint')).toBeNull()
+    // The corresponding ⓘ popup carries the pooled description.
+    const popups: string[] = []
+    for (const btn of Array.from(m.container.querySelectorAll<HTMLElement>('.dswba-info-btn'))) {
+      await m.click(btn)
+      popups.push(m.container.querySelector('.dswba-info-card')?.textContent ?? '')
+      await m.click(btn)
+    }
+    expect(popups.join('|')).toContain('unified.info.poolBody')
+    // Status / warning / feedback copy stays in its original place.
+    const poolSrc = readFileSync(resolve(process.cwd(), 'src/client/AccountPool.tsx'), 'utf8')
+    expect(poolSrc).toContain("t('row.poolServingOutside'")
+    expect(poolSrc).toContain("t('row.poolNoCandidateHint')")
+    await m.unmount()
+  })
 })

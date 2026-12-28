@@ -10,7 +10,7 @@
  * @module dsh-workbuddy-account/client/settings-ui
  */
 import { createElement as h } from 'react'
-import { HoverCard } from './HoverCard.tsx'
+import { HoverCard, InfoButton } from './HoverCard.tsx'
 import { regionsMapOf } from '../status-paths.ts'
 import type { WorkBuddyWebRegion } from '../status-paths.ts'
 import type { WorkBuddyPromo } from '../promo.ts'
@@ -63,11 +63,17 @@ export function settingsRow(
     'data-setting': key,
   },
     label === '' && hint === '' ? null : h('div', { className: 'dswba-unified-card-row-copy' },
-      tip === undefined
-        ? h('div', { className: 'dswba-unified-card-row-title' }, label)
-        : h(HoverCard, { title: label, body: tip },
-            h('div', { className: 'dswba-unified-card-row-title dswba-unified-card-row-title-hint' }, label)),
-      hint ? h('div', { className: 'dswba-unified-card-row-hint' }, hint) : null,
+      // Static descriptions live in the title hover card and ⓘ click popup,
+      // never as a body paragraph under the title.
+      h('span', { className: 'dswba-unified-card-row-title-wrap' },
+        h(HoverCard, { title: label, body: tip === undefined || tip === hint ? hint : `${hint} ${tip}` },
+          h('div', { className: 'dswba-unified-card-row-title dswba-unified-card-row-title-hint' }, label)),
+        hint || tip ? h(InfoButton, {
+          title: label,
+          body: tip === undefined || tip === hint ? hint : `${hint} ${tip}`,
+          label,
+        }) : null,
+      ),
     ),
     h('div', { className: 'dswba-unified-general-controls' }, controls),
   )
@@ -83,23 +89,26 @@ export function settingsToggle(
   disabled: boolean,
   showText = true,
 ) {
-  return h(HoverCard, { key, title: label, body: tip },
-    h('span', {
-      className: 'dswba-unified-general-toggle dsm-workbuddy-pool-switchrow',
-      style: { display: 'inline-flex', alignItems: 'center', gap: 6, cursor: disabled ? 'default' : 'pointer' },
-    },
-      h('label', { className: 'sw' },
-        h('input', {
-          type: 'checkbox',
-          checked,
-          disabled,
-          'data-setting': key,
-          onChange: (event: { currentTarget: { checked: boolean } }) => onChange(event.currentTarget.checked),
-        }),
-        h('span', { className: 'sw-track' }),
-      ),
-      showText ? h('span', { className: 'dswba-unified-general-toggle-label' }, label) : null,
-    ))
+  return h('span', { key, style: { display: 'inline-flex', alignItems: 'center' } },
+    h(HoverCard, { title: label, body: tip },
+      h('span', {
+        className: 'dswba-unified-general-toggle dsm-workbuddy-pool-switchrow',
+        style: { display: 'inline-flex', alignItems: 'center', gap: 6, cursor: disabled ? 'default' : 'pointer' },
+      },
+        h('label', { className: 'sw' },
+          h('input', {
+            type: 'checkbox',
+            checked,
+            disabled,
+            'data-setting': key,
+            onChange: (event: { currentTarget: { checked: boolean } }) => onChange(event.currentTarget.checked),
+          }),
+          h('span', { className: 'sw-track' }),
+        ),
+        showText ? h('span', { className: 'dswba-unified-general-toggle-label' }, label) : null,
+      )),
+    h(InfoButton, { title: label, body: tip, label }),
+  )
 }
 
 /** The inline 国内版 / 国际版 badge that marks a region-scoped control. */

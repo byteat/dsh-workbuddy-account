@@ -88,7 +88,9 @@ export const WORKBUDDY_CARD_CSS = `
  * accent-color hands size, radius and tick glyph to the platform. That is the
  * point: the box then follows the reader's OS and theme, which is what makes
  * it read as a checkbox rather than as a painted square. */
-.dsm-workbuddy-tabs{display:flex;gap:8px;align-items:stretch}
+.dsm-workbuddy-tabs{display:flex;gap:8px;align-items:stretch;margin-bottom:8px}
+.dsm-workbuddy-tabs-info{display:inline-flex;align-items:center;flex:0 0 auto}
+.dsm-workbuddy-tab-name{display:inline-flex;align-items:center}
 .dsm-workbuddy-tab-cell{display:flex;align-items:center;gap:4px;flex:1;min-width:0;padding:8px 12px;border:1px solid var(--dsw-alias-border-l2,#3a3d45);border-radius:10px;background:var(--dsw-alias-bg-layer-3,#2a2c33);transition:border-color .15s,background .15s}
 /* 除右侧对勾外的整个胶囊都是 tab 触发区；小徽标 margin-left:auto 靠右，
    pointer-events:none 只承载文字，点击穿透到 tab 按钮。 */
@@ -1844,6 +1846,7 @@ export const WORKBUDDY_CARD_CSS = `
 .dswba-unified-card-row-compact>.dswba-unified-general-controls{flex:0 0 auto}
 /* 行标题统一单行省略号，完整用途由 HoverCard 提供；不让长标题撑宽标题列。 */
 .dswba-unified-card-row-title{font-size:13px;font-weight:550;line-height:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dswba-unified-card-row-title-wrap{display:inline-flex;align-items:center;gap:0;min-width:0}
 .dswba-unified-card-row-title-hint{cursor:help}
 .dswba-unified-card-row-hint{font-size:12px;color:var(--dswba-sub);line-height:1.45;margin-top:2px}
 .dswba-unified-general-controls{display:flex;gap:8px;flex-wrap:wrap;align-items:center;min-width:0}

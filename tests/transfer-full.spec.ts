@@ -99,7 +99,9 @@ afterEach(async () => {
   await context?.fiber.dispose()
   context = undefined
   delete process.env['DSH_HOME']
-  await rm(root, { force: true, recursive: true })
+  // An in-flight atomic-write lock file can linger briefly after fiber dispose
+  // on busy CI hosts; retry the recursive removal instead of flaking ENOTEMPTY.
+  await rm(root, { force: true, recursive: true, maxRetries: 8, retryDelay: 50 })
 })
 
 describe('full export and restore of all accounts and settings', () => {

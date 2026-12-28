@@ -59,11 +59,10 @@ describe('pool heading notes and both-region current badges', () => {
       expect(head).not.toBeNull()
       const title = head.querySelector('h3.dsm-workbuddy-pool-title')
       const info = head.querySelector('.dswba-info-btn')
-      const note = head.querySelector('.dsm-workbuddy-pool-note-inline')
       expect(title?.textContent).toBe('row.poolTitle')
-      expect(note?.textContent).toBe('row.poolRegionNote')
+      expect(head.querySelector('.dsm-workbuddy-pool-note-inline'), 'description should be in popup').toBeNull()
       expect(head.querySelector('.dsm-workbuddy-free-quota-warn')).toBeNull()
-      expect(info && note && (info.compareDocumentPosition(note) & Node.DOCUMENT_POSITION_FOLLOWING)).toBeTruthy()
+      expect(info).not.toBeNull()
       await m.click(info!)
       expect(m.container.querySelector('.dswba-info-card')?.textContent).toContain('unified.info.poolBody')
     } finally {

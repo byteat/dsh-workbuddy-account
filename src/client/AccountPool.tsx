@@ -1841,7 +1841,6 @@ export function AccountPool(props: AccountPoolProps): ReturnType<typeof h> | nul
           h('h3', { className: 'dsm-workbuddy-pool-title' }, t('row.poolTitle')),
         ),
         h(InfoButton, { title: t('unified.info.poolTitle'), body: t('unified.info.poolBody'), label: t('row.poolTitle') }),
-        h('span', { className: 'dsm-workbuddy-pool-note dsm-workbuddy-pool-note-inline' }, t('row.poolRegionNote')),
       ),
       // With the pool off this is the manual picker (the badge would repeat its
       // name). With the pool on, both regions' "当前使用" badges live in the

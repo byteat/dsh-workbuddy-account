@@ -549,40 +549,32 @@ describe('the free-model quota warning', () => {
  * by key (`t` returns the key here), so rewording stays a locale-only change.
  */
 describe('the region-pair hint', () => {
-  it('sits directly under the region tabs and above the section tabs', async () => {
+  it('moves the region-pair description into the tab hover and ⓘ popup', async () => {
     routeFetch([[USAGE_PATH, () => ({ body: usageOf() })], ['*', () => ({ body: {} })]])
     const m = await mount(WorkBuddyCard, { t, settingsScope: fakeScope({}), view: 'page' })
     await m.settle()
 
-    const hint = m.container.querySelector('.dsm-workbuddy-tab-hint')
-    expect(hint, 'the region hint is not rendered').not.toBeNull()
-    expect(hint?.textContent).toContain('row.tabHint')
-
-    const html = m.html()
-    const regions = html.indexOf('class="dsm-workbuddy-tabs"')
-    const hintAt = html.indexOf('class="dsm-workbuddy-models-summary dsm-workbuddy-tab-hint"')
-    const sections = html.indexOf('class="dsm-workbuddy-panels"')
-    expect(regions, 'no region tab row').toBeGreaterThan(-1)
-    expect(sections, 'no section tab row').toBeGreaterThan(-1)
-    expect(hintAt, 'the hint is not between the two tab rows').toBeGreaterThan(regions)
-    expect(hintAt, 'the hint is below the section tabs').toBeLessThan(sections)
+    expect(m.container.querySelector('.dsm-workbuddy-tab-hint'), 'static region hint should not be in body').toBeNull()
+    const tabs = m.container.querySelector('.dsm-workbuddy-tabs')!
+    expect(tabs.querySelector('.dsm-workbuddy-tab-name')?.textContent).toContain('row.tabCn')
+    const info = tabs.querySelector('.dswba-info-btn')
+    expect(info, 'no ⓘ beside the region pair').not.toBeNull()
+    await m.click(info!)
+    expect(m.container.querySelector('.dswba-info-card')?.textContent).toContain('row.tabHint')
     await m.unmount()
   })
 
-  it('stays visible from every section, not only the accounts one', async () => {
-    // Living inside the accounts panel meant `hidden` took it with that panel.
-    // Outside every panel there is no state in which it is hidden.
+  it('keeps the region-pair ⓘ trigger outside every hideable panel', async () => {
     routeFetch([[USAGE_PATH, () => ({ body: usageOf() })], ['*', () => ({ body: {} })]])
     const m = await mount(WorkBuddyCard, { t, settingsScope: fakeScope({}), view: 'page' })
     await m.settle()
 
-    const hint = m.container.querySelector('.dsm-workbuddy-tab-hint')
-    expect(hint, 'the region hint is not rendered').not.toBeNull()
-    // No ancestor of the hint may be a hideable panel.
-    let node: Element | null = hint
+    const info = m.container.querySelector('.dsm-workbuddy-tabs .dswba-info-btn')
+    expect(info, 'no ⓘ beside the region pair').not.toBeNull()
+    let node: Element | null = info
     while (node !== null && node !== m.container) {
       expect(node.classList.contains('dsm-workbuddy-panel'),
-        'the hint is inside a section panel and will disappear with it').toBe(false)
+        'the ⓘ is inside a section panel and will disappear with it').toBe(false)
       node = node.parentElement
     }
     await m.unmount()
@@ -930,31 +922,22 @@ describe('the free-quota warning sits beside the pool heading', () => {
     expect(head, 'no pool heading row').not.toBeNull()
     const titleRow = head?.querySelector('.dsm-workbuddy-pool-title-row')
     expect(titleRow, 'no pool title row').not.toBeNull()
-    const note = titleRow?.querySelector('.dsm-workbuddy-pool-note-inline')
-    expect(note?.textContent).toContain('row.poolRegionNote')
+    expect(titleRow?.querySelector('.dsm-workbuddy-pool-note-inline'), 'pool description should be in popup').toBeNull()
     const info = titleRow?.querySelector('.dswba-info-btn')
     expect(info, 'no info button beside the title').not.toBeNull()
     await m.click(info!)
     expect(m.container.querySelector('.dswba-info-card')?.textContent).toContain('unified.info.poolBody')
-    expect(note?.parentElement?.querySelector('h3.dsm-workbuddy-pool-title')?.textContent).toContain('row.poolTitle')
+    expect(titleRow?.querySelector('h3.dsm-workbuddy-pool-title')?.textContent).toContain('row.poolTitle')
     await m.unmount()
   })
 
-  it('is no longer one of the region-pair paragraphs', async () => {
-    // The old home is asserted as an ABSENCE, so a later refactor cannot quietly
-    // put a second copy back above the tabs while this one stays here.
+  it('keeps the free-model caveat out of the region-pair body', async () => {
     routeFetch([[USAGE_PATH, () => ({ body: usageOf() })], ['*', () => ({ body: {} })]])
     const m = await mount(WorkBuddyCard, { t, settingsScope: fakeScope({}), view: 'page' })
     await m.settle()
 
-    // SIBLING, not descendant: the region hint and the pool share one big
-    // container (`dsm-workbuddy-usage`), so a descendant check would fail for the
-    // right reason on the wrong evidence. What the old layout had was the warning
-    // as the very NEXT element after the hint — that is what must not come back.
-    const hint = m.container.querySelector('.dsm-workbuddy-tab-hint')
-    expect(hint, 'no region hint').not.toBeNull()
-    expect(hint?.nextElementSibling?.className ?? '',
-      'the warning is a sibling of the region hint again').not.toContain('dsm-workbuddy-free-quota-warn')
+    expect(m.container.querySelector('.dsm-workbuddy-tab-hint'), 'no region-pair body paragraph').toBeNull()
+    expect(m.container.querySelector('.dsm-workbuddy-free-quota-warn'), 'no free-quota body paragraph').toBeNull()
     await m.unmount()
   })
 })
