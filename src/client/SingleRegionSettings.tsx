@@ -317,7 +317,7 @@ export function SingleRegionSettings(props: SingleRegionSettingsProps) {
   // and a tidy two-column list below it, so nothing squeezes into a side track.
   items.push(h('div', {
     key: 'mediaModels',
-    className: 'dswba-unified-single-item dswba-unified-single-item-full dswba-single-media-block dswba-unified-media-details',
+    className: 'dswba-unified-single-item dswba-unified-single-item-full dswba-single-media-panel',
     'data-setting': 'mediaModels',
   },
     h('div', { className: 'dswba-single-media-head' },
@@ -325,23 +325,27 @@ export function SingleRegionSettings(props: SingleRegionSettingsProps) {
         h(HoverCard, { title: t('row.mediaModelsLabel'), body: t('row.mediaModelsHint') },
           h('span', { className: 'dswba-unified-card-row-title dswba-unified-card-row-title-hint' }, t('row.mediaModelsLabel'))),
         h(InfoButton, { title: t('row.mediaModelsLabel'), body: t('row.mediaModelsHint'), label: t('row.mediaModelsLabel') }),
+      ),
+      h('span', { className: 'dswba-unified-single-item-tag' },
         regionTag('cn', t),
       ),
-      h('button', {
-        type: 'button',
-        className: 'dsm-btn dsm-btn-outline dsm-workbuddy-pool-small-btn',
-        disabled: mediaBusy || !cnOn,
-        onClick: () => { void loadMediaModels(true) },
-      }, mediaBusy ? t('row.mediaModelsRefreshing') : t('row.mediaModelsRefresh')),
+      h('div', { className: 'dswba-unified-single-item-control' },
+        h('button', {
+          type: 'button',
+          className: 'dsm-btn dsm-btn-outline dsm-workbuddy-pool-small-btn',
+          disabled: mediaBusy || !cnOn,
+          onClick: () => { void loadMediaModels(true) },
+        }, mediaBusy ? t('row.mediaModelsRefreshing') : t('row.mediaModelsRefresh')),
+      ),
     ),
-    h('div', { className: 'dswba-unified-media-body dswba-single-media-body' },
+    h('div', { className: 'dswba-single-media-body' },
       mediaError === undefined ? null : h('span', { className: 'dsm-workbuddy-media-error', role: 'alert' }, t('row.mediaModelsError', { message: mediaError })),
       mediaByCn === undefined
         ? h('span', { className: 'dsm-workbuddy-media-empty' }, mediaBusy ? t('row.mediaModelsRefreshing') : '')
         : mediaByCn.length === 0
           ? h('span', { className: 'dsm-workbuddy-media-empty' }, t('row.mediaModelsEmpty'))
-          : h('ul', { className: 'dsm-workbuddy-media-list dswba-single-media-list' }, ...mediaByCn.map(model =>
-              h('li', { key: model.id, className: 'dsm-workbuddy-media-row dswba-single-media-row' },
+          : h('ul', { className: 'dswba-single-media-list' }, ...mediaByCn.map(model =>
+              h('li', { key: model.id, className: 'dswba-single-media-row' },
                 h('span', { className: 'dsm-workbuddy-media-name' }, model.name),
                 h('span', { className: 'dsm-workbuddy-media-id' }, model.id),
                 h('span', { className: 'dswba-single-media-tags' }, ...model.tags.map(tag =>

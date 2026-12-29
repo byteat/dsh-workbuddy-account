@@ -1858,39 +1858,32 @@ export const WORKBUDDY_CARD_CSS = `
 .dsm-workbuddy-sdk-master{margin-bottom:6px}
 .dsm-workbuddy-diag{margin-bottom:6px}
 .dswba-unified-card-row-title-hint{cursor:help}
-/* 单区设置卡：开关类一行两项（左标签+ⓘ，右国内版紧贴开关右对齐）；
-   输入框、下拉、媒体列表一律通栏独占一行，标签/标记固定列宽对齐，互不撑高。 */
-.dswba-unified-single-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;align-items:start}
-.dswba-unified-single-item{display:flex;align-items:center;gap:8px;min-width:0;padding:6px 10px;border:1px solid var(--dswba-border-soft);border-radius:9px;background:var(--dswba-card)}
+/* 单区设置卡：所有行共享同一套三轨像素列宽（名称 170px / 国内版 38px / 控件弹性）。
+   半行开关与通栏输入框、媒体列表标题行的国内版和控件起点因此全部落在同一竖线上。 */
+.dswba-unified-single-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;align-items:stretch}
+.dswba-unified-single-item{display:grid;grid-template-columns:170px 38px minmax(0,1fr);column-gap:6px;align-items:center;min-width:0;padding:6px 10px;border:1px solid var(--dswba-border-soft);border-radius:9px;background:var(--dswba-card)}
 .dswba-unified-single-item-full{grid-column:1 / -1}
-.dswba-unified-single-item-copy{display:inline-flex;align-items:center;gap:4px;min-width:0;flex:1 1 auto}
+.dswba-unified-single-item-copy{display:inline-flex;align-items:center;gap:4px;min-width:0;width:100%}
 .dswba-unified-single-item-copy .dswba-unified-card-row-title{min-width:0;flex:0 1 auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.dswba-unified-single-item-tag{flex:none;display:inline-flex;align-items:center}
-.dswba-unified-single-item-control{flex:none;display:inline-flex;align-items:center;justify-content:flex-end}
-/* 通栏项：标签列 150px 固定、国内版列 42px 固定、控件占满剩余宽度靠左对齐 */
-.dswba-unified-single-item-full .dswba-unified-single-item-copy{flex:0 0 150px}
-.dswba-unified-single-item-full .dswba-unified-single-item-tag{width:42px}
-.dswba-unified-single-item-full .dswba-unified-single-item-control{flex:1 1 auto;min-width:0;justify-content:flex-start}
-.dswba-unified-single-item-full .dswba-unified-single-item-control :is(select){width:min(280px,100%);max-width:100%;min-width:0}
-.dswba-unified-single-item-full .dswba-unified-single-item-control .dsm-workbuddy-cnbase{display:flex;align-items:center;flex-wrap:wrap;gap:6px;width:100%}
+.dswba-unified-single-item-tag{display:inline-flex;align-items:center;justify-content:flex-start}
+.dswba-unified-single-item-control{display:flex;align-items:center;justify-content:flex-start;flex-wrap:wrap;gap:6px;min-width:0;width:100%}
+.dswba-unified-single-item-control :is(select,input[type=url]){max-width:100%;min-width:0}
+.dswba-unified-single-item-full .dswba-unified-single-item-control .dsm-workbuddy-cnbase{display:flex;align-items:center;flex-wrap:wrap;gap:6px;width:100%;margin:0;padding:0;border:0;background:transparent}
 .dswba-unified-single-item-full .dswba-unified-single-item-control .dsm-workbuddy-cnbase-input{flex:1 1 180px;min-width:0;width:auto}
 .dswba-unified-single-item-full .dswba-unified-single-item-control .dswba-single-video-picks select{width:170px}
 .dswba-unified-single-item-full .dswba-unified-single-item-control .dswba-single-video-picks label{display:inline-flex;align-items:center;gap:6px}
-/* 媒体模型通栏块：标题行紧凑，列表在下方两列平铺，标签与名称基线对齐 */
-.dswba-single-media-block{flex-direction:column;align-items:stretch;gap:8px}
-.dswba-single-media-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
-.dswba-single-media-head .dswba-unified-single-item-copy{flex:1 1 auto;display:inline-flex;align-items:center;gap:8px}
-.dswba-single-media-head .dswba-unified-single-item-copy .dswba-info-wrap{margin-right:4px}
-.dswba-single-media-body{font-size:11.5px;line-height:16px}
-.dswba-single-media-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 12px;margin:0;padding:0;list-style:none}
-.dswba-single-media-row{display:flex;align-items:center;gap:8px;min-width:0;padding:4px 8px;border-radius:7px;background:var(--dswba-card-strong)}
-.dswba-single-media-row .dsm-workbuddy-media-name{flex:none;max-width:45%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* 媒体模型通栏面板：独立类名不受旧 media-details 规则污染；标题行同为 170/38/1fr 网格，列表在下方两列平铺 */
+.dswba-single-media-panel{display:flex;flex-direction:column;align-items:stretch;gap:8px}
+.dswba-single-media-head{display:grid;grid-template-columns:170px 38px minmax(0,1fr);column-gap:6px;align-items:center}
+.dswba-single-media-body{font-size:11.5px;line-height:16px;color:var(--dswba-sub)}
+.dswba-single-media-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 10px;margin:0;padding:0;list-style:none}
+.dswba-single-media-row{display:flex;align-items:center;gap:8px;min-width:0;padding:4px 8px;border-radius:7px;background:var(--dswba-card-strong);font-size:11.5px;line-height:16px}
+.dswba-single-media-row .dsm-workbuddy-media-name{flex:none;max-width:45%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--dswba-text,inherit)}
 .dswba-single-media-row .dsm-workbuddy-media-id{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .dswba-single-media-tags{flex:none;display:inline-flex;align-items:center;gap:4px;flex-wrap:nowrap}
-@container (max-width:430px){
+@container (max-width:480px){
   .dswba-unified-single-grid{grid-template-columns:minmax(0,1fr)}
-  .dswba-unified-single-item-full .dswba-unified-single-item-copy{flex:1 1 auto}
-  .dswba-unified-single-item-full{flex-wrap:wrap}
+  .dswba-unified-single-item,.dswba-single-media-head{grid-template-columns:minmax(0,1fr) 38px auto}
   .dswba-single-media-list{grid-template-columns:minmax(0,1fr)}
 }
 [data-dsw-title]:not(button):not(input):not(select):not(option){cursor:help}
