@@ -558,7 +558,7 @@ describe('the switch controls AUTOMATIC routing, not manual actions', () => {
     const popups: string[] = []
     for (const btn of infoBtns) {
       await m.click(btn)
-      popups.push(m.container.querySelector('.dswba-info-card')?.textContent ?? '')
+      popups.push(document.querySelector('.dswba-info-card')?.textContent ?? '')
       await m.click(btn)
     }
     expect(popups.join('|')).toContain('row.poolEnabledHint')
@@ -669,7 +669,7 @@ describe('manual mode can actually pick the serving account', () => {
     const popups: string[] = []
     for (const btn of infoBtns) {
       await m.click(btn)
-      popups.push(m.container.querySelector('.dswba-info-card')?.textContent ?? '')
+      popups.push(document.querySelector('.dswba-info-card')?.textContent ?? '')
       await m.click(btn)
     }
     expect(popups.join('|')).toContain('row.poolEnabledHint')

@@ -1,19 +1,21 @@
-# 设置排版与提示细节修正 / Settings layout and tooltip refinements
+# 弹层防裁切与全局对齐梳理 / Popup clipping fix and alignment overhaul
 
 ## 中文
 
-- **「共用偏好开关」标题与选项字号**：放大的是「共用偏好开关」这六个字的标题（14.5px），下方选项标签恢复 12.5px。
-- **左右两列分隔**：共用偏好开关两列间距加宽，每项加轻量边框/卡片底分隔，左列开关不再挨着右列文字，避免误看。
-- **「显示积分」排版**：改为清晰的两行结构——第一行区域标记加开关，第二行整宽下拉框，修掉之前下拉框错位偏移的问题。
-- **积分旁绿色图标**：✓/⚡ 等图标改用自定义提示卡，鼠标悬停和点击都能显示说明（原先原生 `title` 点击不弹）。
-- **分区设置提示范围**：只在鼠标悬停行首文字或点击 ⓘ 时弹出说明，鼠标移到开关上不再弹提示框。
-- **帮助光标**：文字/图标提示处统一显示问号光标（`cursor: help`），按钮保持手型光标（`cursor: pointer`）。
+- **悬停与信息按钮弹窗彻底不再被裁切**：`HoverCard` 提示与 ⓘ 点击弹窗统一改用 Portal 挂到 `document.body` 并按视口坐标固定定位、自动收边。此前行标题与账号池面板设了 `overflow: hidden`，把弹窗裁掉导致鼠标悬浮和点击信息按钮都不出现描述。
+- **补齐遗漏的描述提示**：新增全局原生 `title` 描述接管——自动排序/手动排序、行内编辑/上下移动/删除/设备按钮、模型「图片/可关闭思考」与测试/测速按钮等带原生 `title` 的控件，悬停立即显示同款说明卡，离开时原样恢复 `title`；「积分统计」标题补上悬停说明与 ⓘ 弹窗。
+- **共用偏好开关归位**：标题「共用偏好开关」字号恢复与普通行标题一致（13px，与「失败重试间隔」相同），标题与 8 个子开关放在同一个行卡片内作为「通用设置」的子卡片，子开关文字在前、开关在后，两列间距加宽。
+- **列与控件严格对齐**：
+  - 通用设置、分区设置、单区设置的行首标签左缘统一对齐；
+  - 分区设置所有行的「国内版 / 国际版」标记、开关、下拉框左缘分别对齐，「显示积分」的开关与下拉框也落在同一列线上；
+  - 单区设置采用固定三列网格（名称 / 国内版标记 / 控件），每列内部标签、标记、开关与输入框宽度位置逐行对齐；
+  - 「图标样式」行使用与其他行一致的行首标题 + ⓘ 结构。
+- **弹窗互不打架**：设置行的悬停弹窗只包文字标签，ⓘ 按钮放在悬停弹窗外部并列，点 ⓘ 只弹说明弹窗、不叠出悬停提示。
 
 ## English
 
-- **"Shared preference switches" title vs option size**: the group title "共用偏好开关" grows to 14.5px; option labels return to 12.5px.
-- **Two-column separation**: wider column gap and a light card border per item separate left-column switches from right-column labels so they never read as one row item.
-- **"Show credits" row layout**: clean two-line structure per region — tag and switch on line 1, full-width position select on line 2 — fixing the misaligned dropdown.
-- **Green status icons by credits**: ✓/⚡ stamps use a styled tooltip card that opens on both hover and click (native `title` never opened on click).
-- **Regional settings tooltip scope**: hints appear only on hovering the leading row title or clicking ⓘ, not when hovering the switch itself.
-- **Help cursor**: hover-to-describe text/icons show the question-mark cursor (`cursor: help`) while buttons keep the hand cursor (`cursor: pointer`).
+- **Popups never clipped again**: `HoverCard` tooltips and ⓘ click dialogs now render through a portal into `document.body` with viewport-fixed, clamped coordinates. Previously card titles and pool panels had `overflow: hidden`, clipping popups so hover and ⓘ clicks showed nothing.
+- **Missing descriptions covered**: a delegated tooltip layer takes over native `title` controls (sort segments, row action buttons, model image/thinking labels, test/TPS buttons) showing the same styled card immediately on hover and restoring `title` verbatim on leave; the "Credit statistics" heading gains a hover card and ⓘ button.
+- **Shared switches in one sub-card**: the "共用偏好开关" title matches regular row titles (13px, same as "失败重试间隔"), and sits together with its 8 switches inside a single sub-card of "通用设置" with text before switches and a wider two-column gap.
+- **Strict alignment**: leading labels align across 通用设置 / 分区设置 / 单区设置; regional tags, switches and selects share one vertical line per column (including "显示积分"); single-region rows use a fixed three-column grid (label / tag / control); "图标样式" uses the standard row title structure.
+- **No popup collisions**: row hover cards wrap only the label text with ⓘ buttons as siblings, so clicking ⓘ opens only the dialog without stacking a hover tooltip.

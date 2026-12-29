@@ -48,7 +48,7 @@ describe('restore default model selection (#371)', () => {
     const info = m.container.querySelector<HTMLElement>('.dsm-workbuddy-models-title-wrap .dswba-info-btn')
     expect(info, 'model heading ⓘ is missing').not.toBeNull()
     await m.click(info!)
-    expect(m.container.querySelector('.dswba-info-card')?.textContent).toContain('row.modelsEmptyHint')
+    expect(document.querySelector('.dswba-info-card')?.textContent).toContain('row.modelsEmptyHint')
     await m.click(info!)
 
     save!.click()

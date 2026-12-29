@@ -49,7 +49,7 @@ describe('CN cooldown preferences', () => {
       const popupTexts: string[] = []
       for (const info of Array.from(card.container.querySelectorAll('.dswba-info-btn'))) {
         await card.click(info)
-        popupTexts.push(card.container.querySelector('.dswba-info-card')?.textContent ?? '')
+        popupTexts.push(document.querySelector('.dswba-info-card')?.textContent ?? '')
         await card.click(info)
       }
       for (const hint of hints) expect(popupTexts.join('|')).toContain(hint)

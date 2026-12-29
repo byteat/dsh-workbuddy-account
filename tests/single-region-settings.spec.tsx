@@ -72,7 +72,7 @@ describe('单区设置 card', () => {
       for (const item of items) {
         expect(item.querySelector('.dswba-unified-general-tag.dswba-unified-general-region-cn')).not.toBeNull()
         expect(item.querySelector('.dswba-info-btn')).not.toBeNull()
-        expect(item.closest('.dswba-hover-card-wrap')).not.toBeNull()
+        expect(item.querySelector('.dswba-hover-card-wrap')).not.toBeNull()
         expect(item.querySelectorAll('.dswba-info-btn')).toHaveLength(1)
       }
       expect(WORKBUDDY_CARD_CSS).toContain('.dswba-unified-single-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))')
@@ -128,17 +128,17 @@ describe('单区设置 card', () => {
     }
   })
 
-  it('shows the description when hovering the switch and on clicking the single ⓘ', async () => {
+  it('shows the description when hovering the label and on clicking the single ⓘ', async () => {
     const { m } = await renderCard()
     try {
       const item = m.container.querySelector<HTMLElement>('[data-setting=growthTravel]')!
-      const wrap = item.closest<HTMLElement>('.dswba-hover-card-wrap')!
+      const wrap = item.querySelector<HTMLElement>('.dswba-hover-card-wrap')!
       expect(wrap).not.toBeNull()
       // Hovering anywhere on the item — including the switch — opens the hint.
       await act(async () => {
         wrap.dispatchEvent(new MouseEvent('mouseover', { bubbles: true, relatedTarget: document.body }))
       })
-      expect(wrap.querySelector('[role=tooltip]')?.textContent).toContain('row.poolGrowthTravelHint')
+      expect(document.querySelector('[role=tooltip]')?.textContent).toContain('row.poolGrowthTravelHint')
       await act(async () => {
         wrap.dispatchEvent(new MouseEvent('mouseout', { bubbles: true, relatedTarget: document.body }))
       })

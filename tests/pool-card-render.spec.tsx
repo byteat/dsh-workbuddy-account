@@ -511,7 +511,7 @@ describe('the free-model quota warning', () => {
     expect(info, 'the pool info button is not rendered').not.toBeNull()
     expect(m.container.querySelector('.dsm-workbuddy-pool-head .dsm-workbuddy-free-quota-warn')).toBeNull()
     await m.click(info!)
-    expect(m.container.querySelector('.dswba-info-card')?.textContent).toContain('unified.info.poolBody')
+    expect(document.querySelector('.dswba-info-card')?.textContent).toContain('unified.info.poolBody')
     await m.unmount()
   })
 
@@ -560,7 +560,7 @@ describe('the region-pair hint', () => {
     const info = tabs.querySelector('.dswba-info-btn')
     expect(info, 'no ⓘ beside the region pair').not.toBeNull()
     await m.click(info!)
-    expect(m.container.querySelector('.dswba-info-card')?.textContent).toContain('row.tabHint')
+    expect(document.querySelector('.dswba-info-card')?.textContent).toContain('row.tabHint')
     await m.unmount()
   })
 
@@ -926,7 +926,7 @@ describe('the free-quota warning sits beside the pool heading', () => {
     const info = titleRow?.querySelector('.dswba-info-btn')
     expect(info, 'no info button beside the title').not.toBeNull()
     await m.click(info!)
-    expect(m.container.querySelector('.dswba-info-card')?.textContent).toContain('unified.info.poolBody')
+    expect(document.querySelector('.dswba-info-card')?.textContent).toContain('unified.info.poolBody')
     expect(titleRow?.querySelector('h3.dsm-workbuddy-pool-title')?.textContent).toContain('row.poolTitle')
     await m.unmount()
   })

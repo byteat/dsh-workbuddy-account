@@ -35,6 +35,7 @@ import { renderLog, usePoolLog } from './AccountPool.tsx'
 import { GeneralSettings } from './GeneralSettings.tsx'
 import { RegionalSettings } from './RegionalSettings.tsx'
 import { SingleRegionSettings } from './SingleRegionSettings.tsx'
+import { DescriptionTooltips } from './DescriptionTooltips.tsx'
 import { HoverCard, InfoButton } from './HoverCard.tsx'
 import {
   API, C, CheckGlyph, LockGlyph,
@@ -799,5 +800,6 @@ export function UnifiedSettingsPanel(props: UnifiedSettingsPanelProps) {
     historyCard,
     checkinState ? footer : null,
     cheerFooterCard,
+    h(DescriptionTooltips, { key: 'native-description-tooltips' }),
   )
 }

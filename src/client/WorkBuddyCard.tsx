@@ -94,6 +94,7 @@ import { WorkBuddyLedgerPanel } from './WorkBuddyLedgerPanel.tsx'
 import { fetchDeviceSettings, putDeviceMode, putDeviceProfile } from './device-profile.ts'
 import type { WorkBuddyDeviceMode, WorkBuddyDeviceSettings } from './device-profile.ts'
 import { OAuthSignIn } from './OAuthSignIn.tsx'
+import { DescriptionTooltips } from './DescriptionTooltips.tsx'
 import { AccountTransfer } from './AccountTransfer.tsx'
 // `createLatestWins` is the same tested latest-wins factory the Host uses for
 // rotation, imported rather than re-implemented: the rule has one definition
@@ -5672,8 +5673,9 @@ function WorkBuddyCardBody({
     return (
       <div className={settingsSurface ? 'dsm-workbuddy-page dsm-workbuddy-settings' : 'dsm-workbuddy-page'} ref={page => { if (page !== null) requestAnimationFrame(() => { updateStickyTabs(page) }) }} onScroll={event => { updateStickyTabs(event.currentTarget) }}>
         {pageHead}
-        <div className="dsm-workbuddy-page-body">{cardBody}</div>
-      </div>
+      <div className="dsm-workbuddy-page-body">{cardBody}</div>
+      <DescriptionTooltips />
+    </div>
     )
   }
 

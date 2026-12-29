@@ -57,7 +57,7 @@ describe('full account + settings transfer dialog', () => {
     expect(view.text()).not.toContain('row.transferSettingsSaltHint')
     const info = view.container.querySelector<HTMLElement>('.dswba-info-btn')!
     await view.click(info)
-    expect(view.container.querySelector('.dswba-info-card')?.textContent).toContain('row.transferSettingsSaltHint')
+    expect(document.body.querySelector('.dswba-info-card')?.textContent).toContain('row.transferSettingsSaltHint')
     await view.click(info)
     expect(view.text()).toContain('unified.region.cn')
     await view.click(view.button('row.transferImportConfirm'))
@@ -79,10 +79,10 @@ describe('full account + settings transfer dialog', () => {
     const wraps = view.container.querySelectorAll('.dsm-workbuddy-bar-actions .dswba-hover-card-wrap')
     expect(wraps).toHaveLength(2)
     await act(async () => { wraps[0]!.dispatchEvent(new MouseEvent('mouseover', { bubbles: true, relatedTarget: document.body })) })
-    const tip = view.container.querySelector('[role=tooltip]')
+    const tip = document.querySelector('[role=tooltip]')
     expect(tip?.textContent).toContain('unified.tip.export')
     await act(async () => { wraps[0]!.dispatchEvent(new MouseEvent('mouseout', { bubbles: true, relatedTarget: document.body })) })
-    expect(view.container.querySelector('[role=tooltip]')).toBeNull()
+    expect(document.querySelector('[role=tooltip]')).toBeNull()
     await view.unmount()
   })
 

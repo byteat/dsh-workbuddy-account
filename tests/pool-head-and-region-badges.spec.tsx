@@ -64,7 +64,7 @@ describe('pool heading notes and both-region current badges', () => {
       expect(head.querySelector('.dsm-workbuddy-free-quota-warn')).toBeNull()
       expect(info).not.toBeNull()
       await m.click(info!)
-      expect(m.container.querySelector('.dswba-info-card')?.textContent).toContain('unified.info.poolBody')
+      expect(document.querySelector('.dswba-info-card')?.textContent).toContain('unified.info.poolBody')
     } finally {
       await m.unmount()
     }

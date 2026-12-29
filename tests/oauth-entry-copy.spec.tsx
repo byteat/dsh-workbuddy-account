@@ -37,7 +37,7 @@ describe('read-only hint points to the single web sign-in entry', () => {
     await act(async () => {
       button.dispatchEvent(new MouseEvent('mouseover', { bubbles: true, relatedTarget: document.body }))
     })
-    expect(m.container.querySelector('[role=tooltip]')?.textContent).toContain('row.oauthInfo')
+    expect(document.querySelector('[role=tooltip]')?.textContent).toContain('row.oauthInfo')
     await m.unmount()
   })
 })

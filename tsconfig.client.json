@@ -111,5 +111,6 @@
 "tests/oauth-entry-copy.spec.tsx",
 "tests/skipped-reason.spec.tsx",
 "tests/layout-alignment.spec.tsx",
-"tests/single-region-settings.spec.tsx"
+"tests/single-region-settings.spec.tsx",
+"tests/description-portal.spec.tsx"
   ]}

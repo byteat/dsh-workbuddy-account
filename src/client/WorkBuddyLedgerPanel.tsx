@@ -25,6 +25,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { createElement as h } from 'react'
 import type { ReactElement } from 'react'
+import { HoverCard, InfoButton } from './HoverCard.tsx'
 import type { WorkBuddyRegion } from '../upstream.ts'
 import {
   WORKBUDDY_POOL_ACCOUNT_PARAM,
@@ -185,7 +186,12 @@ export function WorkBuddyLedgerPanel(props: WorkBuddyLedgerPanelProps): ReactEle
         .dsm-workbuddy-ledger-delta-down{color:var(--dsw-alias-state-error-primary,#ef4444)}
       `}</style>
       <div className="dsm-workbuddy-ledger-head">
-        <h3 className="dsm-workbuddy-ledger-title">{t('row.ledgerTitle')}</h3>
+        <span className="dswba-unified-settings-card-title-wrap">
+          <HoverCard title={t('row.ledgerTitle')} body={t('row.ledgerHint')}>
+            <h3 className="dsm-workbuddy-ledger-title">{t('row.ledgerTitle')}</h3>
+          </HoverCard>
+          <InfoButton title={t('row.ledgerTitle')} body={t('row.ledgerHint')} label={t('row.ledgerTitle')} />
+        </span>
         <button
           type="button"
           className="dsm-workbuddy-ledger-refresh"

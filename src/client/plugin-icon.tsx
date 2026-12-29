@@ -72,10 +72,11 @@ export function PluginIcon(props: { className?: string; size?: number; style?: C
 type CopyKey = 'row.iconStyleLead' | 'row.iconStyleLabel' | 'row.iconStyleHint' | 'row.iconStyleClaude' | 'row.iconStyleOriginal' | 'row.iconStyleSaveFailed'
 
 /** Each choice previews the real icon and immediately persists its selection. */
-export function IconStylePreference({ t }: { t: (key: CopyKey) => string }): JSX.Element {
+export function IconStylePreference({ t, hideHeader = false }: { t: (key: CopyKey) => string, hideHeader?: boolean }): JSX.Element {
   const selected = useSyncExternalStore(subscribe, iconStyleSnapshot, () => DEFAULT_ICON_STYLE)
   const [error, setError] = useState(false)
   return h('div', { className: 'dsm-icon-preference' },
+    hideHeader ? null :
     h('div', { className: 'dsm-icon-preference-copy' },
       h('span', { className: 'dsm-icon-preference-title-wrap' },
         h(HoverCard, { title: t('row.iconStyleLabel'), body: `${t('row.iconStyleLead')} ${t('row.iconStyleHint')}` },

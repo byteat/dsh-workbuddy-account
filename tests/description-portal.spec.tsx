@@ -1,0 +1,77 @@
+// @vitest-environment jsdom
+/**
+ * Real-browser root causes verified in Chromium:
+ *  - overflow:hidden ancestors clipped absolute tooltips/dialogs -> Portal to body.
+ *  - legacy `title` controls had no hover/click custom descriptions -> delegated
+ *    DescriptionTooltips portal with native `title` restored on leave.
+ */
+import { afterEach, describe, expect, it } from 'vitest'
+import { act } from 'react'
+import { HoverCard, InfoButton } from '../src/client/HoverCard.tsx'
+import { DescriptionTooltips } from '../src/client/DescriptionTooltips.tsx'
+import { mount } from './pool-render-helpers.tsx'
+
+afterEach(() => {
+  for (const el of Array.from(document.querySelectorAll('.dswba-hover-card'))) el.remove()
+  document.querySelectorAll('[data-dsw-title]').forEach(el => {
+    const t = el.getAttribute('data-dsw-title')
+    if (t !== null) el.setAttribute('title', t)
+    el.removeAttribute('data-dsw-title')
+  })
+})
+
+describe('portaled descriptions and global native-title fallback', () => {
+  it('renders HoverCard tooltip and InfoButton dialog via document.body portal (immune to overflow:hidden)', async () => {
+    const host = document.createElement('div')
+    host.style.overflow = 'hidden'
+    host.style.height = '20px'
+    document.body.appendChild(host)
+    try {
+      const m = await mount(
+        () => (
+          <div>
+            <HoverCard title="标题" body="完整描述文字"><span className="lbl">标签</span></HoverCard>
+            <InfoButton title="标题" body="信息按钮描述" label="信息" />
+          </div>
+        ),
+        {},
+      )
+      host.appendChild(m.container)
+      const wrap = host.querySelector('.dswba-hover-card-wrap') as HTMLElement
+      await act(async () => { wrap.dispatchEvent(new MouseEvent('mouseover', { bubbles: true, relatedTarget: document.body })) })
+      const tip = document.body.querySelector('[role=tooltip]') as HTMLElement
+      expect(tip).not.toBeNull()
+      expect(tip.parentElement).toBe(document.body)
+      expect(tip.style.position).toBe('fixed')
+      expect(tip.textContent).toContain('完整描述文字')
+      await act(async () => { wrap.dispatchEvent(new MouseEvent('mouseout', { bubbles: true, relatedTarget: document.body })) })
+      expect(document.body.querySelector('[role=tooltip]')).toBeNull()
+
+      const info = host.querySelector('.dswba-info-btn') as HTMLElement
+      await act(async () => { info.click() })
+      const dlg = document.body.querySelector('[role=dialog]') as HTMLElement
+      expect(dlg).not.toBeNull()
+      expect(dlg.parentElement).toBe(document.body)
+      expect(dlg.style.position).toBe('fixed')
+      expect(dlg.textContent).toContain('信息按钮描述')
+      await m.unmount()
+    } finally {
+      host.remove()
+    }
+  })
+
+  it('turns native title into immediate styled tooltip on hover and restores title verbatim on leave', async () => {
+    const withTip = await mount(() => (<div className="dt-wrap"><span><button className="b1" title="操作说明：先校验再提交">操作</button></span><DescriptionTooltips /></div>), {})
+    try {
+      const btn = withTip.container.querySelector('.b1') as HTMLButtonElement
+      await act(async () => { btn.dispatchEvent(new MouseEvent('mouseover', { bubbles: true, relatedTarget: document.body })) })
+      expect(btn.getAttribute('title')).toBeNull()
+      expect(document.body.querySelector('.dswba-native-tip')?.textContent).toContain('操作说明：先校验再提交')
+      await act(async () => { btn.dispatchEvent(new MouseEvent('mouseout', { bubbles: true, relatedTarget: document.body })) })
+      expect(btn.getAttribute('title')).toBe('操作说明：先校验再提交')
+      expect(document.body.querySelector('.dswba-native-tip')).toBeNull()
+    } finally {
+      await withTip.unmount()
+    }
+  })
+})

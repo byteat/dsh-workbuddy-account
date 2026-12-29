@@ -104,16 +104,15 @@ export function settingsToggle(
     // Hovering the switch itself must NOT raise a tooltip, so render it bare.
     return h('span', { key, className: 'dswba-unified-bare-switch' }, switchControl(checked, onChange, key, disabled))
   }
-  // Shared preference switches: text first, then ⓘ, switch last.
-  return h('span', { key, className: 'dswba-unified-toggle-item', style: { display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 } },
-    h(HoverCard, { title: label, body: tip, className: 'dswba-unified-toggle-hover' },
-      h('span', {
-        className: 'dswba-unified-general-toggle dsm-workbuddy-pool-switchrow',
-        style: { display: 'inline-flex', alignItems: 'center', gap: 6, minWidth: 0 },
-      },
-        h('span', { className: 'dswba-unified-general-toggle-label' }, label),
-        h(InfoButton, { title: label, body: tip, label }),
-        control)))
+  // Shared preference switches: [text (hover) + ⓘ (click)] as siblings, switch last.
+  return h('span', { key, className: 'dswba-unified-toggle-item' },
+    h('span', { className: 'dswba-unified-toggle-hover' },
+      h(HoverCard, { title: label, body: tip },
+        h('span', { className: 'dswba-unified-general-toggle-label' }, label)),
+      h(InfoButton, { title: label, body: tip, label }),
+    ),
+    h('span', { className: 'dswba-unified-general-toggle' }, control),
+  )
 }
 
 /**

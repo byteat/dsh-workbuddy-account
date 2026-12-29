@@ -1,23 +1,16 @@
 /**
- * A hover/focus explanation card for switches and action buttons.
+ * A hover/focus explanation card for switches, titles and controls.
  *
- * Native `title` waits ~1s and cannot be styled, so controls with a functional
- * description use this immediate floating card instead. The card has
- * `pointer-events: none` so moving the pointer onto it never steals the hover
- * from the trigger, and it disappears as soon as the pointer leaves or focus
- * moves away.
- *
- * A 250px-wide card cannot be centered on a narrow switch without escaping the
- * panel, so on open we measure the nearest boundary container
- * (`.dswba-unified-settings`, `.dsm-workbuddy-pool`, `.dswba-hover-bound`) and
- * clamp horizontally, flipping below the trigger when the top edge would be
- * clipped and back above when the bottom edge would be clipped.
- *
- * @module dsh-workbuddy-account/client/HoverCard
+ * The tooltip and the ⓘ click dialog are rendered through a portal into
+ * `document.body` with `position: fixed` and clamped to the viewport.
+ * Rendering inside the row failed in real browsers: card-row titles and pool
+ * panels carry `overflow: hidden` / `overflow: auto`, which clipped absolute
+ * popups to nothing so hover and ⓘ clicks appeared to do nothing.
  */
 
 import { createElement as h, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import type { CSSProperties, ReactElement } from 'react'
+import type { CSSProperties, ReactElement, FocusEvent } from 'react'
+import { createPortal } from 'react-dom'
 import { C } from './GlobalCheckinPanel.tsx'
 
 export interface HoverCardProps {
@@ -27,7 +20,7 @@ export interface HoverCardProps {
   body: string
   /** The button (or other trigger) wrapped by this hover card. */
   children?: ReactElement
-  /** Optional explicit horizontal alignment; by default the card clamps itself inside its panel. */
+  /** Optional explicit horizontal alignment; default clamps inside viewport. */
   align?: 'start' | 'center' | 'end'
   /** Extra class on the wrapper, when the wrapper itself is a layout item. */
   className?: string
@@ -35,15 +28,57 @@ export interface HoverCardProps {
   clickToggle?: boolean
 }
 
-const BOUND_SELECTOR = '.dswba-unified-settings, .dsm-workbuddy-pool, .dswba-hover-bound'
 const CARD_WIDTH = 250
+
+interface Point { left: number, top: number }
+
+function placePopup(trigger: DOMRect, popup: DOMRect, preferAbove: boolean): Point {
+  const vw = typeof window === 'undefined' ? 1024 : window.innerWidth
+  const vh = typeof window === 'undefined' ? 800 : window.innerHeight
+  const w = popup.width || CARD_WIDTH
+  const h = popup.height || 80
+  let left = preferAbove
+    ? trigger.left + trigger.width / 2 - w / 2
+    : trigger.left - 16
+  left = Math.min(Math.max(left, 8), Math.max(8, vw - w - 8))
+  let top = preferAbove ? trigger.top - h - 8 : trigger.bottom + 8
+  if (top < 8) top = trigger.bottom + 8
+  if (top + h > vh - 8) top = Math.max(8, trigger.top - h - 8)
+  if (top + h > vh - 8) top = 8
+  return { left: Math.round(left), top: Math.round(top) }
+}
+
+function PopupContent({ title, body, kind }: { title: string, body: string, kind: 'tip' | 'dialog' }) {
+  void kind
+  return [
+    h('span', { key: 't', style: { fontSize: 12.5, fontWeight: 650, color: C.brand } }, title),
+    h('span', { key: 'b', style: { fontSize: 12, color: C.sub } }, body),
+  ]
+}
 
 export function HoverCard({ title, body, align, className, clickToggle, children }: HoverCardProps): ReactElement {
   const [open, setOpen] = useState(false)
-  const [shiftX, setShiftX] = useState(0)
-  const [flipDown, setFlipDown] = useState(false)
+  const [pos, setPos] = useState<Point | null>(null)
   const wrapRef = useRef<HTMLSpanElement>(null)
   const tipRef = useRef<HTMLSpanElement>(null)
+
+  useLayoutEffect(() => {
+    if (!open) { setPos(null); return }
+    const update = (): void => {
+      const wrap = wrapRef.current
+      const tip = tipRef.current
+      if (!wrap || !tip) return
+      const next = placePopup(wrap.getBoundingClientRect(), tip.getBoundingClientRect(), true)
+      setPos(current => current && Math.abs(current.left - next.left) < 1 && Math.abs(current.top - next.top) < 1 ? current : next)
+    }
+    update()
+    window.addEventListener('resize', update)
+    window.addEventListener('scroll', update, true)
+    return () => {
+      window.removeEventListener('resize', update)
+      window.removeEventListener('scroll', update, true)
+    }
+  }, [open, align])
 
   useEffect(() => {
     if (!clickToggle || !open) return
@@ -62,72 +97,43 @@ export function HoverCard({ title, body, align, className, clickToggle, children
     }
   }, [clickToggle, open])
 
-  useLayoutEffect(() => {
-    if (!open || align !== undefined) {
-      setShiftX(current => current === 0 ? current : 0)
-      setFlipDown(current => current === false ? current : false)
-      return
-    }
-    const wrap = wrapRef.current
-    const tip = tipRef.current
-    if (!wrap || !tip) return
-    const wrapRect = wrap.getBoundingClientRect()
-    const tipRect = tip.getBoundingClientRect()
-    // Zero-sized rects (detached node or jsdom without mocked geometry) mean
-    // there is nothing to clamp against; keep the default centering above.
-    if (tipRect.width === 0) return
-    const bounds = (wrap.closest(BOUND_SELECTOR) as HTMLElement | null)?.getBoundingClientRect()
-    if (!bounds || bounds.width === 0 || bounds.width < tipRect.width + 8) return
-    const centeredLeft = wrapRect.left + wrapRect.width / 2 - tipRect.width / 2
-    const clampedLeft = Math.min(Math.max(centeredLeft, bounds.left + 4), bounds.right - 4 - tipRect.width)
-    const nextShift = clampedLeft - centeredLeft
-    setShiftX(current => Math.abs(current - nextShift) > 0.5 ? nextShift : current)
-    // Flip below when a card ABOVE the trigger would cross the panel's top
-    // edge; flip back above when BELOW would cross the bottom edge.
-    const fitsAbove = wrapRect.top - tipRect.height - 8 >= bounds.top + 4
-    const fitsBelow = wrapRect.bottom + tipRect.height + 8 <= bounds.bottom - 4
-    // Prefer below whenever the card would cross the panel's top edge and it
-    // fits there; otherwise keep it above (or below if above is impossible).
-    const nextFlip = !fitsAbove && fitsBelow
-    setFlipDown(current => current === nextFlip ? current : nextFlip)
-  }, [open, align])
-
   if (children === undefined) return h('span', null)
-  const left = align === 'end' ? '100%' : '50%'
-  const transform = align === 'start' ? 'none'
-    : align === 'end' ? 'translateX(-100%)'
-    : `translateX(calc(-50% + ${shiftX}px))`
-  const positionStyle: CSSProperties = flipDown
-    ? { top: 'calc(100% + 8px)', bottom: 'auto' }
-    : { bottom: 'calc(100% + 8px)', top: 'auto' }
   return h(
     'span',
     {
       ref: wrapRef,
-      className: `dswba-hover-card-wrap${flipDown ? ' dswba-hover-card-below' : ''}${className === undefined ? '' : ` ${className}`}`,
+      className: `dswba-hover-card-wrap${className === undefined ? '' : ` ${className}`}`,
       onMouseEnter: () => setOpen(true),
       onMouseLeave: () => setOpen(false),
-      onFocus: () => setOpen(true),
-      onBlur: () => setOpen(false),
+      onFocus: (event: FocusEvent) => {
+        const t = event.target as HTMLElement | null
+        if (t && t.closest('.dswba-info-wrap')) return
+        setOpen(true)
+      },
+      onBlur: (event: FocusEvent) => {
+        const next = (event as unknown as { relatedTarget?: Node | null }).relatedTarget
+        if (next && wrapRef.current?.contains(next)) return
+        setOpen(false)
+      },
       onClick: clickToggle
         ? (event: { stopPropagation: () => void }) => { event.stopPropagation(); setOpen(current => !current) }
         : undefined,
     },
     children,
     open
-      ? h(
-          'span',
-          {
+      ? createPortal(
+          h('span', {
             ref: tipRef,
             className: 'dswba-hover-card',
             role: 'tooltip',
-            style: Object.assign({
-              position: 'absolute',
-              left,
-              transform,
+            style: {
+              position: 'fixed',
+              left: pos === null ? -9999 : pos.left,
+              top: pos === null ? -9999 : pos.top,
+              visibility: pos === null ? 'hidden' : 'visible',
               width: CARD_WIDTH,
-              maxWidth: 'calc(100vw - 40px)',
-              zIndex: 30,
+              maxWidth: 'calc(100vw - 16px)',
+              zIndex: 10000,
               pointerEvents: 'none',
               display: 'flex',
               flexDirection: 'column',
@@ -141,45 +147,49 @@ export function HoverCard({ title, body, align, className, clickToggle, children
               whiteSpace: 'normal',
               fontWeight: 400,
               lineHeight: 1.5,
-            }, positionStyle),
-          },
-          h('span', { style: { fontSize: 12.5, fontWeight: 650, color: C.brand } }, title),
-          h('span', { style: { fontSize: 12, color: C.sub } }, body),
+            } as CSSProperties,
+          }, ...PopupContent({ title, body, kind: 'tip' })),
+          document.body,
         )
       : null,
   )
 }
 
 /**
- * ⓘ 感叹号点击弹窗：和标题 hover 弹出框共用同一套玻璃卡片样式。
- * 点击按钮展开/收起，点外部关闭；键盘 Escape 关闭。
- * 用于承载从区块正文移出的长描述，保持常规界面紧凑、不空也不挤。
+ * ⓘ 感叹号点击弹窗：与标题 hover 弹出框共用同一套卡片样式，Portal 到 body 固定定位。
  */
 export function InfoButton({ title, body, label }: { title: string, body: string, label?: string }): ReactElement {
   const [open, setOpen] = useState(false)
-  const [shiftX, setShiftX] = useState(0)
+  const [pos, setPos] = useState<Point | null>(null)
   const wrapRef = useRef<HTMLSpanElement>(null)
   const btnRef = useRef<HTMLButtonElement>(null)
   const cardRef = useRef<HTMLSpanElement>(null)
+
   useLayoutEffect(() => {
-    if (!open) { setShiftX(0); return }
-    const wrap = wrapRef.current
-    const card = cardRef.current
-    if (!wrap || !card) return
-    const wrapRect = wrap.getBoundingClientRect()
-    const cardRect = card.getBoundingClientRect()
-    if (cardRect.width === 0) return
-    const bounds = (wrap.closest(BOUND_SELECTOR) as HTMLElement | null)?.getBoundingClientRect()
-    if (!bounds || bounds.width === 0 || bounds.width < cardRect.width + 8) return
-    const desiredLeft = wrapRect.left
-    const clampedLeft = Math.min(Math.max(desiredLeft, bounds.left + 4), bounds.right - 4 - cardRect.width)
-    setShiftX(clampedLeft - desiredLeft)
+    if (!open) { setPos(null); return }
+    const update = (): void => {
+      const btn = btnRef.current
+      const card = cardRef.current
+      if (!btn || !card) return
+      const next = placePopup(btn.getBoundingClientRect(), card.getBoundingClientRect(), false)
+      setPos(current => current && Math.abs(current.left - next.left) < 1 && Math.abs(current.top - next.top) < 1 ? current : next)
+    }
+    update()
+    window.addEventListener('resize', update)
+    window.addEventListener('scroll', update, true)
+    return () => {
+      window.removeEventListener('resize', update)
+      window.removeEventListener('scroll', update, true)
+    }
   }, [open])
+
   useEffect(() => {
     if (!open) return
     const onDocPointer = (event: Event): void => {
       const target = event.target as Node | null
-      if (target !== null && !wrapRef.current?.contains(target)) setOpen(false)
+      if (target === null) return
+      if (wrapRef.current?.contains(target) || cardRef.current?.contains(target)) return
+      setOpen(false)
     }
     const onKey = (event: KeyboardEvent): void => {
       if (event.key === 'Escape') { setOpen(false); btnRef.current?.focus() }
@@ -191,6 +201,7 @@ export function InfoButton({ title, body, label }: { title: string, body: string
       document.removeEventListener('keydown', onKey)
     }
   }, [open])
+
   return h(
     'span',
     { ref: wrapRef, className: 'dswba-info-wrap', style: { position: 'relative', display: 'inline-flex', alignItems: 'center', verticalAlign: 'middle' } },
@@ -219,24 +230,25 @@ export function InfoButton({ title, body, label }: { title: string, body: string
       'ⓘ',
     ),
     open
-      ? h(
-          'span',
-          {
+      ? createPortal(
+          h('span', {
             ref: cardRef,
             className: 'dswba-hover-card dswba-info-card',
             role: 'dialog',
             style: {
-              position: 'absolute', top: 'calc(100% + 8px)', left: 0,
-              transform: `translateX(${shiftX}px)`,
-              width: CARD_WIDTH, maxWidth: 'calc(100vw - 40px)', zIndex: 31,
+              position: 'fixed',
+              left: pos === null ? -9999 : pos.left,
+              top: pos === null ? -9999 : pos.top,
+              visibility: pos === null ? 'hidden' : 'visible',
+              width: CARD_WIDTH, maxWidth: 'calc(100vw - 16px)',
+              zIndex: 10001, pointerEvents: 'auto',
               display: 'flex', flexDirection: 'column', gap: 4,
               padding: '10px 12px', border: `1px solid ${C.border}`, borderRadius: 12,
               background: C.cardStrong, boxShadow: '0 8px 24px rgba(0,0,0,.35)',
               textAlign: 'left', whiteSpace: 'normal', fontWeight: 400, lineHeight: 1.5,
-            },
-          },
-          h('span', { style: { fontSize: 12.5, fontWeight: 650, color: C.brand } }, title),
-          h('span', { style: { fontSize: 12, color: C.sub } }, body),
+            } as CSSProperties,
+          }, ...PopupContent({ title, body, kind: 'dialog' })),
+          document.body,
         )
       : null,
   )

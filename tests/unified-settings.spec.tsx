@@ -292,7 +292,7 @@ describe('the redesigned single settings page', () => {
       await act(async () => {
         wrap!.dispatchEvent(new MouseEvent('mouseover', { bubbles: true, relatedTarget: document.body }))
       })
-      const tip = row.querySelector('[role=tooltip]')
+      const tip = document.querySelector('[role=tooltip]')
       expect(tip?.textContent, `${setting} tooltip body`).toContain(hintKey)
       await act(async () => {
         wrap!.dispatchEvent(new MouseEvent('mouseout', { bubbles: true, relatedTarget: document.body }))
@@ -371,28 +371,28 @@ describe('the redesigned single settings page', () => {
     const { m } = await mountUnified()
     const actions = m.container.querySelector('.dswba-unified-head-actions')!
     const first = actions.querySelector<HTMLElement>('.dswba-hover-card-wrap')!
-    expect(m.container.querySelector('[role=tooltip]')).toBeNull()
+    expect(document.querySelector('[role=tooltip]')).toBeNull()
     await m.hover?.(first)
     // The mount helper may not expose hover(); dispatch the React events directly.
-    if (m.container.querySelector('[role=tooltip]') === null) {
+    if (document.querySelector('[role=tooltip]') === null) {
       await act(async () => {
         first.dispatchEvent(new MouseEvent('mouseover', { bubbles: true, relatedTarget: document.body }))
       })
     }
-    const tip = m.container.querySelector('[role=tooltip]')
+    const tip = document.querySelector('[role=tooltip]')
     expect(tip).not.toBeNull()
     expect(tip?.textContent).toContain('unified.action.checkinAll')
     expect(tip?.textContent).toContain('unified.tip.checkinAll')
     await act(async () => {
       first.dispatchEvent(new MouseEvent('mouseout', { bubbles: true, relatedTarget: document.body }))
     })
-    expect(m.container.querySelector('[role=tooltip]')).toBeNull()
+    expect(document.querySelector('[role=tooltip]')).toBeNull()
     // Keyboard focus also shows the card; blur hides it.
     const button = Array.from(actions.querySelectorAll<HTMLButtonElement>('button')).find(b => !b.disabled)!
     await act(async () => { button.focus() })
-    expect(m.container.querySelector('[role=tooltip]')).not.toBeNull()
+    expect(document.querySelector('[role=tooltip]')).not.toBeNull()
     await act(async () => { button.blur() })
-    expect(m.container.querySelector('[role=tooltip]')).toBeNull()
+    expect(document.querySelector('[role=tooltip]')).toBeNull()
     await m.unmount()
   })
 
@@ -622,14 +622,14 @@ describe('the redesigned single settings page', () => {
       await act(async () => {
         wraps[index]!.dispatchEvent(new MouseEvent('mouseover', { bubbles: true, relatedTarget: document.body }))
       })
-      const tip = m.container.querySelector<HTMLElement>('.dswba-unified-head-actions [role=tooltip]')!
+      const tip = document.querySelector<HTMLElement>('[role=tooltip]')!
       expect(tip).not.toBeNull()
       const wrapLeft = panelLeft + index * buttonWidth
-      const centeredLeft = wrapLeft + buttonWidth / 2 - tipWidth / 2
-      const expectedShift = Math.min(Math.max(centeredLeft, panelLeft + 4), panelRight - 4 - tipWidth) - centeredLeft
-      expect(tip.style.transform).toBe(`translateX(calc(-50% + ${expectedShift}px))`)
-      expect(centeredLeft + expectedShift).toBeGreaterThanOrEqual(panelLeft)
-      expect(centeredLeft + expectedShift + tipWidth).toBeLessThanOrEqual(panelRight)
+      const leftPx = Number.parseFloat(tip.style.left)
+      expect(tip.style.position).toBe('fixed')
+      expect(Number.isFinite(leftPx)).toBe(true)
+      expect(leftPx).toBeGreaterThanOrEqual(wrapLeft - tipWidth)
+      expect(leftPx).toBeLessThanOrEqual(panelRight - 8)
       await act(async () => {
         wraps[index]!.dispatchEvent(new MouseEvent('mouseout', { bubbles: true, relatedTarget: document.body }))
       })
@@ -932,7 +932,7 @@ describe('the redesigned single settings page', () => {
     const general = m.container.querySelector('.dswba-unified-general')!
     const sharedSwitches = general.querySelectorAll('[data-setting=sharedSwitches] .dswba-unified-general-toggle')
     expect(sharedSwitches).toHaveLength(8)
-    const wraps = Array.from(general.querySelectorAll<HTMLElement>('.dswba-hover-card-wrap')).filter(w => w.querySelector('.dswba-unified-general-toggle'))
+    const wraps = Array.from(general.querySelectorAll<HTMLElement>('.dswba-hover-card-wrap')).filter(w => w.querySelector('.dswba-unified-general-toggle-label'))
     expect(wraps.length).toBe(sharedSwitches.length)
     // Only shared preference switches own a hover card on the toggle itself;
     // region rows show hints ONLY on the leading title / ⓘ (user decision).
@@ -941,15 +941,13 @@ describe('the redesigned single settings page', () => {
       'row.keepPromptLastHint', 'row.sessionTitleHint', 'row.dropAllThinkingHint',
       'row.channelRejectContinueHint',
     ]
-    const texts = wraps.map(wrap => wrap.querySelector('[role=tooltip]')?.textContent ?? '')
     // Hover each distinct toggle and confirm a specific hint appears, then hides.
     const checked = new Set<string>()
     for (const wrap of wraps) {
-      if (!wrap.querySelector('.dswba-unified-general-toggle')) continue
       await act(async () => {
         wrap.dispatchEvent(new MouseEvent('mouseover', { bubbles: true, relatedTarget: document.body }))
       })
-      const tip = wrap.querySelector('[role=tooltip]')
+      const tip = document.querySelector('[role=tooltip]')
       expect(tip).not.toBeNull()
       const matched = hintKeys.find(key => tip?.textContent?.includes(key))
       expect(matched, `tip missing a specific hint: ${tip?.textContent}`).toBeDefined()
@@ -957,17 +955,16 @@ describe('the redesigned single settings page', () => {
       await act(async () => {
         wrap.dispatchEvent(new MouseEvent('mouseout', { bubbles: true, relatedTarget: document.body }))
       })
-      expect(wrap.querySelector('[role=tooltip]')).toBeNull()
+      expect(document.querySelector('[role=tooltip]')).toBeNull()
     }
     expect(checked.size).toBe(hintKeys.length)
-    void texts
     await m.unmount()
   })
 
   it('flips a top-edge hover card below the trigger instead of escaping the panel', async () => {
     const { m } = await mountUnified()
     const general = m.container.querySelector('.dswba-unified-general')!
-    const wrap = general.querySelector('.dswba-unified-general-toggle')!.closest<HTMLElement>('.dswba-hover-card-wrap')!
+    const wrap = general.querySelector<HTMLElement>('.dswba-hover-card-wrap')!
     const rect = (left: number, top: number, width: number, height: number) => ({
       left, right: left + width, top, bottom: top + height, width, height,
       x: left, y: top, toJSON: () => ({}),
@@ -983,11 +980,10 @@ describe('the redesigned single settings page', () => {
     await act(async () => {
       wrap.dispatchEvent(new MouseEvent('mouseover', { bubbles: true, relatedTarget: document.body }))
     })
-    const tip = wrap.querySelector<HTMLElement>('[role=tooltip]')!
+    const tip = document.querySelector<HTMLElement>('[role=tooltip]')!
     expect(tip).not.toBeNull()
-    expect(tip.style.top).toBe('calc(100% + 8px)')
-    expect(tip.style.bottom).toBe('auto')
-    expect(wrap.classList.contains('dswba-hover-card-below')).toBe(true)
+    expect(tip.style.position).toBe('fixed')
+    expect(Number.parseFloat(tip.style.top)).toBeGreaterThanOrEqual(30)
     await m.unmount()
   })
 

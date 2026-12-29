@@ -100,7 +100,9 @@ describe('settings visual alignment', () => {
     const m = await render()
     try {
       await m.settle()
-      const items = Array.from(m.container.querySelectorAll<HTMLElement>('[data-setting=sharedSwitches] .dswba-unified-toggle-item'))
+      const group = m.container.querySelector('[data-setting=sharedSwitches]')!
+      expect(group.classList.contains('dswba-unified-card-row')).toBe(true)
+      const items = Array.from(group.querySelectorAll<HTMLElement>('.dswba-unified-toggle-item'))
       expect(items).toHaveLength(8)
       for (const item of items) {
         const label = item.querySelector('.dswba-unified-general-toggle-label')!
@@ -109,10 +111,9 @@ describe('settings visual alignment', () => {
         expect(label.compareDocumentPosition(sw) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
       }
       const css = WORKBUDDY_CARD_CSS
-      expect(css).toContain('[data-setting=sharedSwitches] .dswba-unified-card-row-title{font-size:14.5px;font-weight:600}')
+      expect(css).toContain('[data-setting=sharedSwitches] .dswba-unified-card-row-title{font-size:13px;font-weight:550}')
       expect(css).toContain('[data-setting=sharedSwitches] .dswba-unified-general-toggle-label{flex:0 1 auto;min-width:0;font-size:12.5px')
-      expect(css).toContain('.dswba-unified-toggle-item{display:flex;align-items:center;gap:6px;min-width:0;max-width:100%;box-sizing:border-box;padding:3px 8px;border:1px solid')
-      expect(css).toContain('gap:6px 16px;align-items:center;width:100%')
+      expect(css).toContain('gap:6px 24px;align-items:center;width:100%')
     } finally {
       await m.unmount()
     }
@@ -138,7 +139,7 @@ describe('settings visual alignment', () => {
       await act(async () => {
         titleWrap.dispatchEvent(new MouseEvent('mouseover', { bubbles: true, relatedTarget: document.body }))
       })
-      expect(titleWrap.querySelector('[role=tooltip]')).not.toBeNull()
+      expect(document.querySelector('[role=tooltip]')).not.toBeNull()
       for (const row of Array.from(regional.querySelectorAll('.dswba-unified-general-row'))) {
         for (const sw of Array.from(row.querySelectorAll('.dswba-unified-general-toggle'))) {
           expect(sw.closest('.dswba-hover-card-wrap'), 'region switch must not have its own hover card').toBeNull()
@@ -228,9 +229,9 @@ describe('settings visual alignment', () => {
     const at = css.indexOf(sel)
     expect(at).toBeGreaterThanOrEqual(0)
     const rule = css.slice(at, css.indexOf('}', at) + 1)
-    expect(rule).toContain('display:flex;flex-direction:column')
-    expect(css).toContain('[data-setting=creditReadout] .dswba-credit-readout-line{display:flex;align-items:center;justify-content:space-between')
-    expect(css).toContain('[data-setting=creditReadout] .dsm-workbuddy-credit-position{width:100%;max-width:100%;min-width:0}')
+    expect(rule).toContain('display:grid;grid-template-columns:max-content minmax(0,1fr)')
+    expect(css).toContain('[data-setting=creditReadout] .dswba-credit-readout-line{display:contents}')
+    expect(css).toContain('[data-setting=creditReadout] .dsm-workbuddy-credit-position{grid-column:2;grid-row:2;width:100%;max-width:100%;min-width:0}')
     expect(css).toContain('[data-setting=creditReadout]>.dswba-unified-card-row-copy{align-self:center}')
   })
 

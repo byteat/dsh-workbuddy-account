@@ -182,7 +182,7 @@ describe('v1.5.5 nine-item regression', () => {
     const popups: string[] = []
     for (const btn of Array.from(m.container.querySelectorAll<HTMLElement>('.dswba-info-btn'))) {
       await m.click(btn)
-      popups.push(m.container.querySelector('.dswba-info-card')?.textContent ?? '')
+      popups.push(document.body.querySelector('.dswba-info-card')?.textContent ?? '')
       await m.click(btn)
     }
     expect(popups.join('|')).toContain('unified.info.poolBody')
@@ -206,7 +206,7 @@ describe('v1.5.5 nine-item regression', () => {
     const popups: string[] = []
     for (const btn of Array.from(m.container.querySelectorAll<HTMLElement>('.dswba-info-btn'))) {
       await m.click(btn)
-      popups.push(m.container.querySelector('.dswba-info-card')?.textContent ?? '')
+      popups.push(document.body.querySelector('.dswba-info-card')?.textContent ?? '')
       await m.click(btn)
     }
     const joined = popups.join('|')
@@ -234,7 +234,7 @@ describe('v1.5.5 nine-item regression', () => {
     const popups: string[] = []
     for (const btn of Array.from(m.container.querySelectorAll<HTMLElement>('.dswba-info-btn'))) {
       await m.click(btn)
-      popups.push(m.container.querySelector('.dswba-info-card')?.textContent ?? '')
+      popups.push(document.body.querySelector('.dswba-info-card')?.textContent ?? '')
       await m.click(btn)
     }
     const joined = popups.join('|')

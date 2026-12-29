@@ -113,9 +113,9 @@ export function GeneralSettings(props: GeneralSettingsProps) {
       }, WORKBUDDY_POLL_INTERVALS_MS.map(ms => h('option', { key: ms, value: ms }, `${Math.round(ms / 60_000)} min`))),
     ], t('row.pollIntervalHint'), false, true),
     // IconStylePreference 自带标题与说明，这里只给它一行容器，不重复渲染标签。
-    settingsRow('iconStyle', '', '', [
-      h(IconStylePreference, { key: 'iconStyle', t: t as never }),
-    ]),
+    settingsRow('iconStyle', t('row.iconStyleLabel'), t('row.iconStyleHint'), [
+      h(IconStylePreference, { key: 'iconStyle', t: t as never, hideHeader: true }),
+    ], t('row.iconStyleHint'), false, true),
   ]
 
   return h(

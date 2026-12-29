@@ -395,7 +395,7 @@ describe('the readout renders as preference lines, not as the pool heading\'s ex
     const popups: string[] = []
     for (const btn of Array.from(m.container.querySelectorAll<HTMLElement>('.dswba-info-btn'))) {
       await m.click(btn)
-      popups.push(m.container.querySelector('.dswba-info-card')?.textContent ?? '')
+      popups.push(document.querySelector('.dswba-info-card')?.textContent ?? '')
       await m.click(btn)
     }
     expect(popups.join('|')).toContain('row.showCreditsHintInline')

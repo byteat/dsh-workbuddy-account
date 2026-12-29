@@ -180,27 +180,23 @@ export function SingleRegionSettings(props: SingleRegionSettingsProps) {
     label: string,
     tip: string,
     control: ReturnType<typeof h>,
-    span = false,
-  ) => h(HoverCard, {
-    key,
-    title: label,
-    body: tip,
-    className: `dswba-unified-single-item-wrap${span ? ' dswba-unified-single-item-wide' : ''}`,
-  },
-    h('div', {
+    _span = false,
+  ) => {
+    void _span
+    return h('div', {
+      key,
       className: 'dswba-unified-single-item',
       'data-setting': key,
     },
-      h('div', { className: 'dswba-unified-single-item-copy' },
-        h('span', { className: 'dswba-unified-card-row-title-wrap' },
-          h('span', { className: 'dswba-unified-card-row-title dswba-unified-card-row-title-hint' }, label),
-          h(InfoButton, { title: label, body: tip, label }),
-        ),
-        regionTag('cn', t),
+      h('span', { className: 'dswba-unified-single-item-copy' },
+        h(HoverCard, { title: label, body: tip },
+          h('span', { className: 'dswba-unified-card-row-title dswba-unified-card-row-title-hint' }, label)),
+        h(InfoButton, { title: label, body: tip, label }),
       ),
-      h('div', { className: 'dswba-unified-single-item-control' }, control),
-    ),
-  )
+      h('span', { className: 'dswba-unified-single-item-tag' }, regionTag('cn', t)),
+      h('span', { className: 'dswba-unified-single-item-control' }, control),
+    )
+  }
 
   const toggle = (
     key: string,
