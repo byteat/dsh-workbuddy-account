@@ -1919,7 +1919,7 @@ export const WORKBUDDY_CARD_CSS = `
 .dswba-unified-workbuddy .dsm-workbuddy-tabs{gap:6px}
 .dswba-unified-workbuddy .dsm-workbuddy-tab-cell{border-radius:10px;padding:6px 10px;background:var(--dswba-card);border:1px solid var(--dswba-border)}
 .dswba-unified-workbuddy .dsm-workbuddy-tab-cell:not(:has(.dsm-workbuddy-tab-active)){opacity:.62}
-.dswba-unified-workbuddy .dsm-workbuddy-tab-cell:has(.dsm-workbuddy-tab-active){border:2px solid var(--dswba-brand);background:rgba(47,124,246,.14);box-shadow:0 2px 10px rgba(47,124,246,.16);opacity:1}
+.dswba-unified-workbuddy .dsm-workbuddy-tab-cell:has(.dsm-workbuddy-tab-active){border:2px solid var(--dswba-brand);background:var(--dswba-card);opacity:1}
 .dswba-unified-workbuddy .dsm-workbuddy-tab-active{color:var(--dswba-brand);font-weight:700}
 /* 五个子页签：圆角分段容器 + 选中态蓝色 */
 .dswba-unified-workbuddy .dsm-workbuddy-panels{position:relative;top:auto;z-index:1;flex-wrap:wrap;margin:0;gap:4px;padding:4px;border:1px solid var(--dswba-border);border-radius:10px;background:var(--dswba-card)}
@@ -2183,21 +2183,11 @@ export const WORKBUDDY_CARD_CSS = `
 .dswba-unified-oauth-guide{border:1px solid var(--dswba-border);border-radius:14px;background:var(--dswba-card)}
 .dswba-unified-oauth-guide .dsm-workbuddy-bar{justify-content:flex-start;margin:0}
 .dswba-unified-workbuddy .dsm-workbuddy-ledger-table-wrap,.dswba-unified-workbuddy .dsm-workbuddy-ledger-expiries,.dswba-unified-workbuddy .dsm-workbuddy-ledger-empty,.dswba-unified-workbuddy .dsm-workbuddy-ledger-disabled{border:1px solid var(--dswba-border);border-radius:13px;background:var(--dswba-card)}
-/* 「图标样式」选中态：统一设置页的两张设置卡重写了按钮底色与描边，
-   这里用更高特异性把选中项标成品牌色双描边 + 勾选标记；两态都预留右侧
-   勾选位，胶囊尺寸不跳变，深浅色均可辨。 */
-:is(.dswba-unified-workbuddy, .dswba-unified-settings-shell) .dswba-unified-settings-card .dsm-icon-choices button{position:relative;padding-right:22px}
+/* 「图标样式」选中态：只给整个按钮加品牌色边框（内阴影补足双描边，
+   不改变边框宽度所以胶囊尺寸不跳变）；图标容器、图标外观、底色与文字
+   两态完全一致，不用勾选标记或透明度弱化。 */
 :is(.dswba-unified-workbuddy, .dswba-unified-settings-shell) .dswba-unified-settings-card .dsm-icon-choices button[aria-checked="true"]{
-  border-color:var(--dswba-brand);background:var(--dswba-card-strong);color:var(--dswba-brand);
-  box-shadow:inset 0 0 0 1px var(--dswba-brand);font-weight:600;
-}
-:is(.dswba-unified-workbuddy, .dswba-unified-settings-shell) .dswba-unified-settings-card .dsm-icon-choices button[aria-checked="true"]::after{
-  content:"✓";position:absolute;right:7px;top:50%;transform:translateY(-50%);
-  font-size:11px;line-height:1;color:var(--dswba-brand);
-}
-:is(.dswba-unified-workbuddy, .dswba-unified-settings-shell) .dswba-unified-settings-card .dsm-icon-choices button:not([aria-checked="true"]){opacity:.65}
-:is(.dswba-unified-workbuddy, .dswba-unified-settings-shell) .dswba-unified-settings-card .dsm-icon-choices button[aria-checked="true"] .dsm-icon-choice-icon{
-  background:var(--dswba-brand);color:#FFFFFF;padding:2px;box-shadow:0 0 0 2px rgba(47,124,246,.2);
+  border-color:var(--dswba-brand);box-shadow:inset 0 0 0 1px var(--dswba-brand);
 }
 `
 /**

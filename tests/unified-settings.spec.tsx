@@ -702,7 +702,9 @@ describe('the redesigned single settings page', () => {
   it('makes the selected region tab obvious and removes the sub-tab black bottom edge', () => {
     const css = WORKBUDDY_CARD_CSS
     // Region tabs: active cell gets a blue border + tinted background; inactive dims.
-    expect(css).toContain('.dswba-unified-workbuddy .dsm-workbuddy-tab-cell:has(.dsm-workbuddy-tab-active){border:2px solid var(--dswba-brand);background:rgba(47,124,246,.14)')
+    expect(css).toContain('.dswba-unified-workbuddy .dsm-workbuddy-tab-cell:has(.dsm-workbuddy-tab-active){border:2px solid var(--dswba-brand);background:var(--dswba-card);opacity:1}')
+    expect(css).not.toContain('background:rgba(47,124,246,.14)')
+    expect(css).not.toContain('box-shadow:0 2px 10px rgba(47,124,246,.16)')
     expect(css).toContain('.dswba-unified-workbuddy .dsm-workbuddy-tab-cell:not(:has(.dsm-workbuddy-tab-active)){opacity:.62}')
     expect(css).toContain('.dswba-unified-workbuddy .dsm-workbuddy-tab-active{color:var(--dswba-brand);font-weight:700}')
     // Sub-tabs: no inherited negative margin / bottom border on the active pill.

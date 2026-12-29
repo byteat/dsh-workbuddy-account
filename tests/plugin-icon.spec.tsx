@@ -72,14 +72,19 @@ describe('plugin icon preference', () => {
 
   it('gives the selected icon style a visible checked state in the unified settings CSS', async () => {
     const { WORKBUDDY_CARD_CSS } = await import('../src/client/styles.ts')
-    expect(WORKBUDDY_CARD_CSS).toContain('button[aria-checked="true"]')
-    expect(WORKBUDDY_CARD_CSS).toContain('border-color:var(--dswba-brand);background:var(--dswba-card-strong);color:var(--dswba-brand)')
-    expect(WORKBUDDY_CARD_CSS).toContain('box-shadow:inset 0 0 0 1px var(--dswba-brand)')
-    expect(WORKBUDDY_CARD_CSS).toContain('content:"✓"')
-    expect(WORKBUDDY_CARD_CSS).toContain('padding-right:22px')
+    const at = WORKBUDDY_CARD_CSS.indexOf('.dsm-icon-choices button[aria-checked="true"]{')
+    expect(at).toBeGreaterThanOrEqual(0)
+    const rule = WORKBUDDY_CARD_CSS.slice(at, WORKBUDDY_CARD_CSS.indexOf('}', at) + 1)
+    expect(rule).toContain('border-color:var(--dswba-brand)')
+    expect(rule).toContain('box-shadow:inset 0 0 0 1px var(--dswba-brand)')
+    // Only the button border changes: no background, text color, weight, check
+    // mark or icon-container highlight.
+    expect(rule).not.toMatch(/(?:^|;)\s*(?:background|color|font-weight):/u)
+    expect(WORKBUDDY_CARD_CSS).not.toContain('content:"✓"')
+    expect(WORKBUDDY_CARD_CSS).not.toContain('padding-right:22px')
+    expect(WORKBUDDY_CARD_CSS).not.toContain('button[aria-checked="true"] .dsm-icon-choice-icon{')
+    expect(WORKBUDDY_CARD_CSS).not.toContain('button:not([aria-checked="true"]){opacity:.65}')
     expect(WORKBUDDY_CARD_CSS).toContain('.dsm-icon-choice-icon{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px')
-    expect(WORKBUDDY_CARD_CSS).toContain('button[aria-checked="true"] .dsm-icon-choice-icon{')
-    expect(WORKBUDDY_CARD_CSS).toContain('button:not([aria-checked="true"]){opacity:.65}')
     const element = await mount()
     expect(radio(element, 'claude').getAttribute('aria-checked')).toBe('true')
     expect(radio(element, 'original').getAttribute('aria-checked')).toBe('false')
