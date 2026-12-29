@@ -14,8 +14,9 @@
  *     everything gets NO inline reason (its body only repeats them);
  *   - every other outcome gets a SHORT reason — the human sentence lifted out of
  *     a JSON envelope, or the transport error with its redundant prefix removed;
- *   - the full text stays on the element as a `title`, so shortening never means
- *     losing it.
+ *   - the tooltip (`title` -> HoverCard) shows `hoverProbeReason` — the human
+ *     sentence without the JSON envelope — so a narrow tooltip never spills raw
+ *     JSON tokens past its border.
  *
  * @module dsh-workbuddy-account/client/probe-reason
  */
@@ -102,4 +103,37 @@ function humanSentenceOf(message: string): string | undefined {
 /** `transport error: TimeoutError: …` → `TimeoutError: …`. */
 function stripTransportPrefix(message: string): string {
   return message.replace(/^transport error:\s*/u, '')
+}
+
+const HOVER_LIMIT = 240
+
+/**
+ * Human-readable probe body for the tooltip (`title` / HoverCard).
+ *
+ * Upstream rate-limit bodies are JSON envelopes such as
+ * `{"code":6004,"msg":"…","requestId":"…","displayType":"LIMIT_AUTHORIZE",…}`.
+ * Putting that verbatim into a narrow tooltip shows a wall of unbroken tokens
+ * that overflow the card border. Extract the human `msg` / `message` sentence
+ * and drop the envelope fields; non-JSON text is trimmed and capped.
+ */
+export function hoverProbeReason(message: string): string {
+  const trimmed = message.trim()
+  if (trimmed === '') return ''
+  const jsonSentence = humanSentenceOf(trimmed)
+  let text = jsonSentence
+  if (text === undefined) {
+    const alsoMessage = (() => {
+      if (!trimmed.startsWith('{')) return undefined
+      try {
+        const obj = JSON.parse(trimmed) as Record<string, unknown>
+        const m = obj['message'] ?? (obj['error'] as { message?: unknown } | undefined)?.message
+        return typeof m === 'string' && m.trim() !== '' ? m.trim() : undefined
+      } catch { return undefined }
+    })()
+    // Non-JSON bodies (e.g. `transport error: AbortError`) keep their wording
+    // verbatim — only the JSON envelope's machine fields are dropped.
+    text = alsoMessage ?? trimmed
+  }
+  text = text.trim()
+  return text.length <= HOVER_LIMIT ? text : `${text.slice(0, HOVER_LIMIT - 1)}…`
 }

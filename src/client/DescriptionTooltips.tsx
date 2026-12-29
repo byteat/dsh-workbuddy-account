@@ -144,6 +144,8 @@ export function DescriptionTooltips(): ReactElement | null {
     top: pos === null ? -9999 : pos.top,
     visibility: pos === null ? 'hidden' : 'visible',
     width: 250, maxWidth: 'calc(100vw - 16px)',
+    maxHeight: 'min(320px, 70vh)', overflowY: 'hidden',
+    boxSizing: 'border-box', overflowWrap: 'anywhere', wordBreak: 'break-word',
     zIndex: 10000, pointerEvents: 'none',
     display: 'flex', flexDirection: 'column', gap: 4,
     padding: '10px 12px', border: `1px solid ${C.border}`, borderRadius: 12,

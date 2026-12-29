@@ -55,7 +55,7 @@ import type { RealTierAvailability, WorkBuddyDeviceDerived, WorkBuddyDeviceMode,
 import type { WorkBuddySettingsKey } from './locales.ts'
 import type { Translate } from './searched-paths.ts'
 import { readNdjson } from './ndjson.ts'
-import { inlineProbeReason } from './probe-reason.ts'
+import { hoverProbeReason, inlineProbeReason } from './probe-reason.ts'
 import { probeAgeText, probeSourceText } from './probe-age.ts'
 import { PROBE_INPUT_TOKEN_CHOICES } from '../probe.ts'
 import { effectiveCreditMultiplier } from '../promo.ts'
@@ -3000,13 +3000,12 @@ function renderAccountRow(input: {
             )),
           ),
     ),
-    // The full upstream text stays on the element as a tooltip even when the
-    // line above suppressed it as redundant. Suppressing it inline must not mean
-    // "unreachable": a rate-limited row still has the upstream's exact wording
-    // one hover away, requestId included.
+    // The human sentence from the upstream body stays on hover even when the
+    // inline line suppressed it as redundant — via `hoverProbeReason` so the
+    // tooltip never dumps the raw JSON envelope past the card border.
     h('span', {
       className: 'dsm-workbuddy-pool-probe',
-      ...probe?.message === undefined ? {} : { title: probe.message },
+      ...probe?.message === undefined ? {} : { title: hoverProbeReason(probe.message) },
     },
       // ONE LINE, not two: the verdict and the moment it was measured are one
       // sentence ("被限流 · … 之后可再用 · 测试于 11/07 17:36"). As separate rows
