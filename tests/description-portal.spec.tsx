@@ -74,4 +74,33 @@ describe('portaled descriptions and global native-title fallback', () => {
       await withTip.unmount()
     }
   })
+
+  it('keeps the tooltip open when moving onto inner icons/text and survives out-of-order unmount', async () => {
+    const first = await mount(() => (<div><DescriptionTooltips /></div>), {})
+    const second = await mount(() => (
+      <div>
+        <button className="btn-icon" title="带子图标的按钮说明"><svg className="ico" width="10" height="10" /></button>
+        <DescriptionTooltips />
+      </div>
+    ), {})
+    try {
+      const btn = second.container.querySelector('.btn-icon') as HTMLButtonElement
+      const svg = btn.querySelector('svg') as unknown as Element
+      await act(async () => { btn.dispatchEvent(new MouseEvent('mouseover', { bubbles: true, relatedTarget: document.body })) })
+      expect(document.body.querySelector('.dswba-native-tip')).not.toBeNull()
+      // Pointer moves from the button onto its inner svg: still same host.
+      await act(async () => { svg.dispatchEvent(new MouseEvent('mouseover', { bubbles: true, relatedTarget: btn })) })
+      expect(document.body.querySelector('.dswba-native-tip')?.textContent).toContain('带子图标的按钮说明')
+      expect(btn.getAttribute('title')).toBeNull()
+      await act(async () => { btn.dispatchEvent(new MouseEvent('mouseout', { bubbles: true, relatedTarget: document.body })) })
+      expect(btn.getAttribute('title')).toBe('带子图标的按钮说明')
+      // Unmount the FIRST instance while the second stays mounted: still works.
+      await first.unmount()
+      await act(async () => { btn.dispatchEvent(new MouseEvent('mouseover', { bubbles: true, relatedTarget: document.body })) })
+      expect(document.body.querySelector('.dswba-native-tip')?.textContent).toContain('带子图标的按钮说明')
+    } finally {
+      await second.unmount()
+      if (first) { try { await first.unmount() } catch { /* already unmounted */ } }
+    }
+  })
 })
