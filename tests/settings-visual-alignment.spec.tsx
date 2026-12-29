@@ -145,6 +145,8 @@ describe('settings visual alignment', () => {
         }
       }
       expect(WORKBUDDY_CARD_CSS).toContain('.dswba-hover-card-wrap{position:relative;display:inline-flex;min-width:0;cursor:help}')
+      expect(WORKBUDDY_CARD_CSS).toContain('.dswba-hover-card-wrap button{cursor:pointer}')
+      expect(WORKBUDDY_CARD_CSS).toContain('.dswba-hover-card-wrap>*:not(button):not(input):not(select){cursor:help}')
     } finally {
       await m.unmount()
     }

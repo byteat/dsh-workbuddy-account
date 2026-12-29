@@ -7,7 +7,7 @@
 - **「显示积分」排版**：改为清晰的两行结构——第一行区域标记加开关，第二行整宽下拉框，修掉之前下拉框错位偏移的问题。
 - **积分旁绿色图标**：✓/⚡ 等图标改用自定义提示卡，鼠标悬停和点击都能显示说明（原先原生 `title` 点击不弹）。
 - **分区设置提示范围**：只在鼠标悬停行首文字或点击 ⓘ 时弹出说明，鼠标移到开关上不再弹提示框。
-- **帮助光标**：所有悬停出描述文字的触发处统一显示问号光标（`cursor: help`）。
+- **帮助光标**：文字/图标提示处统一显示问号光标（`cursor: help`），按钮保持手型光标（`cursor: pointer`）。
 
 ## English
 
@@ -16,4 +16,4 @@
 - **"Show credits" row layout**: clean two-line structure per region — tag and switch on line 1, full-width position select on line 2 — fixing the misaligned dropdown.
 - **Green status icons by credits**: ✓/⚡ stamps use a styled tooltip card that opens on both hover and click (native `title` never opened on click).
 - **Regional settings tooltip scope**: hints appear only on hovering the leading row title or clicking ⓘ, not when hovering the switch itself.
-- **Help cursor**: every hover-to-describe trigger now shows the question-mark cursor (`cursor: help`).
+- **Help cursor**: hover-to-describe text/icons show the question-mark cursor (`cursor: help`) while buttons keep the hand cursor (`cursor: pointer`).

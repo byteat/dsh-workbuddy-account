@@ -1827,7 +1827,8 @@ export const WORKBUDDY_CARD_CSS = `
 .dswba-unified-head-actions>*,.dswba-unified-head-actions .dswba-hover-card-wrap{width:100%;min-width:0;display:flex}
 .dswba-unified-head-actions button{width:100%;min-width:0;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;gap:4px;height:30px;min-height:30px;padding:4px 6px;font-size:12px;line-height:16px;border-radius:9px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .dswba-hover-card-wrap{position:relative;display:inline-flex;min-width:0;cursor:help}
-.dswba-hover-card-wrap>*{cursor:help}
+.dswba-hover-card-wrap>*:not(button):not(input):not(select){cursor:help}
+.dswba-hover-card-wrap button{cursor:pointer}
 .dswba-hover-card{user-select:none}
 /* 「通用设置」与「分区设置」两张独立卡片：同样的底色、边框、圆角与内边距，
    卡片内每一行也用同样的底色与圆角；行距紧凑，不留大片空白。 */
