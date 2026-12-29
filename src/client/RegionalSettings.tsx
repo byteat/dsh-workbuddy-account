@@ -38,8 +38,8 @@ import {
 } from '../status-paths.ts'
 import type { WorkBuddyCreditPosition } from '../status-paths.ts'
 import {
-  REGIONS, regionCell, regionPoolPrefs, regionSlot, regionToggle,
-  settingsRow, settingsToggle,
+  REGIONS, regionCell, regionPoolPrefs, regionSlot, regionTag, regionToggle,
+  settingsRow, switchControl,
 } from './settings-ui.tsx'
 import type { SettingsCatalogModel } from './settings-ui.tsx'
 
@@ -151,23 +151,24 @@ export function RegionalSettings(props: RegionalSettingsProps) {
     settingsRow('creditReadout', t('row.showCreditsLabel'), '', REGIONS.map(region => {
       const regionOn = regionEnabledOf(config, region)
       const regionName = region === 'cn' ? t('row.tabCn') : t('row.tabGlobal')
-      const regionTip = region === 'cn' ? t('row.showCreditsCnHint') : t('row.showCreditsGlobalHint')
-      // Two compact lines per region: tag + switch on line 1, position picker
-      // on line 2 aligned to the switch's left edge (CSS grid in styles.ts).
-      return regionCell(region, t, region, [
-        settingsToggle(
-          t('row.showCreditsLabel'),
-          // key is supplied by HoverCard's parent wrapper; React needs a key on
-          // each element of this two-line array.
+      // Two explicit lines per region: [tag + switch] on line 1, the position
+      // select spanning full cell width on line 2. Use a bare switch (no hover
+      // card) because the leading 「显示积分」 title owns hover and ⓘ.
+      return h('div', {
+        key: region,
+        className: `dswba-unified-general-region dswba-unified-general-region-${region} dswba-credit-readout-cell`,
+      }, [
+        h('div', { key: 'creditToggleLine', className: 'dswba-credit-readout-line' },
+          regionTag(region, t),
+          switchControl(
           regionOn ? regionCreditsShownOf(config, region) : false,
           next => void commit(async () => {
             const regions = nextRegionCreditsShown(settingsScope!.getSnapshot().value, region, next)
             await writeRegionCreditsShown(settingsScope!, region, next, regionSlot(regions, region))
           }),
           `showCredits-${region}`,
-          regionTip,
           disabled || !regionOn,
-          false,
+          ),
         ),
         h('select', {
           key: 'creditPosition',

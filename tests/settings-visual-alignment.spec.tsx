@@ -96,7 +96,7 @@ describe('settings visual alignment', () => {
     }
   })
 
-  it('puts shared switch text before the switch and slightly enlarges the label', async () => {
+  it('puts shared switch text before the switch, enlarges the group title only, and separates columns', async () => {
     const m = await render()
     try {
       await m.settle()
@@ -109,8 +109,42 @@ describe('settings visual alignment', () => {
         expect(label.compareDocumentPosition(sw) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
       }
       const css = WORKBUDDY_CARD_CSS
-      expect(css).toContain('[data-setting=sharedSwitches] .dswba-unified-general-toggle-label{flex:0 1 auto;min-width:0;font-size:13.5px')
-      expect(css).toContain('.dswba-unified-toggle-item .sw{flex:none;margin-left:auto}')
+      expect(css).toContain('[data-setting=sharedSwitches] .dswba-unified-card-row-title{font-size:14.5px;font-weight:600}')
+      expect(css).toContain('[data-setting=sharedSwitches] .dswba-unified-general-toggle-label{flex:0 1 auto;min-width:0;font-size:12.5px')
+      expect(css).toContain('.dswba-unified-toggle-item{display:flex;align-items:center;gap:6px;min-width:0;max-width:100%;box-sizing:border-box;padding:3px 8px;border:1px solid')
+      expect(css).toContain('gap:6px 16px;align-items:center;width:100%')
+    } finally {
+      await m.unmount()
+    }
+  })
+
+  it('raises no tooltip on region switches; only the leading title or ⓘ shows it, with a help cursor', async () => {
+    const m = await render()
+    await m.settle()
+    try {
+      const regional = m.container.querySelector('.dswba-unified-regional')!
+      const firstRow = regional.querySelector('.dswba-unified-general-row')!
+      const firstSw = firstRow.querySelector('.dswba-unified-general-toggle') as HTMLElement
+      const title = firstRow.querySelector('.dswba-unified-card-row-title') as HTMLElement
+      // Hovering the switch produces NO tooltip anywhere.
+      const { act } = await import('react')
+      await act(async () => {
+        firstSw.dispatchEvent(new MouseEvent('mouseover', { bubbles: true, relatedTarget: document.body }))
+      })
+      expect(document.querySelectorAll('[role=tooltip]')).toHaveLength(0)
+      // Hovering the leading title DOES open the tooltip.
+      const titleWrap = title.closest<HTMLElement>('.dswba-hover-card-wrap')!
+      expect(titleWrap).not.toBeNull()
+      await act(async () => {
+        titleWrap.dispatchEvent(new MouseEvent('mouseover', { bubbles: true, relatedTarget: document.body }))
+      })
+      expect(titleWrap.querySelector('[role=tooltip]')).not.toBeNull()
+      for (const row of Array.from(regional.querySelectorAll('.dswba-unified-general-row'))) {
+        for (const sw of Array.from(row.querySelectorAll('.dswba-unified-general-toggle'))) {
+          expect(sw.closest('.dswba-hover-card-wrap'), 'region switch must not have its own hover card').toBeNull()
+        }
+      }
+      expect(WORKBUDDY_CARD_CSS).toContain('.dswba-hover-card-wrap{position:relative;display:inline-flex;min-width:0;cursor:help}')
     } finally {
       await m.unmount()
     }
@@ -188,15 +222,32 @@ describe('settings visual alignment', () => {
 
   it('lays out the credit readout switch and position picker on two aligned lines', () => {
     const css = WORKBUDDY_CARD_CSS
-    const sel = '.dswba-unified-workbuddy .dswba-unified-regional [data-setting=creditReadout] .dswba-unified-general-region{'
+    const sel = '.dswba-unified-workbuddy .dswba-unified-regional [data-setting=creditReadout] .dswba-credit-readout-cell{'
     const at = css.indexOf(sel)
     expect(at).toBeGreaterThanOrEqual(0)
     const rule = css.slice(at, css.indexOf('}', at) + 1)
-    expect(rule).toContain('grid-template-columns:auto minmax(0,1fr)')
-    expect(rule).toContain('grid-template-rows:auto auto')
-    expect(css).toContain('[data-setting=creditReadout] .dswba-unified-general-toggle{grid-column:2;grid-row:1}')
-    expect(css).toContain('[data-setting=creditReadout] .dsm-workbuddy-credit-position{grid-column:2;grid-row:2')
+    expect(rule).toContain('display:flex;flex-direction:column')
+    expect(css).toContain('[data-setting=creditReadout] .dswba-credit-readout-line{display:flex;align-items:center;justify-content:space-between')
+    expect(css).toContain('[data-setting=creditReadout] .dsm-workbuddy-credit-position{width:100%;max-width:100%;min-width:0}')
     expect(css).toContain('[data-setting=creditReadout]>.dswba-unified-card-row-copy{align-self:center}')
+  })
+
+  it('renders each credit readout region cell as [tag + switch] above a full-width select', async () => {
+    const m = await render()
+    await m.settle()
+    try {
+      const cells = Array.from(m.container.querySelectorAll('[data-setting=creditReadout] .dswba-credit-readout-cell'))
+      expect(cells).toHaveLength(2)
+      for (const cell of cells) {
+        expect(cell.querySelectorAll('.dswba-unified-general-tag')).toHaveLength(1)
+        expect(cell.querySelector('.dswba-credit-readout-line')?.querySelectorAll('input[type=checkbox]')).toHaveLength(1)
+        expect(cell.querySelectorAll('input[type=checkbox]')).toHaveLength(1)
+        expect(cell.children[1]?.tagName).toBe('SELECT')
+        expect(cell.children[1]?.classList.contains('dsm-workbuddy-credit-position')).toBe(true)
+      }
+    } finally {
+      await m.unmount()
+    }
   })
 
   it('uses the compact 11.5px font for the 本区可用的图像模型 summary and its list', () => {

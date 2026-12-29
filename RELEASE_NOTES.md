@@ -1,13 +1,19 @@
-# 单区设置开关排版与提示修正 / Single-region settings switch layout and tooltip fixes
+# 设置排版与提示细节修正 / Settings layout and tooltip refinements
 
 ## 中文
 
-- **单区设置提示修正**：整行（含开关）套一个悬停说明，鼠标移到开关上也会显示描述；每一项只保留一个 ⓘ 信息按钮，点击打开对应说明弹窗，不再出现旁边多余的 ⓘ 无响应。
-- **共用偏好开关**：改为文字在前、ⓘ 居中、开关在后，窄栏文字省略不挤压开关；标签字号略放大（12.5px → 13.5px），两列网格保持对齐。
-- **其他开关**：分区设置行与单区设置行统一为文字在前、开关在后，去掉开关旁重复的 ⓘ，视觉更紧凑。
+- **「共用偏好开关」标题与选项字号**：放大的是「共用偏好开关」这六个字的标题（14.5px），下方选项标签恢复 12.5px。
+- **左右两列分隔**：共用偏好开关两列间距加宽，每项加轻量边框/卡片底分隔，左列开关不再挨着右列文字，避免误看。
+- **「显示积分」排版**：改为清晰的两行结构——第一行区域标记加开关，第二行整宽下拉框，修掉之前下拉框错位偏移的问题。
+- **积分旁绿色图标**：✓/⚡ 等图标改用自定义提示卡，鼠标悬停和点击都能显示说明（原先原生 `title` 点击不弹）。
+- **分区设置提示范围**：只在鼠标悬停行首文字或点击 ⓘ 时弹出说明，鼠标移到开关上不再弹提示框。
+- **帮助光标**：所有悬停出描述文字的触发处统一显示问号光标（`cursor: help`）。
 
 ## English
 
-- **Single-region settings tooltips**: the whole row (including its switch) shares one hover card, so hovering the switch shows the description too; each item keeps exactly one ⓘ info button that opens the click popup, with no dead duplicate ⓘ beside the switch.
-- **Shared preference switches**: text first, ⓘ in the middle, switch last; long labels ellipsize instead of squeezing the switch, and the label font grows slightly (12.5px → 13.5px) while the two-column grid stays aligned.
-- **Other switches**: region rows and single-region rows use the same text-first, switch-last order and drop the redundant ⓘ next to the switch for a tighter layout.
+- **"Shared preference switches" title vs option size**: the group title "共用偏好开关" grows to 14.5px; option labels return to 12.5px.
+- **Two-column separation**: wider column gap and a light card border per item separate left-column switches from right-column labels so they never read as one row item.
+- **"Show credits" row layout**: clean two-line structure per region — tag and switch on line 1, full-width position select on line 2 — fixing the misaligned dropdown.
+- **Green status icons by credits**: ✓/⚡ stamps use a styled tooltip card that opens on both hover and click (native `title` never opened on click).
+- **Regional settings tooltip scope**: hints appear only on hovering the leading row title or clicking ⓘ, not when hovering the switch itself.
+- **Help cursor**: every hover-to-describe trigger now shows the question-mark cursor (`cursor: help`).

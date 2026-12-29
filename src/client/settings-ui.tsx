@@ -100,21 +100,16 @@ export function settingsToggle(
     h('span', { className: 'sw-track' }),
   )
   if (!showText) {
-    // Region / compact rows: the row title already carries its ⓘ popup, so the
-    // switch only owns the hover explanation and never duplicates the button.
-    return h('span', { key, style: { display: 'inline-flex', alignItems: 'center' } },
-      h(HoverCard, { title: label, body: tip },
-        h('span', {
-          className: 'dswba-unified-general-toggle dsm-workbuddy-pool-switchrow',
-          style: { display: 'inline-flex', alignItems: 'center', gap: 6, cursor: disabled ? 'default' : 'pointer' },
-        }, control)))
+    // Region rows: the leading label already owns the hover card and ⓘ popup.
+    // Hovering the switch itself must NOT raise a tooltip, so render it bare.
+    return h('span', { key, className: 'dswba-unified-bare-switch' }, switchControl(checked, onChange, key, disabled))
   }
   // Shared preference switches: text first, then ⓘ, switch last.
   return h('span', { key, className: 'dswba-unified-toggle-item', style: { display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 } },
     h(HoverCard, { title: label, body: tip, className: 'dswba-unified-toggle-hover' },
       h('span', {
         className: 'dswba-unified-general-toggle dsm-workbuddy-pool-switchrow',
-        style: { display: 'inline-flex', alignItems: 'center', gap: 6, minWidth: 0, cursor: disabled ? 'default' : 'pointer' },
+        style: { display: 'inline-flex', alignItems: 'center', gap: 6, minWidth: 0 },
       },
         h('span', { className: 'dswba-unified-general-toggle-label' }, label),
         h(InfoButton, { title: label, body: tip, label }),

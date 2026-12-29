@@ -2916,36 +2916,35 @@ function renderAccountRow(input: {
           },
             t('row.poolCreditSoon', { count: formatNumber(lapse.amount) })),
       // All three day-state stamps together beside the credits (issue #286), as
-      // ICONS with no text: ✔ check-in, 🎁 redeemed, ⚡ active. Each carries a
-      // `title` tooltip so hover still says what it means (reusing the existing
-      // label strings — no new translations). Only successful states appear; an
-      // untouched account shows nothing. Icons are aria-labelled for screen
-      // readers even though the visual text is gone.
+      // ICONS with no text: ✔ check-in, 🎁 redeemed, ⚡ active. Each sits in a
+      // click-enabled HoverCard so both hover and click show what it means
+      // (native `title` never opened on click, which read as a dead help cursor).
+      // Only successful states appear; an untouched account shows nothing.
       account.checkedInToday === true || account.growthRedeemedToday === true || account.growthActiveToday === true
         ? h('span', { className: 'dsm-workbuddy-pool-daystamps' },
             account.checkedInToday === true
-              ? h('span', {
-                  className: 'dsm-workbuddy-pool-daystamp',
-                  title: t('row.poolCheckedIn'),
-                  role: 'img',
-                  'aria-label': t('row.poolCheckedIn'),
-                }, dayStateIcon('check'))
+              ? h(HoverCard, { title: t('row.poolCheckedIn'), body: t('row.poolCheckedIn'), clickToggle: true },
+                  h('span', {
+                    className: 'dsm-workbuddy-pool-daystamp',
+                    role: 'img',
+                    'aria-label': t('row.poolCheckedIn'),
+                  }, dayStateIcon('check')))
               : null,
             account.growthRedeemedToday === true
-              ? h('span', {
-                  className: 'dsm-workbuddy-pool-daystamp',
-                  title: t('row.poolGrowthRedeemed'),
-                  role: 'img',
-                  'aria-label': t('row.poolGrowthRedeemed'),
-                }, dayStateIcon('gift'))
+              ? h(HoverCard, { title: t('row.poolGrowthRedeemed'), body: t('row.poolGrowthRedeemed'), clickToggle: true },
+                  h('span', {
+                    className: 'dsm-workbuddy-pool-daystamp',
+                    role: 'img',
+                    'aria-label': t('row.poolGrowthRedeemed'),
+                  }, dayStateIcon('gift')))
               : null,
             account.growthActiveToday === true
-              ? h('span', {
-                  className: 'dsm-workbuddy-pool-daystamp',
-                  title: t('row.poolGrowthActive'),
-                  role: 'img',
-                  'aria-label': t('row.poolGrowthActive'),
-                }, dayStateIcon('bolt'))
+              ? h(HoverCard, { title: t('row.poolGrowthActive'), body: t('row.poolGrowthActive'), clickToggle: true },
+                  h('span', {
+                    className: 'dsm-workbuddy-pool-daystamp',
+                    role: 'img',
+                    'aria-label': t('row.poolGrowthActive'),
+                  }, dayStateIcon('bolt')))
               : null,
           )
         : null,

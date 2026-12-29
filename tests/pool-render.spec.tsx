@@ -1692,12 +1692,16 @@ describe('the mode bar draws both switches the same way', () => {
     expect(group, 'a compact stamp group sits inside the credits cell').not.toBeNull()
     const stamps = Array.from(group?.querySelectorAll('.dsm-workbuddy-pool-daystamp') ?? [])
     expect(stamps.length, 'three stamps').toBe(3)
-    // Icons, not text: each is an svg with a title tooltip + aria-label instead
-    // of a visible 已签到/已兑换/已点亮 label.
+    // Icons, not text: each is an svg with a HoverCard (hover + click) + aria-label
+    // instead of a visible 已签到/已兑换/已点亮 label.
     expect(group?.textContent?.trim(), 'no visible text in the stamp group').toBe('')
     expect(stamps.every(s => s.querySelector('svg') !== null), 'each stamp is an svg icon').toBe(true)
-    const tips = stamps.map(s => s.getAttribute('title'))
+    const tips = stamps.map(s => s.getAttribute('aria-label'))
     expect(tips).toEqual(['row.poolCheckedIn', 'row.poolGrowthRedeemed', 'row.poolGrowthActive'])
+    expect(stamps.every(s => s.closest('.dswba-hover-card-wrap') !== null), 'each stamp has a hover/click card').toBe(true)
+    // Clicking a green stamp opens its description card (native title did not).
+    await m.click(stamps[0]!)
+    expect(document.body.querySelector('[role=tooltip]')?.textContent).toContain('row.poolCheckedIn')
     expect(m.container.textContent, 'no aggregate fraction').not.toContain('row.poolGrowthRedeemToday')
     expect(m.container.querySelector('.dsm-workbuddy-pool-auto-checkin-status'), 'no status bar under switch').toBeNull()
     await m.unmount()

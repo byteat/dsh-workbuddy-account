@@ -31,17 +31,36 @@ export interface HoverCardProps {
   align?: 'start' | 'center' | 'end'
   /** Extra class on the wrapper, when the wrapper itself is a layout item. */
   className?: string
+  /** Also open on click (toggles), closing on outside click or Escape. */
+  clickToggle?: boolean
 }
 
 const BOUND_SELECTOR = '.dswba-unified-settings, .dsm-workbuddy-pool, .dswba-hover-bound'
 const CARD_WIDTH = 250
 
-export function HoverCard({ title, body, align, className, children }: HoverCardProps): ReactElement {
+export function HoverCard({ title, body, align, className, clickToggle, children }: HoverCardProps): ReactElement {
   const [open, setOpen] = useState(false)
   const [shiftX, setShiftX] = useState(0)
   const [flipDown, setFlipDown] = useState(false)
   const wrapRef = useRef<HTMLSpanElement>(null)
   const tipRef = useRef<HTMLSpanElement>(null)
+
+  useEffect(() => {
+    if (!clickToggle || !open) return
+    const onDocPointer = (event: Event): void => {
+      const target = event.target as Node | null
+      if (target !== null && !wrapRef.current?.contains(target)) setOpen(false)
+    }
+    const onKey = (event: KeyboardEvent): void => {
+      if (event.key === 'Escape') setOpen(false)
+    }
+    document.addEventListener('pointerdown', onDocPointer)
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('pointerdown', onDocPointer)
+      document.removeEventListener('keydown', onKey)
+    }
+  }, [clickToggle, open])
 
   useLayoutEffect(() => {
     if (!open || align !== undefined) {
@@ -90,6 +109,9 @@ export function HoverCard({ title, body, align, className, children }: HoverCard
       onMouseLeave: () => setOpen(false),
       onFocus: () => setOpen(true),
       onBlur: () => setOpen(false),
+      onClick: clickToggle
+        ? (event: { stopPropagation: () => void }) => { event.stopPropagation(); setOpen(current => !current) }
+        : undefined,
     },
     children,
     open

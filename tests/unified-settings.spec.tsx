@@ -929,21 +929,17 @@ describe('the redesigned single settings page', () => {
 
   it('gives every switch in 通用设置 its own hover explanation card', async () => {
     const { m } = await mountUnified()
-    const cards = m.container.querySelector('.dswba-unified-settings-cards')!
-    // 8 shared + 6 region toggles x 2 regions + 4 CN-only switches in 单区设置.
-    const toggles = Array.from(cards.querySelectorAll('.dswba-unified-general-toggle'))
-    expect(toggles).toHaveLength(25)
-    const wraps = Array.from(cards.querySelectorAll<HTMLElement>('.dswba-hover-card-wrap'))
-    expect(wraps.length).toBeGreaterThanOrEqual(toggles.length)
-    // Every toggle is inside a hover card whose body is its own hint, not a shared placeholder.
+    const general = m.container.querySelector('.dswba-unified-general')!
+    const sharedSwitches = general.querySelectorAll('[data-setting=sharedSwitches] .dswba-unified-general-toggle')
+    expect(sharedSwitches).toHaveLength(8)
+    const wraps = Array.from(general.querySelectorAll<HTMLElement>('.dswba-hover-card-wrap')).filter(w => w.querySelector('.dswba-unified-general-toggle'))
+    expect(wraps.length).toBe(sharedSwitches.length)
+    // Only shared preference switches own a hover card on the toggle itself;
+    // region rows show hints ONLY on the leading title / ⓘ (user decision).
     const hintKeys = [
       'row.cliBridgeHint', 'row.webSearchHint', 'row.sidebarPanelHint', 'row.usageIdentityHint',
       'row.keepPromptLastHint', 'row.sessionTitleHint', 'row.dropAllThinkingHint',
       'row.channelRejectContinueHint',
-      'row.poolEnabledHint', 'row.poolRefreshCredentialsHint', 'row.poolGrowthRedeemHint',
-      'row.poolGrowthActivityHint', 'row.imageToolHint', 'row.showNewModelsHint',
-      'row.showCreditsCnHint', 'row.showCreditsGlobalHint', 'row.videoToolHint',
-      'row.poolCascadeGuardHint', 'row.poolAutoWaitForResetHint',
     ]
     const texts = wraps.map(wrap => wrap.querySelector('[role=tooltip]')?.textContent ?? '')
     // Hover each distinct toggle and confirm a specific hint appears, then hides.
