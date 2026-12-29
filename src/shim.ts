@@ -677,6 +677,23 @@ export class RecoveryStream {
   private sawResidue = false
   private sawDone = false
   /**
+   * Issue #574: a response can stream reasoning and then end with
+   * `finish_reason=stop` without ever delivering text or a tool call.
+   *
+   * The host maps `stop` to `EMPTY_RESPONSE` only when pi-ai has NO content
+   * blocks (`dsh-llm-pi-ai` `mapStopReason`). The reasoning block gives
+   * pi-ai's message `content.length === 1`, so the host reads the turn as a
+   * normal completion and never retries it. Remembering what actually
+   * reached the client lets this stream report that terminal state instead.
+   * Only delivered, non-whitespace text and delivered calls count; reasoning
+   * by itself is not a deliverable answer. Evaluation happens at the final
+   * `stop`, so a legitimate reasoning phase followed by text/tool calls is
+   * untouched.
+   */
+  private sawReasoning = false
+  private sawVisibleText = false
+  private sawToolCalls = false
+  /**
    * Set once the upstream speaks structured calls.
    *
    * Sticky for the whole response on purpose: recovering markup into a second
@@ -1027,6 +1044,7 @@ export class RecoveryStream {
     if (reasoningChars > 0) {
       this.responseReasoningFrames += 1
       this.responseReasoningChars += reasoningChars
+      this.sawReasoning = true
     }
 
     // A native call means the upstream is already speaking the protocol: stop
@@ -1045,6 +1063,7 @@ export class RecoveryStream {
       this.flushNotice()
       this.send(frame, false)
       this.wroteContent = true
+      this.sawToolCalls = true
       this.closeWindow()
       return
     }
@@ -1057,6 +1076,11 @@ export class RecoveryStream {
       // emitted first — otherwise a client that stops accumulating at
       // `finish_reason` silently loses the tail of the answer.
       if (reason !== '') this.drainBuffer()
+      if (this.reasoningOnlyStop(reason)) {
+        this.logger?.warn('dsh-connect-workbuddy: reasoning-only completion (finish_reason=stop); reporting an empty response for host retry')
+        this.emitEmptyResponseError()
+        return
+      }
       this.send(frame, reason !== '')
       return
     }
@@ -1076,6 +1100,7 @@ export class RecoveryStream {
       this.closeWindow()
       this.emitFrame(frame)
       this.wroteContent = true
+      this.noteVisibleText(content)
       return
     }
 
@@ -1095,6 +1120,7 @@ export class RecoveryStream {
       this.flushNotice()
       this.send(callsFrame(chunk, choiceRecord, outcome.calls), false)
       this.wroteContent = true
+      this.sawToolCalls = true
       this.closeWindow()
       // Any text the same chunk also carried still belongs to the client.
       if (outcome.text !== '') this.emitFrame(contentFrame(chunk, choiceRecord, outcome.text))
@@ -1112,6 +1138,7 @@ export class RecoveryStream {
       this.flushNotice()
       this.send(contentFrame(chunk, choiceRecord, outcome.text), false)
       this.wroteContent = true
+      this.noteVisibleText(outcome.text)
       this.closeWindow()
       return
     }
@@ -1159,6 +1186,7 @@ export class RecoveryStream {
     this.flushNotice()
     this.send(callsFrame(chunk, choice, flushed.calls), false)
     this.wroteContent = true
+    this.sawToolCalls = true
     this.closeWindow()
   }
 
@@ -1180,10 +1208,53 @@ export class RecoveryStream {
       this.flushNotice()
       this.send(frame, false)
       this.wroteContent = true
+      this.sawVisibleText = true
       this.closeWindow()
       return
     }
     this.send(frame, false)
+  }
+
+  /** Record text delivered to the client; whitespace is not a visible answer. */
+  private noteVisibleText(text: string): void {
+    if (text.trim() !== '') this.sawVisibleText = true
+  }
+
+  /**
+   * Issue #574: true when the upstream's final message contains reasoning and
+   * has terminated normally without ever delivering a visible text fragment or
+   * a tool call. The host's own `mapStopReason` treats a stopped response with
+   * no content blocks as `EMPTY_RESPONSE`; this is the reasoning-block case
+   * that check misses. Refused DSML markup is left to the existing residue
+   * retry, which owns that turn.
+   */
+  private reasoningOnlyStop(reason: string): boolean {
+    return reason === 'stop'
+      && this.sawReasoning
+      && !this.sawVisibleText
+      && !this.sawToolCalls
+      && !this.sawResidue
+  }
+
+  /**
+   * Report the turn as an empty response through pi-ai's SSE error path.
+   *
+   * A plain `finish_reason=stop` would make the host complete the turn and
+   * never retry. An SSE `error` object makes the OpenAI SDK throw, pi-ai mark
+   * the stream as an error, and `dsh-llm-pi-ai` classify this exact wording as
+   * `EMPTY_RESPONSE`, which is in the host's default retry set. The reasoning
+   * frames stay streamed as they arrived; only the terminal stop is replaced.
+   */
+  private emitEmptyResponseError(): void {
+    const payload = {
+      error: {
+        message: 'Provider returned an empty response (reasoning only, finish_reason=stop)',
+        type: 'empty_response',
+      },
+    }
+    // Nothing else from this attempt may follow its terminal error frame.
+    this.discard()
+    this.emitFrame(`data: ${JSON.stringify(payload)}\n\n`)
   }
 
   /** Queue a frame while the window is open, or write it once it has closed. */
