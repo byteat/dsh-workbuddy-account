@@ -1917,9 +1917,9 @@ export const WORKBUDDY_CARD_CSS = `
 .dswba-unified-workbuddy .dsm-workbuddy-page-desc{font-size:13px;line-height:1.55;flex:1 1 260px;min-width:0;color:var(--dswba-sub)}
 .dswba-unified-workbuddy .dsm-workbuddy-page-body .dsm-workbuddy-usage{--dsm-workbuddy-surface:var(--dswba-card);gap:8px;padding:8px 0 8px;border:0;border-radius:0;background:transparent}
 .dswba-unified-workbuddy .dsm-workbuddy-tabs{gap:6px}
-.dswba-unified-workbuddy .dsm-workbuddy-tab-cell{border-radius:10px;padding:6px 10px;background:var(--dswba-card);border:1px solid var(--dswba-border)}
+.dswba-unified-workbuddy .dsm-workbuddy-tab-cell{border-radius:10px;padding:6px 10px;background:transparent;border:1px solid var(--dswba-border)}
 .dswba-unified-workbuddy .dsm-workbuddy-tab-cell:not(:has(.dsm-workbuddy-tab-active)){opacity:.62}
-.dswba-unified-workbuddy .dsm-workbuddy-tab-cell:has(.dsm-workbuddy-tab-active){border:2px solid var(--dswba-brand);background:var(--dswba-card);opacity:1}
+.dswba-unified-workbuddy .dsm-workbuddy-tab-cell:has(.dsm-workbuddy-tab-active){border:2px solid var(--dswba-brand);background:transparent;opacity:1}
 .dswba-unified-workbuddy .dsm-workbuddy-tab-active{color:var(--dswba-brand);font-weight:700}
 /* 五个子页签：圆角分段容器 + 选中态蓝色 */
 .dswba-unified-workbuddy .dsm-workbuddy-panels{position:relative;top:auto;z-index:1;flex-wrap:wrap;margin:0;gap:4px;padding:4px;border:1px solid var(--dswba-border);border-radius:10px;background:var(--dswba-card)}

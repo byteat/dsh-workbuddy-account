@@ -701,8 +701,10 @@ describe('the redesigned single settings page', () => {
 
   it('makes the selected region tab obvious and removes the sub-tab black bottom edge', () => {
     const css = WORKBUDDY_CARD_CSS
-    // Region tabs: active cell gets a blue border + tinted background; inactive dims.
-    expect(css).toContain('.dswba-unified-workbuddy .dsm-workbuddy-tab-cell:has(.dsm-workbuddy-tab-active){border:2px solid var(--dswba-brand);background:var(--dswba-card);opacity:1}')
+    // Region tabs: only the border colour/width distinguishes selected from
+    // unselected; neither state paints a cell background.
+    expect(css).toContain('.dswba-unified-workbuddy .dsm-workbuddy-tab-cell{border-radius:10px;padding:6px 10px;background:transparent;border:1px solid var(--dswba-border)}')
+    expect(css).toContain('.dswba-unified-workbuddy .dsm-workbuddy-tab-cell:has(.dsm-workbuddy-tab-active){border:2px solid var(--dswba-brand);background:transparent;opacity:1}')
     expect(css).not.toContain('background:rgba(47,124,246,.14)')
     expect(css).not.toContain('box-shadow:0 2px 10px rgba(47,124,246,.16)')
     expect(css).toContain('.dswba-unified-workbuddy .dsm-workbuddy-tab-cell:not(:has(.dsm-workbuddy-tab-active)){opacity:.62}')
