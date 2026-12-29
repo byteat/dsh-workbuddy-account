@@ -77,6 +77,14 @@ describe('单区设置 card', () => {
       }
       expect(WORKBUDDY_CARD_CSS).toContain('.dswba-unified-single-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))')
       expect(WORKBUDDY_CARD_CSS).toContain('@container (max-width:430px)')
+      // Non-toggle wide controls must span full width so they never stretch a neighbouring card.
+      expect(single.querySelector('[data-setting=cnBase]')?.classList.contains('dswba-unified-single-item-full')).toBe(true)
+      expect(single.querySelector('[data-setting=mediaModels]')?.classList.contains('dswba-unified-single-item-full')).toBe(true)
+      expect(single.querySelector('[data-setting=videoTool]')?.classList.contains('dswba-unified-single-item-full')).toBe(false)
+      const media = single.querySelector('[data-setting=mediaModels]')!
+      expect(media.querySelector('summary')).toBeNull()
+      expect(media.querySelectorAll('.dswba-unified-card-row-title')).toHaveLength(1)
+      expect(WORKBUDDY_CARD_CSS).toContain('.dswba-unified-single-item-full{grid-column:1 / -1}')
     } finally {
       await m.unmount()
     }
