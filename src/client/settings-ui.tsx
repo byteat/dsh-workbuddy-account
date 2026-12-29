@@ -89,25 +89,62 @@ export function settingsToggle(
   disabled: boolean,
   showText = true,
 ) {
-  return h('span', { key, style: { display: 'inline-flex', alignItems: 'center' } },
-    h(HoverCard, { title: label, body: tip },
+  const control = h('label', { className: 'sw' },
+    h('input', {
+      type: 'checkbox',
+      checked,
+      disabled,
+      'data-setting': key,
+      onChange: (event: { currentTarget: { checked: boolean } }) => onChange(event.currentTarget.checked),
+    }),
+    h('span', { className: 'sw-track' }),
+  )
+  if (!showText) {
+    // Region / compact rows: the row title already carries its ⓘ popup, so the
+    // switch only owns the hover explanation and never duplicates the button.
+    return h('span', { key, style: { display: 'inline-flex', alignItems: 'center' } },
+      h(HoverCard, { title: label, body: tip },
+        h('span', {
+          className: 'dswba-unified-general-toggle dsm-workbuddy-pool-switchrow',
+          style: { display: 'inline-flex', alignItems: 'center', gap: 6, cursor: disabled ? 'default' : 'pointer' },
+        }, control)))
+  }
+  // Shared preference switches: text first, then ⓘ, switch last.
+  return h('span', { key, className: 'dswba-unified-toggle-item', style: { display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 } },
+    h(HoverCard, { title: label, body: tip, className: 'dswba-unified-toggle-hover' },
       h('span', {
         className: 'dswba-unified-general-toggle dsm-workbuddy-pool-switchrow',
-        style: { display: 'inline-flex', alignItems: 'center', gap: 6, cursor: disabled ? 'default' : 'pointer' },
+        style: { display: 'inline-flex', alignItems: 'center', gap: 6, minWidth: 0, cursor: disabled ? 'default' : 'pointer' },
       },
-        h('label', { className: 'sw' },
-          h('input', {
-            type: 'checkbox',
-            checked,
-            disabled,
-            'data-setting': key,
-            onChange: (event: { currentTarget: { checked: boolean } }) => onChange(event.currentTarget.checked),
-          }),
-          h('span', { className: 'sw-track' }),
-        ),
-        showText ? h('span', { className: 'dswba-unified-general-toggle-label' }, label) : null,
-      )),
-    h(InfoButton, { title: label, body: tip, label }),
+        h('span', { className: 'dswba-unified-general-toggle-label' }, label),
+        h(InfoButton, { title: label, body: tip, label }),
+        control)))
+}
+
+/**
+ * A bare switch for rows whose whole item is already wrapped in one HoverCard
+ * and carries one ⓘ: no nested hover card or duplicated info button.
+ */
+export function switchControl(
+  checked: boolean,
+  onChange: (next: boolean) => void,
+  key: string,
+  disabled: boolean,
+) {
+  return h('span', {
+    className: 'dswba-unified-general-toggle dsm-workbuddy-pool-switchrow',
+    style: { display: 'inline-flex', alignItems: 'center', gap: 6, cursor: disabled ? 'default' : 'pointer' },
+  },
+    h('label', { className: 'sw' },
+      h('input', {
+        type: 'checkbox',
+        checked,
+        disabled,
+        'data-setting': key,
+        onChange: (event: { currentTarget: { checked: boolean } }) => onChange(event.currentTarget.checked),
+      }),
+      h('span', { className: 'sw-track' }),
+    ),
   )
 }
 

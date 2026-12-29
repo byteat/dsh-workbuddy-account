@@ -1859,8 +1859,9 @@ export const WORKBUDDY_CARD_CSS = `
 /* 单区设置卡：一行两项，每项 = 名称 + ⓘ + 国内版标记 + 控件。
    宽项（网关输入、媒体模型列表）跨两列；窄栏回落单列。 */
 .dswba-unified-single-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
-.dswba-unified-single-item{display:flex;align-items:center;justify-content:space-between;gap:6px;min-width:0;padding:5px 8px;border:1px solid var(--dswba-border-soft);border-radius:9px;background:var(--dswba-card)}
-.dswba-unified-single-item-wide{grid-column:1 / -1}
+.dswba-unified-single-item-wrap{display:flex;min-width:0;width:100%}
+.dswba-unified-single-item-wrap.dswba-unified-single-item-wide{grid-column:1 / -1}
+.dswba-unified-single-item{display:flex;align-items:center;justify-content:space-between;gap:6px;min-width:0;flex:1 1 auto;padding:5px 8px;border:1px solid var(--dswba-border-soft);border-radius:9px;background:var(--dswba-card)}
 .dswba-unified-single-item-copy{display:inline-flex;align-items:center;gap:6px;min-width:0;flex:1 1 auto}
 .dswba-unified-single-item-copy .dswba-unified-card-row-title-wrap{min-width:0;max-width:100%}
 .dswba-unified-single-item-copy .dswba-unified-card-row-title{min-width:0;overflow:hidden;text-overflow:ellipsis}
@@ -1872,6 +1873,12 @@ export const WORKBUDDY_CARD_CSS = `
 .dswba-unified-card-row-hint{font-size:12px;color:var(--dswba-sub);line-height:1.45;margin-top:2px}
 .dswba-unified-general-controls{display:flex;gap:8px;flex-wrap:wrap;align-items:center;min-width:0}
 .dswba-unified-general-toggle-label{font-size:12.5px;font-weight:550;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* 共用偏好开关：文字在前、ⓘ、开关在后；两列网格里开关靠右对齐。 */
+.dswba-unified-toggle-item{display:flex;align-items:center;gap:6px;min-width:0;max-width:100%}
+.dswba-unified-toggle-hover{flex:1 1 auto;min-width:0}
+.dswba-unified-toggle-item .dswba-unified-general-toggle{width:100%;min-width:0}
+.dswba-unified-toggle-item .dswba-unified-general-toggle-label{flex:0 1 auto;min-width:0;font-size:13.5px}
+.dswba-unified-toggle-item .sw{flex:none;margin-left:auto}
 .dswba-unified-general-tag{font-size:12px;font-weight:600;color:var(--dswba-brand);white-space:nowrap}
 .dswba-unified-general-tag.dswba-unified-general-region-global{color:var(--dswba-green)}
 .dswba-unified-general-region{display:inline-flex;align-items:center;gap:6px;min-width:0}
@@ -1962,6 +1969,7 @@ export const WORKBUDDY_CARD_CSS = `
 .dsm-workbuddy-pool-note-inline{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-left:8px}
 .dswba-info-wrap{position:relative;display:inline-flex;align-items:center;vertical-align:middle}
 .dswba-info-btn{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;padding:0;margin-left:4px;border:1px solid var(--dswba-border,var(--dsw-alias-border-l2,#36373b));border-radius:999px;background:transparent;color:var(--dswba-sub,var(--dsw-alias-label-secondary,#c6c9d0));font-size:11px;line-height:1;cursor:pointer;flex:0 0 auto}
+.dswba-unified-toggle-item .dswba-info-btn{margin-left:0}
 .dswba-info-card{position:absolute;top:calc(100% + 8px);left:0;z-index:31}
 .dswba-unified-workbuddy .dsm-workbuddy-pool-title{font-size:14px;font-weight:650}
 /* 基础规则里的 flex:1 1 12em 是横向行的宽度基准；pool-head 改为纵向后
@@ -2021,8 +2029,8 @@ export const WORKBUDDY_CARD_CSS = `
 .dswba-unified-workbuddy .dswba-unified-settings-card .dsm-icon-choices button{border-radius:999px;padding:2px 10px}
 .dswba-unified-workbuddy .dswba-unified-settings-card .sw{display:inline-flex;align-items:center}
 /* 共用开关两列等高 28px：长标签省略号截断，完整说明由 HoverCard 提供。 */
-.dswba-unified-workbuddy .dswba-unified-settings-card [data-setting=sharedSwitches] .dswba-unified-general-toggle{height:28px;padding:0;flex-wrap:nowrap;min-width:0;max-width:100%}
-.dswba-unified-workbuddy .dswba-unified-settings-card [data-setting=sharedSwitches] .dswba-unified-general-toggle-label{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dswba-unified-workbuddy .dswba-unified-settings-card [data-setting=sharedSwitches] .dswba-unified-general-toggle{width:100%;height:28px;padding:0;flex-wrap:nowrap;min-width:0;max-width:100%}
+.dswba-unified-workbuddy .dswba-unified-settings-card [data-setting=sharedSwitches] .dswba-unified-general-toggle-label{flex:0 1 auto;min-width:0;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* 共用偏好开关严格两列对齐；窄栏降为一列。 */
 .dswba-unified-workbuddy .dswba-unified-settings-card [data-setting=sharedSwitches]>.dswba-unified-general-controls{
   display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 12px;align-items:center;width:100%;
@@ -2072,8 +2080,8 @@ export const WORKBUDDY_CARD_CSS = `
 .dswba-unified-settings-shell .dswba-unified-settings-card .dsm-icon-choices button{border-radius:999px;padding:2px 10px}
 .dswba-unified-settings-shell .dswba-unified-settings-card .sw{display:inline-flex;align-items:center}
 /* 共用开关两列等高 28px：长标签省略号截断，完整说明由 HoverCard 提供。 */
-.dswba-unified-settings-shell .dswba-unified-settings-card [data-setting=sharedSwitches] .dswba-unified-general-toggle{height:28px;padding:0;flex-wrap:nowrap;min-width:0;max-width:100%}
-.dswba-unified-settings-shell .dswba-unified-settings-card [data-setting=sharedSwitches] .dswba-unified-general-toggle-label{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dswba-unified-settings-shell .dswba-unified-settings-card [data-setting=sharedSwitches] .dswba-unified-general-toggle{width:100%;height:28px;padding:0;flex-wrap:nowrap;min-width:0;max-width:100%}
+.dswba-unified-settings-shell .dswba-unified-settings-card [data-setting=sharedSwitches] .dswba-unified-general-toggle-label{flex:0 1 auto;min-width:0;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* 共用偏好开关严格两列对齐；窄栏降为一列。 */
 .dswba-unified-settings-shell .dswba-unified-settings-card [data-setting=sharedSwitches]>.dswba-unified-general-controls{
   display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 12px;align-items:center;width:100%;

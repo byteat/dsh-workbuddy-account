@@ -29,12 +29,14 @@ export interface HoverCardProps {
   children?: ReactElement
   /** Optional explicit horizontal alignment; by default the card clamps itself inside its panel. */
   align?: 'start' | 'center' | 'end'
+  /** Extra class on the wrapper, when the wrapper itself is a layout item. */
+  className?: string
 }
 
 const BOUND_SELECTOR = '.dswba-unified-settings, .dsm-workbuddy-pool, .dswba-hover-bound'
 const CARD_WIDTH = 250
 
-export function HoverCard({ title, body, align, children }: HoverCardProps): ReactElement {
+export function HoverCard({ title, body, align, className, children }: HoverCardProps): ReactElement {
   const [open, setOpen] = useState(false)
   const [shiftX, setShiftX] = useState(0)
   const [flipDown, setFlipDown] = useState(false)
@@ -83,7 +85,7 @@ export function HoverCard({ title, body, align, children }: HoverCardProps): Rea
     'span',
     {
       ref: wrapRef,
-      className: `dswba-hover-card-wrap${flipDown ? ' dswba-hover-card-below' : ''}`,
+      className: `dswba-hover-card-wrap${flipDown ? ' dswba-hover-card-below' : ''}${className === undefined ? '' : ` ${className}`}`,
       onMouseEnter: () => setOpen(true),
       onMouseLeave: () => setOpen(false),
       onFocus: () => setOpen(true),

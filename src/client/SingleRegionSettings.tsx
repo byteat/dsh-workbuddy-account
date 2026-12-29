@@ -41,7 +41,7 @@ import type { WorkBuddyWebMediaModel, WorkBuddyWebPool } from '../status-paths.t
 import { resolveCnGateway } from '../cn-gateway.ts'
 import { resolveRequestUrl } from './request-url.ts'
 import { IMAGE_MODEL_NO_WATERMARK } from '../image-gen.ts'
-import { regionPoolPrefs, regionSlot, regionTag, settingsToggle } from './settings-ui.tsx'
+import { regionPoolPrefs, regionSlot, regionTag, switchControl } from './settings-ui.tsx'
 
 const VIDEO_MODEL_TAGS = ['text-to-video', 'image-to-video'] as const
 const MEDIA_TAG_LABELS: Record<string, string> = {
@@ -181,20 +181,25 @@ export function SingleRegionSettings(props: SingleRegionSettingsProps) {
     tip: string,
     control: ReturnType<typeof h>,
     span = false,
-  ) => h('div', {
+  ) => h(HoverCard, {
     key,
-    className: `dswba-unified-single-item${span ? ' dswba-unified-single-item-wide' : ''}`,
-    'data-setting': key,
+    title: label,
+    body: tip,
+    className: `dswba-unified-single-item-wrap${span ? ' dswba-unified-single-item-wide' : ''}`,
   },
-    h('div', { className: 'dswba-unified-single-item-copy' },
-      h('span', { className: 'dswba-unified-card-row-title-wrap' },
-        h(HoverCard, { title: label, body: tip },
-          h('span', { className: 'dswba-unified-card-row-title dswba-unified-card-row-title-hint' }, label)),
-        h(InfoButton, { title: label, body: tip, label }),
+    h('div', {
+      className: 'dswba-unified-single-item',
+      'data-setting': key,
+    },
+      h('div', { className: 'dswba-unified-single-item-copy' },
+        h('span', { className: 'dswba-unified-card-row-title-wrap' },
+          h('span', { className: 'dswba-unified-card-row-title dswba-unified-card-row-title-hint' }, label),
+          h(InfoButton, { title: label, body: tip, label }),
+        ),
+        regionTag('cn', t),
       ),
-      regionTag('cn', t),
+      h('div', { className: 'dswba-unified-single-item-control' }, control),
     ),
-    h('div', { className: 'dswba-unified-single-item-control' }, control),
   )
 
   const toggle = (
@@ -204,7 +209,7 @@ export function SingleRegionSettings(props: SingleRegionSettingsProps) {
     checked: boolean,
     onChange: (next: boolean) => void,
     itemDisabled = false,
-  ) => cell(key, label, tip, settingsToggle(label, checked, onChange, `${key}-cn`, tip, disabled || itemDisabled, false))
+  ) => cell(key, label, tip, switchControl(checked, onChange, `${key}-cn`, disabled || itemDisabled))
 
   const items: ReturnType<typeof h>[] = [
     toggle('videoTool', t('row.videoToolLabel'), t('row.videoToolHint'), cnOn ? videoToolOn : false, next => void commit(async () => {

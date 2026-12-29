@@ -96,6 +96,26 @@ describe('settings visual alignment', () => {
     }
   })
 
+  it('puts shared switch text before the switch and slightly enlarges the label', async () => {
+    const m = await render()
+    try {
+      await m.settle()
+      const items = Array.from(m.container.querySelectorAll<HTMLElement>('[data-setting=sharedSwitches] .dswba-unified-toggle-item'))
+      expect(items).toHaveLength(8)
+      for (const item of items) {
+        const label = item.querySelector('.dswba-unified-general-toggle-label')!
+        const sw = item.querySelector('label.sw')!
+        expect(label).not.toBeNull()
+        expect(label.compareDocumentPosition(sw) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+      }
+      const css = WORKBUDDY_CARD_CSS
+      expect(css).toContain('[data-setting=sharedSwitches] .dswba-unified-general-toggle-label{flex:0 1 auto;min-width:0;font-size:13.5px')
+      expect(css).toContain('.dswba-unified-toggle-item .sw{flex:none;margin-left:auto}')
+    } finally {
+      await m.unmount()
+    }
+  })
+
   it('uses one 28px height rule for controls and no inline selectStyle override', async () => {
     const m = await render()
     try {

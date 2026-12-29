@@ -5,6 +5,7 @@
  * and ⓘ click popup for each description.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { act } from 'react'
 import { UnifiedSettingsPanel } from '../src/client/UnifiedSettingsPanel.tsx'
 import { SingleRegionSettings } from '../src/client/SingleRegionSettings.tsx'
 import { WORKBUDDY_CARD_CSS } from '../src/client/styles.ts'
@@ -71,7 +72,8 @@ describe('单区设置 card', () => {
       for (const item of items) {
         expect(item.querySelector('.dswba-unified-general-tag.dswba-unified-general-region-cn')).not.toBeNull()
         expect(item.querySelector('.dswba-info-btn')).not.toBeNull()
-        expect(item.querySelector('.dswba-hover-card-wrap')).not.toBeNull()
+        expect(item.closest('.dswba-hover-card-wrap')).not.toBeNull()
+        expect(item.querySelectorAll('.dswba-info-btn')).toHaveLength(1)
       }
       expect(WORKBUDDY_CARD_CSS).toContain('.dswba-unified-single-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))')
       expect(WORKBUDDY_CARD_CSS).toContain('@container (max-width:430px)')
@@ -121,6 +123,34 @@ describe('单区设置 card', () => {
       expect(m.container.querySelector('[data-setting=cascadeGuard]')).not.toBeNull()
       expect(m.container.querySelector('[data-setting=autoWaitForReset]')).not.toBeNull()
       expect(calls.filter(c => String(c.url).includes('media-models'))).toHaveLength(0)
+    } finally {
+      await m.unmount()
+    }
+  })
+
+  it('shows the description when hovering the switch and on clicking the single ⓘ', async () => {
+    const { m } = await renderCard()
+    try {
+      const item = m.container.querySelector<HTMLElement>('[data-setting=growthTravel]')!
+      const wrap = item.closest<HTMLElement>('.dswba-hover-card-wrap')!
+      expect(wrap).not.toBeNull()
+      // Hovering anywhere on the item — including the switch — opens the hint.
+      await act(async () => {
+        wrap.dispatchEvent(new MouseEvent('mouseover', { bubbles: true, relatedTarget: document.body }))
+      })
+      expect(wrap.querySelector('[role=tooltip]')?.textContent).toContain('row.poolGrowthTravelHint')
+      await act(async () => {
+        wrap.dispatchEvent(new MouseEvent('mouseout', { bubbles: true, relatedTarget: document.body }))
+      })
+      // One ⓘ per item; clicking it opens the description dialog.
+      const infos = Array.from(item.querySelectorAll<HTMLElement>('.dswba-info-btn'))
+      expect(infos).toHaveLength(1)
+      await m.click(infos[0]!)
+      expect(document.body.querySelector('[role=dialog]')?.textContent).toContain('row.poolGrowthTravelHint')
+      // Text comes before the switch.
+      const copy = item.querySelector('.dswba-unified-single-item-copy')!
+      const sw = item.querySelector('label.sw')!
+      expect(copy.compareDocumentPosition(sw) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     } finally {
       await m.unmount()
     }
