@@ -11,6 +11,7 @@
   - 单区设置采用固定三列网格（名称 / 国内版标记 / 控件），每列内部标签、标记、开关与输入框宽度位置逐行对齐；
   - 「图标样式」行使用与其他行一致的行首标题 + ⓘ 结构。
 - **弹窗互不打架**：设置行的悬停弹窗只包文字标签，ⓘ 按钮放在悬停弹窗外部并列，点 ⓘ 只弹说明弹窗、不叠出悬停提示。
+- **视频/生图模型选择不消失、不挤压**：「按模式指定视频模型」和「生图模型（水印）」改为通栏整行展示，不再挤在半行窄格里；下拉框加入本地选中保持——写入成功但镜像未刷新（或旧宿主不返回镜像）时选中项保持不回弹、整行不消失，写入失败才回滚。
 
 ## English
 
@@ -19,3 +20,4 @@
 - **Shared switches in one sub-card**: the "共用偏好开关" title matches regular row titles (13px, same as "失败重试间隔"), and sits together with its 8 switches inside a single sub-card of "通用设置" with text before switches and a wider two-column gap.
 - **Strict alignment**: leading labels align across 通用设置 / 分区设置 / 单区设置; regional tags, switches and selects share one vertical line per column (including "显示积分"); single-region rows use a fixed three-column grid (label / tag / control); "图标样式" uses the standard row title structure.
 - **No popup collisions**: row hover cards wrap only the label text with ⓘ buttons as siblings, so clicking ⓘ opens only the dialog without stacking a hover tooltip.
+- **Video/image model pickers stay put and full width**: "Video model per mode" and "Image model (watermark)" render as full-width rows instead of being squeezed into half-width tracks; dropdowns keep the user's choice locally until the settings mirror catches up, so selections never bounce back to the default on older hosts and the row never disappears.

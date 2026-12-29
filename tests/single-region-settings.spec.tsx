@@ -136,6 +136,53 @@ describe('单区设置 card', () => {
     }
   })
 
+  it('keeps the chosen video model visible on a legacy Host that does not refresh the settings mirror', async () => {
+    const initial = {
+      regions: {
+        cn: { enabled: true, videoToolEnabled: true, imageToolEnabled: true, pool: { enabled: true, memberAccountIds: [], orderAccountIds: [] } },
+      },
+    }
+    const legacyScope = {
+      getSnapshot: () => ({ status: 'ready', value: initial, writable: true }),
+      set: async () => true,
+    }
+    stubFetch((url) => ({
+      status: 200,
+      body: String(url).includes('__save')
+        ? { ok: true } // legacy host: no value mirror returned
+        : String(url).includes('media-models')
+          ? { models: [
+              { id: 'vidA', name: 'Video A', tags: ['text-to-video'] },
+              { id: 'vidB', name: 'Video B', tags: ['text-to-video'] },
+              { id: 'imgA', name: 'Img A', tags: ['text-to-image'] },
+            ] }
+          : {},
+    }))
+    const m = await mount(SingleRegionSettings, {
+      t, settingsScope: legacyScope, pool: { enabled: true, accounts: [] } as never,
+      onChanged: vi.fn(), onError: vi.fn(), busy: false, loading: false,
+    })
+    await m.settle()
+    await act(async () => { await new Promise(r => setTimeout(r, 20)) })
+    await m.settle()
+    try {
+      const sel = m.container.querySelector<HTMLSelectElement>('[data-setting=videoModel] select')!
+      expect(sel).not.toBeNull()
+      await m.choose(sel, 'vidA')
+      await m.settle()
+      const row = m.container.querySelector('[data-setting=videoModel]')
+      expect(row, 'videoModel row must not disappear after selection').not.toBeNull()
+      const selNow = m.container.querySelector<HTMLSelectElement>('[data-setting=videoModel] select')!
+      expect(selNow.value).toBe('vidA')
+      // Wide rows (imageModel / videoModel) render full-width, never squeezed into a side track.
+      const freshRow = m.container.querySelector('[data-setting=videoModel]')!
+      expect(freshRow.classList.contains('dswba-unified-single-item-full')).toBe(true)
+      expect(m.container.querySelector('[data-setting=imageModel]')?.classList.contains('dswba-unified-single-item-full')).toBe(true)
+    } finally {
+      await m.unmount()
+    }
+  })
+
   it('shows the description when hovering the label and on clicking the single ⓘ', async () => {
     const { m } = await renderCard()
     try {

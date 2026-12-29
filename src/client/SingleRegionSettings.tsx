@@ -160,6 +160,43 @@ export function SingleRegionSettings(props: SingleRegionSettingsProps) {
   }
 
   const cnPoolPrefs = regionPoolPrefs(config, 'cn')
+  // Optimistic selection pins: keep the user's choice visible immediately and
+  // do NOT bounce back to the default option while the host mirror lags (or an
+  // older host answers `{ok:true}` without refreshing its mirror). Released
+  // once the mirror catches up; rolled back if the write fails.
+  const [localVideoPins, setLocalVideoPins] = useState<Record<string, string>>({})
+  const [localImagePin, setLocalImagePin] = useState<string | undefined>(undefined)
+  const savedImagePins = regionPreferredImageModelOf(config, 'cn')
+  const savedVideoPins = regionPreferredVideoModelsOf(config, 'cn')
+
+  // While a local pin is awaiting the settings mirror to catch up (or on an
+  // older Host whose mirror does not refresh after `{ok:true}`), poll the
+  // mirror briefly. The pin stays visible until the mirror matches it, so the
+  // select never bounces back to the default option.
+  const hasLocalPins = localImagePin !== undefined || Object.keys(localVideoPins).length > 0
+  useEffect(() => {
+    if (!hasLocalPins) return
+    const timer = setInterval(() => setMirrorTick(n => n + 1), 600)
+    return () => clearInterval(timer)
+  }, [hasLocalPins])
+  const [, setMirrorTick] = useState(0)
+
+  useEffect(() => {
+    setLocalVideoPins(current => {
+      const keys = Object.keys(current)
+      if (keys.length === 0) return current
+      let changed = false
+      const next = { ...current }
+      for (const tag of keys) {
+        if (savedVideoPins[tag] === current[tag]) { delete next[tag]; changed = true }
+      }
+      return changed ? next : current
+    })
+  }, [savedVideoPins, JSON.stringify(localVideoPins)])
+
+  useEffect(() => {
+    if (localImagePin !== undefined && savedImagePins === localImagePin) setLocalImagePin(undefined)
+  }, [localImagePin, savedImagePins])
   const cnPoolRaw = (() => {
     const pool = regionSlot(config, 'cn')['pool']
     return pool !== null && typeof pool === 'object' && !Array.isArray(pool)
@@ -222,7 +259,7 @@ export function SingleRegionSettings(props: SingleRegionSettingsProps) {
   ]
 
   if (cnOn && imageToolOn && mediaByCn !== undefined) {
-    const picked = regionPreferredImageModelOf(config, 'cn')
+    const picked = localImagePin ?? savedImagePins
     const fromCatalog = mediaByCn.filter(model => model.tags.includes('text-to-image')).map(model => ({ id: model.id, name: model.name }))
     const options = fromCatalog.some(option => option.id === IMAGE_MODEL_NO_WATERMARK)
       ? fromCatalog
@@ -234,19 +271,23 @@ export function SingleRegionSettings(props: SingleRegionSettingsProps) {
         'aria-label': t('row.imageModelLabel'),
         value: options.some(option => option.id === picked) ? picked : '',
         onChange: (event: { currentTarget: { value: string } }) => void commit(async () => {
-          const next = event.currentTarget.value === '' ? undefined : event.currentTarget.value
+          const raw = event.currentTarget.value
+          const next = raw === '' ? undefined : raw
+          setLocalImagePin(raw)
+          try {
           const regions = nextRegionPreferredImageModel(settingsScope!.getSnapshot().value, 'cn', next)
           await writeRegionPreferredImageModel(settingsScope!, 'cn', next, regionSlot(regions, 'cn'))
+          } catch (error) { setLocalImagePin(undefined); throw error }
         }),
       },
         h('option', { value: '' }, t('row.imageModelDefault')),
         ...options.map(option => h('option', { key: option.id, value: option.id }, option.name)),
-      )))
+      ), true))
     }
   }
 
   if (cnOn && videoToolOn && mediaByCn !== undefined) {
-    const pins = regionPreferredVideoModelsOf(config, 'cn')
+    const pins: Record<string, string> = { ...savedVideoPins, ...localVideoPins }
     const cells = VIDEO_MODEL_TAGS.map(tag => {
       const group = mediaByCn.filter(model => model.tags.includes(tag))
       if (group.length === 0) return null
@@ -259,8 +300,15 @@ export function SingleRegionSettings(props: SingleRegionSettingsProps) {
           value: group.some(model => model.id === pins[tag]) ? pins[tag] : '',
           onChange: (event: { currentTarget: { value: string } }) => void commit(async () => {
             const next = event.currentTarget.value === '' ? undefined : event.currentTarget.value
-            const regions = nextRegionPreferredVideoModels(settingsScope!.getSnapshot().value, 'cn', tag, next)
-            await writeRegionPreferredVideoModels(settingsScope!, 'cn', tag, next, regionSlot(regions, 'cn'))
+            const chosen = event.currentTarget.value
+            setLocalVideoPins(prev => ({ ...prev, [tag]: chosen }))
+            try {
+              const regions = nextRegionPreferredVideoModels(settingsScope!.getSnapshot().value, 'cn', tag, next)
+              await writeRegionPreferredVideoModels(settingsScope!, 'cn', tag, next, regionSlot(regions, 'cn'))
+            } catch (error) {
+              setLocalVideoPins(prev => { const n = { ...prev }; delete n[tag]; return n })
+              throw error
+            }
           }),
         },
           h('option', { value: '' }, t('row.videoModelDefault')),
@@ -270,7 +318,7 @@ export function SingleRegionSettings(props: SingleRegionSettingsProps) {
     }).filter(entry => entry !== null)
     if (cells.length > 0) {
       items.push(cell('videoModel', t('row.videoModelLabel'), t('row.videoModelHint'),
-          h('span', { className: 'dswba-single-video-picks', style: { display: 'flex', gap: 12, flexWrap: 'wrap', width: '100%' } }, ...cells)))
+          h('span', { className: 'dswba-single-video-picks', style: { display: 'flex', gap: 12, flexWrap: 'wrap', width: '100%' } }, ...cells), true))
     }
   }
 
