@@ -26,6 +26,8 @@ git rev-parse HEAD origin/main
 
 核对 `docs/WINDOWS.md` 平台登记表：本次改动若触碰 Windows/macOS/Linux 分支路径、进程句柄或凭据路径，按登记表口径确认证据等级，不夸大未实测平台的能力。CI 测试矩阵包含 `ubuntu-latest` 与 `windows-latest`。
 
+若本次含上游 `dingminhua/dsh-connect-workbuddy` 并入，先按 `docs/UPSTREAM_MERGE_GUARD.md` 逐条核对禁区与现行防护，禁区命中则不并。
+
 ### 2.3 宿主范围核对
 
 核对 `package.json` `peerDependencies.dsh` 与 `engines.dsh` 的上界是 `<0.5.0-0` 而不是 `<0.5.0`：`-0` 预发布后缀让 `0.4.0-alpha.1` / `0.4.0-rc.1` 这类预发布宿主也在范围内、同时拒绝正式版 `0.5.0`；删掉 `-0` 会把预发布宿主一起排除。`pnpm-workspace.yaml` 的 overrides 与 lockfile 同步，不漂移。

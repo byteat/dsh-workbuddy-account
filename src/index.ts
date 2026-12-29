@@ -233,7 +233,7 @@ import type { WorkBuddyRegion } from './upstream.ts'
 import { attachBusyLevels } from './busy.ts'
 import type { WorkBuddyBusyLevel } from './busy.ts'
 import { registerWorkBuddyStatusRoute } from './web-status.ts'
-import { tickRegionCheckin } from './checkin-tick.ts'
+import { alignedRegionTick } from './checkin-tick.ts'
 import { sessionAccountCandidates, sessionAccounts, sessionForAccountRoute, type AccountSession } from './session-accounts.ts'
 import { sessionAccountAvailability } from './session-account-availability.ts'
 import { assertTrustedAuthority } from './loopback.ts'
@@ -6290,15 +6290,21 @@ export function apply(ctx: Context, config: Config): void {
    * leave one region with a stale `checkinHour`; aligning before every tick
    * makes the selected time authoritative for both regions.
    */
-  async function alignSharedCheckinSettings(): Promise<void> {
+  async function alignSharedCheckinSettings(): Promise<boolean> {
     try {
       const canonical = (await checkinEngines.global.getState()).settings
       const domestic = (await checkinEngines.cn.getState()).settings
       if (JSON.stringify(canonical) !== JSON.stringify(domestic)) {
         await checkinEngines.cn.updateSettings(canonical)
       }
+      return true
     } catch (error: unknown) {
       ctx.logger.warn('dsh-workbuddy-account: could not align the shared check-in settings', error)
+      // A state file restored or migrated from an older build can leave CN on a
+      // stale `checkinHour` (observed as domestic check-ins right after
+      // midnight). If alignment failed we MUST NOT tick with unverified
+      // settings — skip this round and retry shortly instead.
+      return false
     }
   }
 
@@ -6311,11 +6317,19 @@ export function apply(ctx: Context, config: Config): void {
     if (autoCheckinRunning[region] === true) return
     autoCheckinRunning[region] = true
     try {
-      await alignSharedCheckinSettings()
-      const decision = await tickRegionCheckin(region, checkinEngines, async ranRegion => {
-        await poolMembersOf(ranRegion).catch(() => undefined)
-        await applyPoolSelection(ranRegion).catch(() => undefined)
-      })
+      const decision = await alignedRegionTick(
+        alignSharedCheckinSettings,
+        region,
+        checkinEngines,
+        async ranRegion => {
+          await poolMembersOf(ranRegion).catch(() => undefined)
+          await applyPoolSelection(ranRegion).catch(() => undefined)
+        },
+      )
+      if (!decision.aligned) {
+        scheduleAutoCheckin(region, 15_000)
+        return
+      }
       const waitMs = decision.nextRunAtMs === null || decision.nextRunAtMs === undefined
         ? 30 * 60_000
         : Math.max(5_000, Math.min(30 * 60_000, decision.nextRunAtMs - Date.now()))

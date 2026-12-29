@@ -9,7 +9,7 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
-import { tickRegionCheckin } from '../src/checkin-tick.ts'
+import { alignedRegionTick, tickRegionCheckin } from '../src/checkin-tick.ts'
 import {
   createGlobalCheckinEngine,
   decideScheduler,
@@ -21,7 +21,10 @@ import {
 
 const roots: string[] = []
 afterEach(async () => {
-  await Promise.all(roots.splice(0).map(root => rm(root, { recursive: true, force: true })))
+  // Engines persist their tick bookkeeping asynchronously; let in-flight writes
+  // finish before removing the temp root (otherwise rename hits ENOENT).
+  await new Promise(resolve => setTimeout(resolve, 80))
+  await Promise.all(roots.splice(0).map(root => rm(root, { recursive: true, force: true, maxRetries: 8, retryDelay: 50 })))
 })
 
 const ACCOUNT_ID = '0bffb2aaefc9b482a67ea374'
@@ -128,7 +131,30 @@ describe('automatic check-in is one shared ±30 minute policy per region', () =>
     expect(source).not.toContain('checkinEngines[other].runCheckin')
     expect(source).not.toContain('autoCheckinRegions(')
     expect(source).not.toContain('.startScheduler(')
-    expect(source).toContain('tickRegionCheckin(region, checkinEngines')
-    expect(source).toContain('await alignSharedCheckinSettings()')
+    expect(source).toContain('alignedRegionTick(')
+    expect(source).toContain('alignSharedCheckinSettings,')
+    expect(source).toContain('if (!decision.aligned)')
+  })
+
+  it('skips the entire tick when shared settings alignment fails (no stale checkinHour=0 check-in)', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'wb-checkin-align-fail-'))
+    roots.push(root)
+    const clock = { nowMs: new Date(2026, 11, 27, 0, 5, 0).getTime() }
+    const cn = makeEngine('cn', join(root, 'cn'), clock)
+    const global = makeEngine('global', join(root, 'global'), clock)
+    const engines = { cn: cn.engine, global: global.engine }
+    const ran: string[] = []
+
+    // Alignment failure must NEVER reach either engine's tick.
+    const failed = await alignedRegionTick(async () => false, 'cn', engines, region => { ran.push(region) })
+    expect(failed).toEqual({ aligned: false, ran: false, nextRunAtMs: undefined })
+    expect([cn.calls.status, cn.calls.claim, global.calls.status, global.calls.claim]).toEqual([0, 0, 0, 0])
+    expect(ran).toEqual([])
+
+    // Once alignment succeeds, normal due-window rules apply again.
+    const ok = await alignedRegionTick(async () => true, 'cn', engines, region => { ran.push(region) })
+    expect(ok.aligned).toBe(true)
+    expect(ok.ran).toBe(false)
+    expect(cn.calls.claim).toBe(0)
   })
 })

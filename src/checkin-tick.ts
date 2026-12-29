@@ -37,3 +37,22 @@ export async function tickRegionCheckin(
   if (ran) await afterRun?.(region)
   return { ran, nextRunAtMs: decision?.nextRunAtMs }
 }
+
+/**
+ * Align shared check-in settings BEFORE ticking either region.
+ *
+ * A state file restored or migrated from an older build could leave CN on a
+ * stale `checkinHour=0`, causing domestic accounts to check in right after
+ * midnight. If alignment fails, skip the tick entirely and let the caller
+ * re-arm a short retry: ticking with unverified settings is exactly how that
+ * regression slipped through.
+ */
+export async function alignedRegionTick(
+  align: () => Promise<boolean>,
+  region: WorkBuddyRegion,
+  engines: Record<WorkBuddyRegion, RegionCheckinEngine>,
+  afterRun?: (region: WorkBuddyRegion) => Promise<void> | void,
+): Promise<RegionCheckinTickResult & { aligned: boolean }> {
+  if (!await align()) return { aligned: false, ran: false, nextRunAtMs: undefined }
+  return { aligned: true, ...await tickRegionCheckin(region, engines, afterRun) }
+}
