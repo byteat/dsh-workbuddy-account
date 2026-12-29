@@ -81,9 +81,10 @@ describe('card hierarchy on the unified settings page', () => {
       expect(after(activity, history)).toBe(true)
 
       const cards = Array.from(bigB.querySelectorAll('.dswba-unified-settings-card'))
-      expect(cards).toHaveLength(2)
+      expect(cards).toHaveLength(3)
       expect(cards[0]?.textContent).toContain('unified.general.title')
       expect(cards[1]?.textContent).toContain('unified.regional.title')
+      expect(cards[2]?.textContent).toContain('unified.singleRegion.title')
       expect(activity.querySelector('.dsm-workbuddy-pool-log')).not.toBeNull()
       expect(activity.contains(history)).toBe(false)
 
@@ -91,7 +92,7 @@ describe('card hierarchy on the unified settings page', () => {
       expect(m.container.querySelectorAll('.dsm-workbuddy-pool-tools')).toHaveLength(1)
       expect(m.container.querySelectorAll('[data-setting=sharedArea]')).toHaveLength(1)
       expect(m.container.querySelectorAll('.dswba-unified-settings-cards')).toHaveLength(1)
-      expect(m.container.querySelectorAll('.dswba-unified-settings-card')).toHaveLength(2)
+      expect(m.container.querySelectorAll('.dswba-unified-settings-card')).toHaveLength(3)
       expect(m.container.querySelectorAll('.dsm-workbuddy-pool-log')).toHaveLength(1)
       expect(m.container.querySelectorAll('.dswba-unified-history')).toHaveLength(1)
     } finally {
@@ -108,7 +109,7 @@ describe('card hierarchy on the unified settings page', () => {
         const bigB = m.container.querySelector('.dswba-unified-settings-shell')!
         const activity = m.container.querySelector('.dswba-unified-activity-log')!
         const history = m.container.querySelector('.dswba-unified-history')!
-        expect(bigB.querySelectorAll('.dswba-unified-settings-card')).toHaveLength(2)
+        expect(bigB.querySelectorAll('.dswba-unified-settings-card')).toHaveLength(3)
         expect(bigB.querySelector('.dswba-unified-settings-card')?.getBoundingClientRect().height).toBeGreaterThanOrEqual(0)
         expect(activity.textContent).toContain('row.poolLogTitle')
         expect(history).not.toBeNull()

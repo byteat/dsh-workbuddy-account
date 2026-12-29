@@ -100,7 +100,7 @@ describe('settings visual alignment', () => {
     const m = await render()
     try {
       const cards = m.container.querySelectorAll('.dswba-unified-settings-card')
-      expect(cards).toHaveLength(2)
+      expect(cards).toHaveLength(3)
       const controls = Array.from(m.container.querySelectorAll('.dswba-unified-settings-card select, .dswba-unified-settings-card input[type=number], .dswba-unified-settings-card input[type=url], .dswba-unified-settings-card .dsm-btn'))
       expect(controls.length).toBeGreaterThan(5)
       for (const control of controls) {
@@ -110,7 +110,7 @@ describe('settings visual alignment', () => {
       const css = WORKBUDDY_CARD_CSS
       expect(css).toContain('.dswba-unified-workbuddy .dswba-unified-settings-card :is(select,input[type=number],input[type=url],.dsm-btn,.dsm-icon-choices button){')
       expect(css).toContain('height:28px;min-height:28px')
-      for (const file of ['src/client/GeneralSettings.tsx', 'src/client/RegionalSettings.tsx']) {
+      for (const file of ['src/client/GeneralSettings.tsx', 'src/client/RegionalSettings.tsx', 'src/client/SingleRegionSettings.tsx']) {
         expect(readFileSync(resolve(process.cwd(), file), 'utf8')).not.toContain('selectStyle')
       }
     } finally {

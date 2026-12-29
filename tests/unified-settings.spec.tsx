@@ -484,7 +484,7 @@ describe('the redesigned single settings page', () => {
       // Same card surface: identical class list (minus their own identity class).
       expect(general.classList.contains('dswba-unified-settings-card')).toBe(true)
       expect(regional.classList.contains('dswba-unified-settings-card')).toBe(true)
-      expect(m.container.querySelectorAll('.dswba-unified-settings-card')).toHaveLength(2)
+      expect(m.container.querySelectorAll('.dswba-unified-settings-card')).toHaveLength(3)
       // Both cards live in their OWN big card outside the account card, after
       // account tools; no empty draft shell or ordering-rules disclosure remains.
       const workbuddy = m.container.querySelector('.dswba-unified-workbuddy')!
@@ -505,8 +505,15 @@ describe('the redesigned single settings page', () => {
       expect(general.textContent).toContain('row.iconStyleLabel')
       expect(general.querySelector('[data-setting=targetModel]')).toBeNull()
       expect(general.querySelector('[data-setting=poolEnabled]')).toBeNull()
-      for (const key of ['poolEnabled', 'targetModel', 'probeSize', 'creditFloor', 'cnBase', 'creditReadout', 'videoTool', 'mediaModels']) {
+      const single = m.container.querySelector('.dswba-unified-single-region')!
+      expect(single, 'missing 单区设置 card').not.toBeNull()
+      expect(regional.compareDocumentPosition(single) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+      for (const key of ['poolEnabled', 'targetModel', 'probeSize', 'creditFloor', 'creditReadout']) {
         expect(regional.querySelector(`[data-setting=${key}]`), `missing ${key} in 分区设置`).not.toBeNull()
+      }
+      for (const key of ['cnBase', 'videoTool', 'mediaModels']) {
+        expect(regional.querySelector(`[data-setting=${key}]`), `${key} must not appear twice in 分区设置`).toBeNull()
+        expect(single.querySelector(`[data-setting=${key}]`), `missing ${key} in 单区设置`).not.toBeNull()
       }
       const sharedKeys = Array.from(general.querySelectorAll('.dswba-unified-general-row')).map(r => r.getAttribute('data-setting'))
       const regionKeys = Array.from(regional.querySelectorAll('.dswba-unified-general-row')).map(r => r.getAttribute('data-setting'))
@@ -542,15 +549,15 @@ describe('the redesigned single settings page', () => {
 
   it('keeps the CN gateway a draft in 分区设置: no writes while typing, explicit validation on Save', async () => {
     const { m, calls } = await mountUnified(fakeScope())
-    const input = m.container.querySelector<HTMLInputElement>('.dswba-unified-regional .dsm-workbuddy-cnbase-input')
-    expect(input, 'the CN gateway field must live in 分区设置').not.toBeNull()
+    const input = m.container.querySelector<HTMLInputElement>('.dswba-unified-single-region .dsm-workbuddy-cnbase-input')
+    expect(input, 'the CN gateway field must live in 单区设置').not.toBeNull()
     for (const partial of ['h', 'ht', 'https', 'https://wb']) {
       await m.typeInto(input!, partial)
     }
     expect(calls.filter(c => c.url.includes('__save'))).toHaveLength(0)
     // A non-CN host is refused locally with the specific rule.
     await m.typeInto(input!, 'https://evil.example')
-    const save = Array.from(m.container.querySelectorAll<HTMLButtonElement>('.dswba-unified-regional .dsm-workbuddy-cnbase-actions button'))
+    const save = Array.from(m.container.querySelectorAll<HTMLButtonElement>('.dswba-unified-single-region .dsm-workbuddy-cnbase-actions button'))
       .find(btn => btn.textContent?.includes('row.poolSaved'))
     expect(save, 'the Save button did not appear for a dirty draft').toBeDefined()
     await m.click(save!)
@@ -559,7 +566,7 @@ describe('the redesigned single settings page', () => {
     expect(m.text()).toContain('row.cnBaseInvalidHost')
     // An accepted host is written once and clears the draft.
     await m.typeInto(input!, 'https://wb.tencentbuddy.com')
-    const save2 = Array.from(m.container.querySelectorAll<HTMLButtonElement>('.dswba-unified-regional .dsm-workbuddy-cnbase-actions button'))
+    const save2 = Array.from(m.container.querySelectorAll<HTMLButtonElement>('.dswba-unified-single-region .dsm-workbuddy-cnbase-actions button'))
       .find(btn => btn.textContent?.includes('row.poolSaved'))
     await m.click(save2!)
     await m.settle()
@@ -922,11 +929,11 @@ describe('the redesigned single settings page', () => {
   it('gives every switch in 通用设置 its own hover explanation card', async () => {
     const { m } = await mountUnified()
     const cards = m.container.querySelector('.dswba-unified-settings-cards')!
-    // 8 shared switches + 6 region toggles x 2 regions + 2 CN-only switches + global credit readout = 23.
+    // 8 shared + 6 region toggles x 2 regions + 4 CN-only switches in 单区设置.
     const toggles = Array.from(cards.querySelectorAll('.dswba-unified-general-toggle'))
-    expect(toggles).toHaveLength(23)
+    expect(toggles).toHaveLength(25)
     const wraps = Array.from(cards.querySelectorAll<HTMLElement>('.dswba-hover-card-wrap'))
-    expect(wraps.length).toBeGreaterThanOrEqual(23)
+    expect(wraps.length).toBeGreaterThanOrEqual(toggles.length)
     // Every toggle is inside a hover card whose body is its own hint, not a shared placeholder.
     const hintKeys = [
       'row.cliBridgeHint', 'row.webSearchHint', 'row.sidebarPanelHint', 'row.usageIdentityHint',
@@ -935,6 +942,7 @@ describe('the redesigned single settings page', () => {
       'row.poolEnabledHint', 'row.poolRefreshCredentialsHint', 'row.poolGrowthRedeemHint',
       'row.poolGrowthActivityHint', 'row.imageToolHint', 'row.showNewModelsHint',
       'row.showCreditsCnHint', 'row.showCreditsGlobalHint', 'row.videoToolHint',
+      'row.poolCascadeGuardHint', 'row.poolAutoWaitForResetHint',
     ]
     const texts = wraps.map(wrap => wrap.querySelector('[role=tooltip]')?.textContent ?? '')
     // Hover each distinct toggle and confirm a specific hint appears, then hides.

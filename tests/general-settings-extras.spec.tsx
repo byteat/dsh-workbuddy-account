@@ -9,6 +9,7 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { RegionalSettings } from '../src/client/RegionalSettings.tsx'
+import { SingleRegionSettings } from '../src/client/SingleRegionSettings.tsx'
 import { CliBridgePickers } from '../src/client/GeneralSettingsExtras.tsx'
 import { fakeScope, mount, stubFetch, t } from './pool-render-helpers.tsx'
 
@@ -42,12 +43,36 @@ async function renderRegional(scopeValue: Record<string, unknown> = {}, catalogB
   return { m, calls, onChanged, onError }
 }
 
+async function renderSingle(scopeValue: Record<string, unknown> = {}) {
+  const calls = stubFetch(url => ({
+    body: String(url).includes('media-models') ? MEDIA : {},
+  }))
+  const onChanged = vi.fn()
+  const onError = vi.fn()
+  const m = await mount(SingleRegionSettings, {
+    t,
+    settingsScope: fakeScope(scopeValue),
+    onChanged,
+    onError,
+    busy: false,
+    loading: false,
+  })
+  await m.settle()
+  return { m, calls, onChanged, onError }
+}
+
 describe('the single 分区设置 card', () => {
-  it('renders region-scoped rows with 国内版 / 国际版 labels and CN-only tagged controls', async () => {
+  it('renders region-scoped rows with 国内版 / 国际版 labels; CN-only controls live in the separate 单区设置 card', async () => {
     const { m } = await renderRegional({ regions: { cn: { enabled: true }, global: { enabled: true } } })
+    const { m: single } = await renderSingle({ regions: { cn: { enabled: true }, global: { enabled: true } } })
     expect(m.container.querySelector('.dswba-unified-regional')).not.toBeNull()
-    for (const key of ['poolEnabled', 'targetModel', 'probeSize', 'creditFloor', 'creditReadout', 'cnBase', 'videoTool', 'mediaModels']) {
+    expect(single.container.querySelector('.dswba-unified-single-region')).not.toBeNull()
+    for (const key of ['poolEnabled', 'targetModel', 'probeSize', 'creditFloor', 'creditReadout']) {
       expect(m.container.querySelector(`[data-setting=${key}]`), `missing ${key}`).not.toBeNull()
+    }
+    for (const key of ['cnBase', 'videoTool', 'mediaModels']) {
+      expect(m.container.querySelector(`[data-setting=${key}]`), `${key} must not be in 分区设置`).toBeNull()
+      expect(single.container.querySelector(`[data-setting=${key}]`), `missing ${key} in 单区设置`).not.toBeNull()
     }
     // Every region row carries a 国内版 tag; shared-only rows are absent here.
     expect(m.container.querySelector('[data-setting=sharedSwitches]')).toBeNull()
@@ -55,10 +80,11 @@ describe('the single 分区设置 card', () => {
     const creditRow = m.container.querySelector('[data-setting=creditReadout]')!
     expect(creditRow.querySelectorAll('.dswba-unified-general-tag.dswba-unified-general-region-cn')).toHaveLength(1)
     expect(creditRow.querySelectorAll('.dswba-unified-general-tag.dswba-unified-general-region-global')).toHaveLength(1)
-    const videoRow = m.container.querySelector('[data-setting=videoTool]')!
+    const videoRow = single.container.querySelector('[data-setting=videoTool]')!
     expect(videoRow.querySelectorAll('.dswba-unified-general-tag.dswba-unified-general-region-cn')).toHaveLength(1)
     expect(videoRow.querySelectorAll('.dswba-unified-general-tag.dswba-unified-general-region-global')).toHaveLength(0)
     await m.unmount()
+    await single.unmount()
   })
 
   it('shows the promotion rate over the catalog rate in the target-model dropdown', async () => {
@@ -94,7 +120,7 @@ describe('the single 分区设置 card', () => {
   })
 
   it('loads the media roster and shows the CN image/video pickers when their tools are on', async () => {
-    const { m, calls } = await renderRegional({
+    const { m, calls } = await renderSingle({
       regions: { cn: { enabled: true, imageToolEnabled: true, videoToolEnabled: true } },
     })
     expect(calls.some(c => String(c.url).includes('media-models'))).toBe(true)

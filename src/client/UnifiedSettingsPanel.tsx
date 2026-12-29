@@ -34,6 +34,7 @@ import { WorkBuddyCard } from './WorkBuddyCard.tsx'
 import { renderLog, usePoolLog } from './AccountPool.tsx'
 import { GeneralSettings } from './GeneralSettings.tsx'
 import { RegionalSettings } from './RegionalSettings.tsx'
+import { SingleRegionSettings } from './SingleRegionSettings.tsx'
 import { HoverCard, InfoButton } from './HoverCard.tsx'
 import {
   API, C, CheckGlyph, LockGlyph,
@@ -644,7 +645,17 @@ export function UnifiedSettingsPanel(props: UnifiedSettingsPanelProps) {
     busy: Boolean(busy),
     loading,
   })
-  const settingsCards = h('div', { className: 'dswba-unified-settings-cards' }, generalSettings, regionalSettings)
+  const singleRegionSettings = h(SingleRegionSettings, {
+    t: t as unknown as (key: string, params?: Record<string, unknown>) => string,
+    ...settingsScope === undefined ? {} : { settingsScope },
+    ...usageByRegion.cn?.status !== 'signed-in' || usageByRegion.cn.pool === undefined
+      ? {} : { pool: usageByRegion.cn.pool },
+    onChanged: () => { void loadCheckin(true) },
+    onError: setError,
+    busy: Boolean(busy),
+    loading,
+  })
+  const settingsCards = h('div', { className: 'dswba-unified-settings-cards' }, generalSettings, regionalSettings, singleRegionSettings)
   const settingsShell = h('div', { className: 'dswba-unified-settings-shell' }, settingsCards)
 
   // ONE merged activity log for both regions, lifted out of AccountPool into

@@ -1856,6 +1856,19 @@ export const WORKBUDDY_CARD_CSS = `
 .dsm-workbuddy-sdk-master{margin-bottom:6px}
 .dsm-workbuddy-diag{margin-bottom:6px}
 .dswba-unified-card-row-title-hint{cursor:help}
+/* 单区设置卡：一行两项，每项 = 名称 + ⓘ + 国内版标记 + 控件。
+   宽项（网关输入、媒体模型列表）跨两列；窄栏回落单列。 */
+.dswba-unified-single-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.dswba-unified-single-item{display:flex;align-items:center;justify-content:space-between;gap:6px;min-width:0;padding:5px 8px;border:1px solid var(--dswba-border-soft);border-radius:9px;background:var(--dswba-card)}
+.dswba-unified-single-item-wide{grid-column:1 / -1}
+.dswba-unified-single-item-copy{display:inline-flex;align-items:center;gap:6px;min-width:0;flex:1 1 auto}
+.dswba-unified-single-item-copy .dswba-unified-card-row-title-wrap{min-width:0;max-width:100%}
+.dswba-unified-single-item-copy .dswba-unified-card-row-title{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.dswba-unified-single-item-control{flex:0 0 auto;min-width:0;max-width:100%;display:inline-flex;align-items:center;gap:6px}
+.dswba-unified-single-item-control :is(select,input[type=url],.dsm-btn){max-width:100%}
+@container (max-width:430px){
+  .dswba-unified-single-grid{grid-template-columns:minmax(0,1fr)}
+}
 .dswba-unified-card-row-hint{font-size:12px;color:var(--dswba-sub);line-height:1.45;margin-top:2px}
 .dswba-unified-general-controls{display:flex;gap:8px;flex-wrap:wrap;align-items:center;min-width:0}
 .dswba-unified-general-toggle-label{font-size:12.5px;font-weight:550;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
